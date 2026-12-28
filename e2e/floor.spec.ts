@@ -30,14 +30,17 @@ const open = async (page: Page, id = 'a') => {
   await expect(entry(page, id)).toBeVisible();
   await expect.poll(async () => id in (await view(page)).crates).toBe(true);
 };
+/** Waits until the camera stands still: frames have been drawn since the last look, and it is where it was. */
 const settled = async (page: Page) => {
-  let last = '';
+  let last = { camera: '', frames: -1 };
   await expect.poll(async () => {
-    const now = JSON.stringify((await view(page)).camera);
-    const same = now === last;
+    const { camera, frames } = await view(page);
+    if (frames <= last.frames + 1) return false;
+    const now = { camera: JSON.stringify(camera), frames };
+    const same = now.camera === last.camera;
     last = now;
     return same;
-  }, { intervals: [300], timeout: 15_000 }).toBe(true);
+  }, { intervals: [300], timeout: 60_000 }).toBe(true);
 };
 const apart = (a: { x: number; y: number; z: number }, b: typeof a) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const several = [reached('gate', { id: 'a', ticket: 'APP-1' }), reached('preview', { id: 'b', ticket: 'APP-2', status: 'waiting-approval' }), shipped('c', 30)];
@@ -194,6 +197,27 @@ test('when 3D is lost the list stands in', async ({ page }) => {
   await expect(page.locator('aside:visible')).toHaveCount(1);
 });
 
+// The browser says that 3D is lost only after a frame may have been drawn without it.
+// @spec SCENE-043
+test('losing 3D just before a frame is drawn raises no error', async ({ page }) => {
+  await page.addInitScript(() => {
+    const next = window.requestAnimationFrame.bind(window);
+    let lost = false;
+    window.requestAnimationFrame = (draw) => next((now) => {
+      const canvas = document.querySelector('canvas');
+      if (canvas && !lost) {
+        lost = true;
+        canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+      }
+      draw(now);
+    });
+  });
+  await page.goto('/');
+  await expect(page.getByText(cannotDraw)).toBeVisible();
+  await entry(page, 'a').click();
+  await expect(page.locator('aside:visible')).toHaveCount(1);
+});
+
 // @spec FEED-030, FEED-035, BOARD-005
 test('the made-up day replaces the real runs and gives them back', async ({ page }) => {
   await open(page);
@@ -211,7 +235,7 @@ test('the made-up day replaces the real runs and gives them back', async ({ page
 test('a run that moves is followed by its crate and its words', async ({ page, factory }) => {
   await open(page);
   factory.send([reached('deploy-dev', { id: 'a', ticket: 'APP-1' }), ...several.slice(1)]);
-  await expect(entry(page, 'a')).toContainText('Moving to Deploy to dev', { timeout: 10_000 });
+  await expect(entry(page, 'a')).toContainText('Moving to Deploy to dev', { timeout: 30_000 });
   await expect(entry(page, 'a')).not.toContainText('Moving to');
   await expect(entry(page, 'a')).toContainText('Deploy to dev');
 });

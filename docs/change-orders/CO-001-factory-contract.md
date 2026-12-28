@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Minor fix |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-27 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-28 |
+| Completed | 2026-12-28 |
 | Ticket | ZZF-110 |
 
 ## Request
@@ -103,4 +103,33 @@ None. The repair stays inside `scene`, which reports the loss to the board as be
 
 ## Outcome
 
-Filled in after the change is complete.
+Written before the first deploy.
+
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | 0 changes | 0 changes | |
+| LLDs | 2 sections | 2 sections | |
+| Specs | +0 ~1 −0 | +0 ~1 −0 | |
+| Tests | 2 files | 2 files | `e2e/floor.spec.ts` changed more than its row says: two waits with limits of their own were too short for GitHub's machine as well |
+| Code | 4 files | 4 files | |
+
+### Surprises
+
+- **GitHub's machine is far slower at drawing than a Mac without its graphics chip.** The first version of this change order expected at most a repeated test there. Instead 8 of 34 browser tests failed twice, and the change order was amended and approved again.
+- **The slow machine showed a real bug.** A frame drawn between the loss of 3D and the browser's report of it raised an error. On a fast machine such a frame hardly ever happens.
+- **The tests could take a moving camera for a still one.** They compared its place twice within 300 milliseconds, in which a slow machine draws no frame. They now wait for new frames in between. Both reviewers who named these waits found them by reading the tests.
+
+### Commits
+
+Two commits on this branch besides the change order's own: the contract's files, and the repair for GitHub's machine.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 154 → 154, browser 34 → 36, live-site 3 → 3 on production and 2 on dev |
+| Lines changed | +84 −3 (code), +30 −5 (tests), +151 −5 (docs, without this file) |
+| Agent time | not measured |
+| Deployed | dev on push; production on merge |

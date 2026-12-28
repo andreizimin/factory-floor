@@ -154,6 +154,8 @@ export class Scene {
   }
 
   draw(floor: Floor, chosen: string | null, now: number): void {
+    // The browser reports the loss only after it has happened.
+    if (this.gl.getContext().isContextLost()) this.stop();
     if (this.lost) return;
     const passed = this.last === null ? 16 : now - this.last;
     this.last = now;

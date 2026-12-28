@@ -9,7 +9,8 @@ const chrome = { ...devices['Desktop Chrome'], ...(chip ? { channel: 'chromium',
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: chip ? 45_000 : 120_000,
+  timeout: chip ? 45_000 : 180_000,
+  expect: { timeout: chip ? 5_000 : 30_000 },
   retries: process.env['CI'] ? 1 : 0,
   workers: 2,
   webServer: live ? undefined : { command: 'npx vite preview --port 4174 --strictPort', port: 4174, reuseExistingServer: false },
