@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Minor fix |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-27 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-28 |
+| Completed | 2026-12-28 |
 | Ticket | ZZF-110 |
 
 ## Request
@@ -96,4 +96,31 @@ None. The page's other parts are unchanged.
 
 ## Outcome
 
-Filled in after the change is complete.
+Written before the first deploy.
+
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | 0 changes | 0 changes | |
+| LLDs | 2 sections | 2 sections | The new row also gives the cost of the choice: a page that wrongly refuses the real file is noticed only once it is live |
+| Specs | +0 ~1 −0 | +0 ~1 −0 | |
+| Tests | 1 file | 1 file | |
+| Code | 2 files | 2 files | The spec check leaves out only files named `CO-NNN-*.md`; the index and the template are still checked |
+
+### Surprises
+
+- **A browser test can fail on a busy machine without a graphics chip.** In a full run on macOS that imitated GitHub's machine, the keyboard test failed once: the list had not appeared within the 5 seconds the test waits for the page to load. It passed three times alone, and failed the same way in two of three runs when three browsers ran at once. Nothing in this change causes it. The workflow repeats a failed test once. A longer wait belongs in `playwright.config.ts`, which this change order does not name.
+
+### Commits
+
+One commit on this branch, after the change order's own.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 154 → 154, browser unchanged, live-site 3 → 3 on production and 2 on dev |
+| Lines changed | +80 −2 (code), +1 −0 (tests), +152 −5 (docs, without this file) |
+| Agent time | not measured |
+| Deployed | dev on push; production on merge |

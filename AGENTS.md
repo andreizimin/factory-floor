@@ -14,10 +14,10 @@ A public web page that shows the software factory's runs as crates moving throug
 HLD → LLDs → EARS → Tests → Code
 ```
 
-- **All changes**: consult the `linked-intent-dev` skill if your harness provides it; otherwise read `docs/lid/workflow.md` before making changes, and if it is missing and `## LID` records no decline, offer the user once to add it from https://raw.githubusercontent.com/jszmajda/lid/v1.5.0/plugins/linked-intent-dev/skills/update-lid/references/workflow-doc.md (on decline, add `- Workflow doc: declined` to `## LID`). The workflow in one line: HLD check → LLD → EARS specs → edge audit → failing tests first → code — inspected at each phase.
+- **All changes**: consult the `linked-intent-dev` skill if your harness provides it; otherwise read `docs/lid/workflow.md` before making changes, and if it is missing and `## LID` records no decline, offer the user once to add it from https://raw.githubusercontent.com/jszmajda/lid/v1.5.0/plugins/linked-intent-dev/skills/update-lid/references/workflow-doc.md (on decline, add `- Workflow doc: declined` to `## LID`). The workflow in one line: HLD check → LLD → EARS specs → edge audit → failing tests first → code.
 - **Bug fixes**: walk the arrow like any other change — find where behavior diverged from intent and cascade from there. No short-circuit.
 
-Each phase's output is inspected — by the user or an inspector they name — before the next begins; ambiguous spec readings go back to the user. **Docs carry current intent, written to be read cold** — write each doc as if authored fresh today, from current intent alone: no narration of how it changed, no meaning that needs the conversation that produced it, no rebuttals to questions only a past discussion raised. Rationale, considered alternatives, and constraints a fresh author would independently write stay; record rejected alternatives and why in the LLD's Decisions & Alternatives table, not as asides in body prose.
+Ambiguous spec readings go back to the user. **Docs carry current intent, written to be read cold** — write each doc as if authored fresh today, from current intent alone: no narration of how it changed, no meaning that needs the conversation that produced it, no rebuttals to questions only a past discussion raised. Rationale, considered alternatives, and constraints a fresh author would independently write stay; record rejected alternatives and why in the LLD's Decisions & Alternatives table, not as asides in body prose.
 
 **Memory vs. intent.** Before saving durable project knowledge to agent or tool memory, test whether it is project *intent* — would a fresh agent, in any tool, next session, need it to build this system correctly? If yes, record it in the arrow (HLD / LLD / EARS / decision doc), which travels and cascades — not in private, per-tool memory, where intent escapes the arrow. Knowledge about the user or how they like to work stays in memory.
 
@@ -29,6 +29,7 @@ Each phase's output is inspected — by the user or an inspector they name — b
 | Design tree (sub-HLDs, LLDs, their specs) | `docs/intent/` — one folder per node |
 | EARS specs | beside each design doc as `{node}-specs.md` in the node's folder under `docs/intent/` |
 | Decision docs | `docs/decisions/` (project-level) and `docs/intent/<segment>/decisions/` |
+| Change orders | `docs/change-orders/` — one file per change, from `TEMPLATE.md` |
 
 ### Terminology
 
@@ -49,6 +50,17 @@ Annotate code and tests with `@spec` comments citing EARS IDs:
 
 Place the annotation at the *entry point of the behavior's implementation graph* — the topmost function or module owning the specified behavior, not every helper. When a behavior spans multiple subsystems (UI + API + database, for example), annotate at the entry point in each subsystem. Tests follow the same rule: annotate the test that directly exercises the spec, not every inner assertion.
 
+## Change Orders (MANDATORY)
+
+**Every change, whether feature, bug or minor fix, starts with a change order, before any design doc, spec, test or code is touched.** Changes are carried by the software factory, which owns the branch, the pushes, the pull request, the two approvals and the merge. Work inside this repository follows these rules:
+
+1. The change order is a copy of `docs/change-orders/TEMPLATE.md` at `docs/change-orders/CO-NNN-short-slug.md`, numbered with the next unused number, with a row in `docs/change-orders/README.md`. Fill in every level of the Predicted Impact, and write "None" where a level is unaffected. Name every spec by ID, every design node by its folder name and every file by its path: scripts read them.
+2. Nothing else is touched until the requester has approved the change order's commit.
+3. Then walk the LID arrow as declared, tests before code, without stopping between phases. Commit the work; do not push.
+4. The Predicted Impact, Cross-Segment Effects and Must-Stop Areas are never edited after approval. If the work needs a spec, a design doc or a file the change order does not declare, stop and say so: the change order is amended and approved again.
+5. Fill in the Outcome before the work is handed back: predicted vs actual per level, surprises, commits, measurements.
+6. Never push, merge, deploy or approve from here.
+
 ## LID Tooling
 
-- **Coherence check**: `scripts/check-specs.mjs` (`npm run check:specs`): every `@spec` citation and every spec ID named in a doc exists, and every implemented spec is cited by a test.
+- **Coherence check**: `scripts/check-specs.mjs` (`npm run check:specs`): every `@spec` citation and every spec ID named in a doc other than a change order exists, and every implemented spec is cited by a test.

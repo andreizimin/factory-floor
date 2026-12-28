@@ -44,7 +44,7 @@ After each deploy the check opens the address in `LIVE_URL` in a browser and pas
 
 - the page of the version just deployed loads without an error,
 - the picture is drawn, or the list stands in for it,
-- the run data is either there, in a form the page accepts, or answered with 404,
+- on production, the run data is either there, in a form the page accepts, or answered with 404,
 - the made-up day can be chosen on dev, and does not exist on production.
 
 It never fails because of what the factory is doing at that moment.
@@ -56,6 +56,7 @@ It never fails because of what the factory is doing at that moment.
 | Where the run data is | A bucket of its own | In the site's bucket, with the removal of old files turned off | Old files would then pile up, and one forgotten setting would delete the run data at the next deploy. |
 | What dev shows | The production run data | A second file sent by the factory; made-up data only | A second sending could fail on its own and doubles what the factory must know. Made-up data alone would hide problems with the real file. |
 | The factory's access | A role that Andrei's user takes on | A user of its own with a key | A key has to be stored, renewed and could leak. |
+| Where the run data is checked | After a production deploy only | After a dev deploy too | Dev reads the file from the production address, so its check would depend on production: it could not pass before production exists, and a fault there would block every change. The cost: a change to what the page accepts that wrongly refuses the real file is noticed only after it is live. |
 | Search engines | Kept out on both addresses | Production can be found | Ticket titles are public for those who are shown the floor. Being found by strangers brings Andrei nothing. |
 
 ## Relies on

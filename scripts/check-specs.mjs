@@ -1,7 +1,8 @@
 // Checks the links between specs, tests and code. Declared under "## LID Tooling" in AGENTS.md.
 //   1. every @spec citation names a spec that exists;
 //   2. every spec marked [x] is cited by a test;
-//   3. every one of this project's spec IDs named in a doc exists.
+//   3. every one of this project's spec IDs named in a doc exists. Change orders (CO-NNN-*.md) are left out: they name
+//      specs before they are written and after they are deleted.
 import { globSync, readFileSync } from 'node:fs';
 
 const cwd = new URL('..', import.meta.url).pathname;
@@ -19,7 +20,7 @@ for (const path of globSync(['src/**/*.ts', 'e2e/**/*.ts', 'deploy/**/*.ts', '*.
       if (/\.(test|spec)\.ts$/.test(path)) tested.add(id);
     }
 for (const [id, mark] of specs) if (mark === 'x' && !tested.has(id)) problems.push(`${id} is marked implemented, but no test cites it`);
-for (const path of globSync('docs/**/*.md', { cwd }))
+for (const path of globSync('docs/**/*.md', { cwd }).filter((p) => !/^docs\/change-orders\/CO-[^/]*\.md$/.test(p)))
   for (const [id] of read(path).matchAll(/\b[A-Z]+-\d+\b/g)) if (ours.has(id.replace(/-\d+$/, '')) && !specs.has(id)) problems.push(`${path} names ${id}, which no spec file defines`);
 for (const p of problems) console.error(p);
 if (process.argv.includes('--untested')) console.log([...specs.keys()].filter((id) => !tested.has(id)).join('\n'));

@@ -33,6 +33,6 @@ Prefix `HOST`. Design: [hosting-design.md](hosting-design.md).
 
 - [x] **HOST-040**: `test:live` shall fail if the page at the address in `LIVE_URL` does not load, reports an error, or is not the version that was just deployed.
 - [x] **HOST-041**: `test:live` shall fail if neither the picture nor the list with the message of BOARD-034 appears.
-- [ ] **HOST-042**: `test:live` shall fail if `/data/runs.json` at the production address answers with anything other than a file the feed accepts (FEED-010, FEED-011) or status 404.
+- [ ] **HOST-042**: On the `production` stage, `test:live` shall fail if `/data/runs.json` at the production address answers with anything other than a file the feed accepts (FEED-010, FEED-011) or status 404.
 - [x] **HOST-043**: `test:live` shall fail if the made-up day cannot be chosen on the `dev` stage, or can be chosen on the `production` stage.
 - [x] **HOST-044**: The result of `test:live` shall not depend on which runs the run data holds.
