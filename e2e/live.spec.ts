@@ -23,6 +23,7 @@ test('the deployed version loads and shows the floor', async ({ page }) => {
 // Pins feed § What it accepts against what the factory really sent.
 // @spec HOST-011, HOST-013, HOST-015, HOST-042, HOST-044
 test('the run data is there in a form the page accepts, or not there yet', async ({ request }) => {
+  test.skip(!production, 'the run data belongs to production');
   const answer = await request.get(RUN_DATA, { headers: { origin: 'https://example.com' } });
   expect([200, 404]).toContain(answer.status());
   if (answer.status() === 404) return;
