@@ -1,0 +1,54 @@
+# Board Specs
+
+Prefix `BOARD`. Design: [board-design.md](board-design.md).
+
+## The page
+
+- [x] **BOARD-001**: The page shall show the title "Factory floor", the design's sentence for visitors, a choice between Live and Replay, the list of tickets, and the line that says how things stand (BOARD-030).
+- [x] **BOARD-002**: While the floor replays, the page shall show controls for everything PLAY-044 lets the viewer do.
+- [x] **BOARD-003**: The page shall offer "How it works", which explains each of the ten places on the line in one sentence.
+- [x] **BOARD-004**: When the scene asks for a place to be explained, the board shall open "How it works" at that place.
+- [x] **BOARD-005**: Where the page is built for a stage other than `production`, the page shall offer a switch to the made-up day and shall say, while it is on, that everything shown is made up.
+
+## The list of tickets
+
+- [x] **BOARD-010**: While the floor is live, the list shall hold every open run and the five runs that ended last, in this order: open runs in the state `waiting`, `asking` or `stopped`, other open runs, ended runs; and within each group the run that changed last by the times in its record first.
+- [x] **BOARD-011**: While the floor replays, the list shall hold the replayed runs in the order they are played.
+- [x] **BOARD-012**: Each entry of the list shall show the project's color, the ticket's identifier, the title, and where the run is in the words of the design's table for the place and state the scene shows at that moment.
+- [x] **BOARD-013**: The board shall leave out tags in square brackets at the start of a title, unless nothing else would be left.
+- [x] **BOARD-014**: When a run's title is null, the board shall show "Title not public yet" in its place.
+- [x] **BOARD-015**: While the floor replays and a run's turn has not come, its entry shall say "Not yet", and after its turn it shall say how the run ended.
+
+## Choosing a run
+
+- [x] **BOARD-020**: When the viewer chooses an entry of the list, or the scene reports a chosen crate, that one run shall be chosen, whichever other runs its ticket has, and any other shall be let go.
+- [x] **BOARD-021**: When the viewer chooses the chosen entry or crate again, closes the panel or presses Escape, the run shall be let go.
+- [x] **BOARD-022**: When the chosen run is no longer in the runs the page has, it shall be let go.
+- [x] **BOARD-023**: While a run is chosen, the board shall show a panel with its ticket's title and identifier, its project, its size and its stays in order, each stay with its place, how it ended in the words of the design's table and how long it took, and the present stay with how long it has lasted; a time that is unknown (PLAY-016) shall be left out.
+- [x] **BOARD-024**: While the chosen run is a must-stop change, the panel shall say so with the design's sentence.
+- [x] **BOARD-025**: The panel shall give the real length of a stay, also in a replay.
+- [x] **BOARD-026**: When the viewer chooses a run that the replay will play or has played, the replay shall go to the start of that run; when the chosen run is not one of the replay's, its panel shall be shown and the replay shall go on.
+
+## How things stand
+
+- [x] **BOARD-030**: The page shall always show one line that says how things stand, in the words of the design's table for the feed's state, live or replay, and whether a run is open.
+- [x] **BOARD-031**: While the feed's state is `unreachable` or `not-understood`, the line of BOARD-030 shall say so and give the time of the file in use, whether the floor is live or replays.
+- [x] **BOARD-032**: While the floor is live and the feed's state is `current`, the line of BOARD-030 shall give the time of the file in use.
+- [x] **BOARD-033**: While the viewer has chosen the replay and a run is open, the line of BOARD-030 shall say that a run is in progress and offer to go to live.
+- [x] **BOARD-034**: When the scene reports that it cannot draw (SCENE-043), the page shall say so in the design's words, and the list and the panel shall take the scene's place.
+- [x] **BOARD-035**: The page shall give times in the viewer's time zone, with the date when it is not the viewer's present day.
+- [x] **BOARD-036**: While the feed's state is `waiting`, the line of BOARD-030 shall say that the page is asking the factory.
+
+## For everyone
+
+- [x] **BOARD-040**: Everything the page offers, other than turning and moving the camera, shall be usable with a keyboard alone, with the focused control visibly marked.
+- [x] **BOARD-041**: While the floor is live, when a crate arrives at its run's present place or state, the page shall announce it once to screen readers in the words of BOARD-012, and shall announce nothing for stays it only travels through.
+- [x] **BOARD-042**: While the floor replays, the page shall announce no change of place or state to screen readers.
+- [x] **BOARD-043**: The page shall not scroll sideways on a screen 360 CSS pixels wide, nor when text is shown at twice its size on a screen 1280 CSS pixels wide.
+- [x] **BOARD-044**: The board and the scene shall show every text that comes from the run data as plain text, and none of it shall be read as HTML.
+- [x] **BOARD-045**: Text on the page shall have a contrast of at least 4.5 to 1 with its background.
+
+## Visits
+
+- [x] **BOARD-050**: Where the page is built for `production`, it shall count a visit with Umami when it opens, and shall send Umami nothing else about the viewer.
+- [x] **BOARD-051**: The page shall store nothing in the viewer's browser.

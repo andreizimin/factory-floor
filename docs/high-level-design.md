@@ -1,0 +1,130 @@
+# High-Level Design: Factory Floor
+
+## Problem
+
+Andrei's software factory carries requests for his projects from a Linear ticket to a checked production release. All of that happens in a conversation, in pull requests and in record files. Nobody can see it: not Andrei, who has no picture of what is moving and what is stuck, and not anyone he would like to show the factory to.
+
+## Approach
+
+The factory floor is a public web page, https://andrei-factory.andreizimin.com, that shows the pipeline as a toy factory in 3D. A conveyor line passes eight machines, one for each step of a run, and two barriers, one for each of Andrei's approvals. Each run is a crate that rides the line.
+
+### The picture is the record
+
+The factory sends the page a file with the public part of its run records, and the page draws what the file says. A crate stands where its run is. When the file says that a run has moved on, the crate travels there through every step it passed. The page asks for the file every few seconds, so a change in the factory shows on the floor within seconds.
+
+What happens to a run has a place in the picture:
+
+| In the factory | On the floor |
+|---|---|
+| A step is being worked on | The step's machine runs, with the crate in front of it |
+| An approval is asked for | The barrier is down and its lamp is lit, with the crate before it |
+| The gate fails | The crate goes back to the build on a return rail |
+| A run stops and needs Andrei | The crate and its machine glow red |
+| A must-stop change | The crate carries a red band and a flag |
+| A change reaches production | A rocket leaves the pad, and the crate goes on to the check |
+| A run ships | The crate takes its place on a shelf |
+| A run is rejected, abandoned or taken back | The crate leaves the line without reaching the shelf |
+
+### Something to watch when nothing is running
+
+Most of the time no run is open. The floor then replays recent runs from the same file, with long waits shortened, and says that it is a replay. When a run opens, the floor goes back to showing what is happening now.
+
+### The same in words
+
+A list beside the picture names each ticket and says in a few words where it is. Choosing a ticket follows its crate and shows its steps and how long each took. The list carries everything the picture says, so the page can also be used without seeing the picture or on a device that cannot draw it.
+
+## Target Users
+
+- **Andrei.** Glances at the floor to see what is moving and what waits for him, on a phone or a desktop.
+- **A visitor.** Someone Andrei gave the address to, who has never heard of the factory. Should understand within a minute that requests come in on one side, pass checks and a person's approval, and go live on the other.
+
+## Goals
+
+- A change in the factory shows on the floor within ten seconds.
+- A visitor can tell from the page alone what the steps are, where a ticket is and whether it waits for a person.
+- The page moves smoothly on a current phone and a laptop.
+- The page looks good enough to be shown to people.
+
+## Non-Goals
+
+- **Controlling the factory.** Nothing can be started, answered or approved here. There is no sign-in.
+- **Deciding what is public.** The factory decides that before it sends anything. The page shows all it is given.
+- **Reports.** Counts, averages and trends of runs belong to the factory's metrics.
+- **A picture of any pipeline.** The floor shows this factory's eight steps, not whatever steps it is given.
+
+## Tenets
+
+- **True over lively.** When the picture could be livelier by showing something that did not happen, it stays still.
+- **Understood at a glance over complete.** When a detail makes the floor harder to read, it moves to the ticket's own panel or is left out.
+- **Smooth over rich.** When an effect costs smoothness on a phone, the effect goes.
+
+## System Design
+
+```mermaid
+flowchart LR
+    F[software factory] -->|runs.json| H[hosting]
+    H --> FE[feed]
+    FE --> P[playback]
+    P --> S[scene]
+    P --> B[board]
+    B -->|chosen run| S
+    S -->|chosen crate| B
+```
+
+Five components, each a leaf design under `docs/intent/`:
+
+| Component | Prefix | Owns |
+|---|---|---|
+| `feed` | FEED | Fetching the public file, checking that it can be used, and what the page does when it is late, missing or in a format it does not know. |
+| `playback` | PLAY | What the floor shows at any moment: where each run is, how it gets from one step to the next, and when and how past runs are replayed. |
+| `scene` | SCENE | The 3D picture: the line, the machines, the crates, the light and the camera. |
+| `board` | BOARD | The page around the picture: the list of tickets, a ticket's panel, the replay's controls and all wording. |
+| `hosting` | HOST | The AWS setup of the page, where the factory puts the file, and what the factory's access may do. |
+
+`playback` knows nothing of 3D. It turns runs and a moment into positions and states, which `scene` draws and `board` puts into words, so that the two cannot disagree.
+
+The page is written in TypeScript with Three.js for the picture, built with Vite, tested with Vitest and Playwright and deployed with SST, as the fleet's other web apps are. It is a project of the fleet and follows the factory's contract for web apps.
+
+## Key Design Decisions
+
+### The page works out the movement
+
+The factory sends where each run is and what it has been through, never how to show it. The page derives all movement. The factory stays free of anything about pictures, and the page can change its look without a change to the factory.
+
+### The page asks for the file
+
+The page fetches one small static file every few seconds while it is being looked at.
+
+Alternatives considered:
+
+- **A connection over which the factory's changes are pushed.** It would save a few seconds, but needs a service that has to run and be paid for all the time. A run changes a few times an hour.
+
+### Drawn in the browser
+
+The floor is drawn live with Three.js from simple shapes made in code.
+
+Alternatives considered:
+
+- **Models made in a 3D program.** They could be richer, but each machine is a file to download and to keep, and a change to one needs a tool that the factory's agents do not have.
+- **A flat animated drawing.** It is lighter and simpler, but the floor is meant to be looked at with pleasure, from any side.
+
+### The dev page can show every situation
+
+A preview is worth little if the factory happens to be idle. The dev address shows the factory's real public file and can be switched to a made-up busy day that contains every situation in the table above. The production page has no such switch, because it shows nothing that did not happen.
+
+## Relies on
+
+- The page draws the public file the factory sends, in the format and with the title rule the factory defines (`andreizimin/software-factory-andrei`, `floor` § The public file, § When a title is public, FLOOR-001, FLOOR-003, FLOOR-010, FLOOR-011). To be pinned by `feed`.
+- The machines and barriers are the factory's steps and approvals (`andreizimin/software-factory-andrei`, `conductor` § Steps, § Run status and outcome, RUN-001, RUN-004, RUN-005). To be pinned by `playback`.
+- The repository, its commands, its CI and its two environments follow the factory's contract (`andreizimin/software-factory-andrei`, `contract` § Layout, § Commands, § CI and environments). Checked by the factory's conformance check.
+
+## Success Metrics
+
+- Andrei opens the floor to see where things are, instead of asking.
+- Someone who has never seen it can explain, after a minute, what the factory does.
+
+The floor is judged broken if it shows a run in a place where the factory's record says it is not, without saying that its information is old.
+
+## References
+
+- The software factory's high-level design § A floor to watch, in `andreizimin/software-factory-andrei`.

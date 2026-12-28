@@ -1,0 +1,236 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { at, reached, run } from '../testing/runs';
+import { Feed, type Answer, type FeedView } from './feed';
+import { accept, KINDS, OUTCOMES, STATUSES, STEPS, type PublicFile, type Run } from './format';
+import { askMadeUpDay, fileAt, LENGTH, moments } from './made-up-day';
+import { PLACES, staysOf } from '../playback/stays';
+import sample from './sample.json';
+
+const file = (sent = 0, runs: Run[] = [run()]): PublicFile => ({ format: 1, sentAt: at(sent), runs });
+const with_ = (over: object) => ({ ...file(), runs: [{ ...reached('gate'), ...over }] });
+
+describe('what the feed accepts', () => {
+  // Pins the factory's floor § The public file (FLOOR-001 to FLOOR-007) and conductor § Steps, § Run status and outcome:
+  // the sample was made by the factory's own code from its real records.
+  // @spec FEED-010, FEED-011
+  it('takes a file the factory made', () => {
+    expect(accept(sample)).toEqual(sample);
+    expect(sample.runs.length).toBeGreaterThan(2);
+  });
+
+  // @spec FEED-011
+  it('takes every name the factory defines', () => {
+    for (const step of STEPS) expect(accept(with_({ step }))).not.toBeNull();
+    for (const status of STATUSES) expect(accept(with_({ status }))).not.toBeNull();
+    for (const outcome of OUTCOMES) expect(accept(with_({ outcome }))).not.toBeNull();
+    for (const kind of KINDS) expect(accept(with_({ waits: [{ kind, step: 'gate', shownAt: at(1), dealtAt: at(2) }] }))).not.toBeNull();
+  });
+
+  // @spec FEED-010
+  it.each([['no object', 'x'], ['null', null], ['another format', { ...file(), format: 2 }], ['no time', { ...file(), sentAt: 'soon' }], ['no list of runs', { ...file(), runs: {} }]])('refuses %s', (_, raw) => {
+    expect(accept(raw)).toBeNull();
+  });
+
+  const attempt = reached('gate').steps[0]!;
+  const wait = reached('gate').waits[0]!;
+  // @spec FEED-011, FEED-012
+  it.each<[string, object]>([
+    ['an unknown step', { step: 'dance' }], ['an unknown status', { status: 'x' }], ['an unknown outcome', { outcome: 'x' }], ['an unknown size', { size: 'huge' }],
+    ['a time that is none', { startedAt: 'x' }], ['an end that is none', { endedAt: 'x' }], ['a title that is no text', { title: 3 }], ['a missing identifier', { id: undefined }], ['a must-stop that is no yes or no', { mustStop: 'no' }],
+    ['an attempt at an unknown step', { steps: [{ ...attempt, step: 'x' }] }], ['an attempt without a result', { steps: [{ ...attempt, passed: undefined }] }], ['an attempt without an end', { steps: [{ ...attempt, endedAt: null }] }],
+    ['a wait of an unknown kind', { waits: [{ ...wait, kind: 'x' }] }], ['a wait without a time', { waits: [{ ...wait, shownAt: 'x' }] }], ['no waits', { waits: undefined }],
+  ])('refuses the whole file for one run with %s', (_, over) => {
+    expect(accept({ ...file(), runs: [run(), { ...reached('gate'), ...over }] })).toBeNull();
+  });
+
+  // @spec FEED-014
+  it('ignores parts it does not know', () => {
+    const more = { ...file(), extra: 1, runs: [{ ...run(), extra: { a: 1 } }] };
+    expect(accept(more)).toMatchObject(file());
+  });
+});
+
+describe('asking', () => {
+  let asked: { signal: AbortSignal; answer: (a: Answer) => void; fail: () => void }[];
+  let last: FeedView;
+  let feed: Feed;
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+  const pass = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
+  const answer = async (body: unknown, status = 200) => {
+    asked.at(-1)!.answer({ status, body: typeof body === 'string' ? body : JSON.stringify(body) });
+    await settle();
+  };
+  const fail = async () => {
+    asked.at(-1)!.fail();
+    await settle();
+  };
+  const next = () => pass(5);
+  beforeEach(() => {
+    vi.useFakeTimers({ now: Date.parse(at(0)) });
+    asked = [];
+    last = { state: 'waiting', runs: [], sentAt: null, knownUntil: null };
+    feed = new Feed((signal) => new Promise((resolve, reject) => asked.push({ signal, answer: resolve, fail: () => reject(new Error('no network')) })), (v) => (last = v));
+  });
+  afterEach(() => {
+    feed.close();
+    vi.useRealTimers();
+  });
+
+  // @spec FEED-001
+  it('asks at once, and again five seconds after each answer', async () => {
+    feed.open(true);
+    expect(asked).toHaveLength(1);
+    await pass(3);
+    await answer(file());
+    await pass(4.9);
+    expect(asked).toHaveLength(1);
+    await pass(0.2);
+    expect(asked).toHaveLength(2);
+  });
+
+  // @spec FEED-002
+  it('gives up after eight seconds', async () => {
+    feed.open(true);
+    await pass(7.9);
+    expect(asked[0]!.signal.aborted).toBe(false);
+    await pass(0.2);
+    expect(asked[0]!.signal.aborted).toBe(true);
+    await next();
+    expect(asked).toHaveLength(2);
+  });
+
+  // @spec FEED-003, FEED-004
+  it('does not ask while the page is hidden, and asks at once when it is shown', async () => {
+    feed.open(true);
+    feed.visible(false);
+    await answer(file());
+    await pass(60);
+    expect(asked).toHaveLength(1);
+    feed.visible(true);
+    expect(asked).toHaveLength(2);
+    feed.visible(false);
+    feed.visible(true);
+    expect(asked).toHaveLength(2);
+  });
+
+  // @spec FEED-020, FEED-021, FEED-026, FEED-027
+  it('is waiting until an answer, then current with the runs and their times', async () => {
+    feed.open(true);
+    expect(last.state).toBe('waiting');
+    await answer(file(3));
+    expect(last).toEqual({ state: 'current', runs: file(3).runs, sentAt: at(3), knownUntil: Date.now() });
+    await next();
+    await pass(1);
+    await answer(file(3));
+    expect(last).toMatchObject({ state: 'current', sentAt: at(3), knownUntil: Date.now() });
+  });
+
+  // @spec FEED-013, FEED-021
+  it('keeps the newer of two files that arrive out of order', async () => {
+    feed.open(true);
+    await answer(file(5, [reached('gate')]));
+    await next();
+    await answer(file(4, [reached('build')]));
+    expect(last).toMatchObject({ state: 'current', sentAt: at(5), runs: [{ step: 'gate' }] });
+  });
+
+  // @spec FEED-020, FEED-022, FEED-025, FEED-027
+  it('says it cannot reach the factory after three failures in a row, and keeps the runs', async () => {
+    feed.open(true);
+    await answer(file());
+    const known = last.knownUntil;
+    for (const [i, failing] of [fail, () => answer('', 500), fail].entries()) {
+      await next();
+      expect(last.state).toBe('current');
+      await failing();
+      expect(last.state).toBe(i < 2 ? 'current' : 'unreachable');
+    }
+    expect(last).toMatchObject({ runs: file().runs, knownUntil: known });
+    await next();
+    await answer(file(1));
+    expect(last.state).toBe('current');
+    await next();
+    await fail();
+    expect(last.state).toBe('current');
+  });
+
+  // @spec FEED-020, FEED-022
+  it('stays waiting while the first requests fail, up to the third', async () => {
+    feed.open(true);
+    for (const state of ['waiting', 'waiting', 'unreachable']) {
+      await fail();
+      expect(last.state).toBe(state);
+      await next();
+    }
+  });
+
+  // @spec FEED-012, FEED-023, FEED-025
+  it('says when it does not understand, and keeps the runs', async () => {
+    feed.open(true);
+    await answer(file());
+    for (const bad of ['{', { ...file(9), format: 2 }, { ...file(9), runs: [run(), { id: 1 }] }]) {
+      await next();
+      await answer(bad);
+      expect(last).toMatchObject({ state: 'not-understood', runs: file().runs, sentAt: at(0) });
+    }
+  });
+
+  // @spec FEED-024
+  it('is empty when there is no file, unless there was one', async () => {
+    feed.open(true);
+    await answer('', 404);
+    expect(last).toMatchObject({ state: 'empty', runs: [] });
+    await next();
+    await answer(file());
+    for (const state of ['current', 'current', 'unreachable']) {
+      await next();
+      await answer('', 404);
+      expect(last.state).toBe(state);
+    }
+  });
+});
+
+describe('the made-up day', () => {
+  const files = () => moments().map((m) => fileAt(Date.parse(at(0)), m));
+  // @spec FEED-031
+  it('is made of files the feed accepts, each sent at its moment', async () => {
+    expect(files().length).toBeGreaterThan(10);
+    for (const [i, f] of files().entries()) {
+      expect(accept(JSON.parse(JSON.stringify(f)))).toEqual(f);
+      expect(Date.parse(f.sentAt)).toBe(Date.parse(at(0)) + moments()[i]!);
+    }
+    let now = Date.parse(at(0));
+    const ask = askMadeUpDay(() => now);
+    now += moments()[2]!;
+    expect(accept(JSON.parse((await ask(new AbortController().signal)).body))).toEqual(files()[2]);
+  });
+
+  // @spec FEED-032
+  it('contains every situation', () => {
+    const all = files().flatMap((f) => f.runs);
+    const present = files().map((f) => f.runs.filter((r) => r.status !== 'ended').map((r) => staysOf(r).at(-1)!));
+    expect(new Set(all.flatMap((r) => staysOf(r).map((s) => s.place)))).toEqual(new Set(PLACES));
+    expect(all.some((r) => r.steps.some((s, i) => s.step === 'gate' && !s.passed && r.steps.slice(i).some((x) => x.step === 'gate' && x.passed)))).toBe(true);
+    for (const status of STATUSES) expect(all.some((r) => r.status === status)).toBe(true);
+    for (const outcome of OUTCOMES) expect(all.some((r) => r.outcome === outcome)).toBe(true);
+    expect(all.some((r) => r.mustStop)).toBe(true);
+    expect(all.some((r) => r.title === null)).toBe(true);
+    expect(present.some((stays) => new Set(stays.map((s) => s.place)).size < stays.length)).toBe(true);
+  });
+
+  // @spec FEED-034
+  it('starts again ten seconds after its last file', async () => {
+    expect(LENGTH).toBe(moments().at(-1)! + 10_000);
+    let now = Date.parse(at(0));
+    const ask = askMadeUpDay(() => now);
+    const get = async () => accept(JSON.parse((await ask(new AbortController().signal)).body))!;
+    now += LENGTH - 1;
+    const before = await get();
+    now += 1;
+    const after = await get();
+    expect(after.runs.length).toBe(files()[0]!.runs.length);
+    expect(Date.parse(after.sentAt)).toBeGreaterThan(Date.parse(before.sentAt));
+    // a crate of the new day is not mistaken for one of the old
+    expect(after.runs.map((r) => r.id).filter((id) => before.runs.some((r) => r.id === id))).toEqual([]);
+  });
+});

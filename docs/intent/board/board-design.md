@@ -1,0 +1,107 @@
+---
+parent: high-level-design
+prefix: BOARD
+---
+
+# Board
+
+## Context and Design Philosophy
+
+The board is everything on the page that is text or a control. It says in words what the scene shows, so that nobody depends on the picture. It speaks to two readers: Andrei, who knows every step, and a visitor, who knows none.
+
+## The page
+
+The scene fills the page. Above it stand the title, "Factory floor", one sentence that says what this is, and the choice between Live and Replay. Below it are the tickets, and in a replay its controls.
+
+The sentence for visitors: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval."
+
+A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name in the scene opens it there.
+
+On the dev address there is also a switch to the made-up day. While it is on, the page says that everything shown is made up.
+
+## The list of tickets
+
+The list has every open run and then the five that ended last. Open runs that need Andrei come first, then the other open ones, each group with the run that changed last on top. In a replay it has the five replayed runs, in the order they are played. A run whose turn has not come says "Not yet", and one whose turn is over says how it ended. Choosing a run whose turn it is not takes the replay to its start.
+
+The words follow the crate: while it catches up with its run, they name the place it has reached, so that the list and the picture never disagree.
+
+Each entry has the project's color, the ticket's identifier, its title and where it is:
+
+| On the floor | In words |
+|---|---|
+| Being worked on | The name of the step, such as "Build" |
+| Travelling | "Moving to" and the place |
+| Before a barrier | "Waiting for Andrei to approve the plan", "Waiting for Andrei to approve the result" |
+| Asking | "Waiting for an answer from Andrei" |
+| Stopped | "Stopped at" and the step, "needs Andrei" |
+| Failed | The step and "did not pass" |
+| Going back | "Sent back to" and the step |
+| Ended | "Shipped", "Turned down", "Given up", "Taken back out" |
+
+Tags in square brackets at the start of a title, such as "[folding-app] [Bug]", are left off, because the project has its own place in the entry. A title that is held back is replaced by "Title not public yet".
+
+## Choosing a run
+
+Choosing an entry, or its crate in the scene, opens the run's panel. A ticket with several runs has an entry for each, and each has a panel of its own. Choosing it again, closing the panel or pressing Escape lets it go. At most one run is chosen. If it leaves the page's data, it is let go. A chosen run that is not part of the replay keeps its panel while the replay goes on.
+
+The panel has the title, the identifier, the project, the size, whether it is a must-stop change, and the run's stays in order. Each stay says how it ended and how long it took, and the present one how long it has lasted so far. Where the record does not hold a time, none is given.
+
+| The stay | How it ended |
+|---|---|
+| Work that passed | "Passed" |
+| Work that did not pass | "Did not pass" |
+| Work that Andrei had to step into | "Interrupted" |
+| An approval | "Approved", "Sent back" when the step did not pass, "Turned down" when that ended the run |
+| A question | "Answered" |
+| A stop | "Dealt with" |
+| The present one | "Now" |
+
+A must-stop change is explained in a sentence: "This change touches something sensitive, so Andrei reviews it in full."
+
+## How things stand
+
+One line always says how current the page is:
+
+| When | It says |
+|---|---|
+| Live, with open runs | "Live. Last word from the factory at" and the time |
+| Live, just after the last run ended | The same |
+| Replay | "Nothing is running. Replaying recent runs." |
+| A replay the viewer chose while a run is open | "Replay. A run is in progress now", with a way to go to it |
+| The factory cannot be reached | "Cannot reach the factory. This is how things stood at" and the time |
+| A file could not be understood | "The factory sent something this page does not understand. This is how things stood at" and the time |
+| The first answer has not come | "Asking the factory" |
+| No file has ever been sent, or it has no runs | "No runs yet." |
+| 3D is not available | "This browser cannot draw the floor. The list has the same information." |
+
+Times are in the viewer's own time zone. A time that is not today comes with its date.
+
+## For everyone
+
+Everything can be done with a keyboard. A screen reader is told about a run's change of place or state once, in the words of the list, and never during a replay. Text stands out clearly from what is behind it, stays readable at twice its size, and nothing makes a phone scroll sideways.
+
+Text from the factory is shown as text and never read as page code.
+
+## Visits
+
+The page counts visits with Umami. It records nothing else about a viewer and stores nothing in the browser.
+
+## Decisions & Alternatives
+
+| Decision | Chosen | Alternatives Considered | Rationale |
+|---|---|---|---|
+| Names of the approvals | "The plan" and "the result" | The factory's "intent" and "behavior" | A visitor understands the first pair without explanation, and Andrei still knows which is which. |
+| Explaining the steps | On request | Always on the page | The picture explains most of it, and Andrei does not need it. |
+| A held back title | Say that it is not public yet | Leave it empty | An empty place looks like a fault. |
+| How old the information is | Always shown | A warning after some time without news | A run can wait a day for an approval without news. A warning would mostly be wrong. |
+
+## Relies on
+
+- What is shown at each moment, whether it is live or a replay, and a run's stays (`playback` § Places, § The past of a run, § Live, § Replay). Pinned in `src/board/board.test.ts`.
+- How current the runs are (`feed` § What it says). Pinned in `src/board/board.test.ts`.
+- When a title is missing from the file (`andreizimin/software-factory-andrei`, `floor` § When a title is public, FLOOR-010, FLOOR-011). Pinned in `src/board/board.test.ts`.
+- Each project's color, that a crate can be clicked, and that the scene says when it cannot draw (`scene` § Crates, § The camera, § Staying smooth). Pinned in `e2e/floor.spec.ts`.
+
+## References
+
+- HLD § The same in words; § Target Users; tenet *Understood at a glance over complete*.

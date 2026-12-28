@@ -1,0 +1,339 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { at, attempt, feed, ms, reached, run, shipped, wait } from '../testing/runs';
+import type { FeedView } from '../feed/feed';
+import type { Outcome, Run } from '../feed/format';
+import { Playback, type Where } from '../playback/playback';
+import { PLACES } from '../playback/stays';
+import { Board, type Actions } from './board';
+import { entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, whereabouts } from './words';
+
+const live = (runs: Run[], now: number, over: Partial<FeedView> = {}) => {
+  const p = new Playback({ reducedMotion: false });
+  const f = feed(runs, now, over);
+  p.update(f, now);
+  return { p, f, floor: p.floor(now) };
+};
+const ended = (outcome: Outcome): Run => ({ ...reached('build'), status: 'ended', outcome, endedAt: at(25) });
+
+describe('words', () => {
+  // @spec BOARD-013, BOARD-014
+  it.each([['[folding-app] [Bug] Cards jump', 'Cards jump'], ['No tags [here]', 'No tags [here]'], ['[only]', '[only]'], [null, 'Title not public yet']])('title %s', (title, shown) => {
+    expect(titleOf(run({ title }))).toBe(shown);
+  });
+  // @spec BOARD-012
+  it.each<[Where, string]>([
+    [{ kind: 'at', place: 'build', state: 'working', queue: 0 }, 'Build'],
+    [{ kind: 'at', place: 'intent-barrier', state: 'waiting', queue: 0 }, 'Waiting for Andrei to approve the plan'],
+    [{ kind: 'at', place: 'behavior-barrier', state: 'waiting', queue: 0 }, 'Waiting for Andrei to approve the result'],
+    [{ kind: 'at', place: 'build', state: 'asking', queue: 0 }, 'Waiting for an answer from Andrei'],
+    [{ kind: 'at', place: 'deploy-prod', state: 'stopped', queue: 0 }, 'Stopped at Deploy to prod, needs Andrei'],
+    [{ kind: 'at', place: 'gate', state: 'failed', queue: 0 }, 'Gate did not pass'],
+    [{ kind: 'way', from: 'build', to: 'gate', progress: 0.5, back: false, afterFailure: false }, 'Moving to Gate'],
+    [{ kind: 'way', from: 'gate', to: 'build', progress: 0.5, back: true, afterFailure: true }, 'Sent back to Build'],
+  ])('%o', (where, words) => {
+    const r = run();
+    const { floor } = live([r], ms(1));
+    expect(whereabouts({ run: r, where, arrived: true }, r, floor)).toBe(words);
+  });
+  // @spec BOARD-012
+  it.each<[Outcome, string]>([['shipped', 'Shipped'], ['rejected', 'Turned down'], ['abandoned', 'Given up'], ['reverted', 'Taken back out']])('%s is "%s"', (outcome, words) => {
+    const r = ended(outcome);
+    expect(whereabouts(null, r, live([r, run({ id: 'x' })], ms(26)).floor)).toBe(words);
+  });
+  // @spec BOARD-003
+  it('has a name and one sentence for every place', () => {
+    for (const p of PLACES) {
+      expect(PLACE_NAMES[p]).toMatch(/\S/);
+      expect(HOW[p]).toMatch(/^[A-Z][^.]*\.$/);
+    }
+  });
+});
+
+describe('the list', () => {
+  // Pins playback § Live: the floor is playback's own.
+  // @spec BOARD-010
+  it('has those that need Andrei first, then open ones, then the five that ended last', () => {
+    const runs = [
+      ...Array.from({ length: 7 }, (_, i) => shipped(`s${i}`, i)),
+      reached('build', { id: 'open-old' }), reached('gate', { id: 'open-new' }),
+      reached('change-order', { id: 'asks', status: 'waiting-answer' }), reached('deploy-prod', { id: 'stopped', status: 'stopped' }), reached('preview', { id: 'waits', status: 'waiting-approval' }),
+    ];
+    const list = entries(live(runs, ms(90)).floor, runs);
+    expect(list.map((e) => e.run.id)).toEqual(['stopped', 'waits', 'asks', 'open-new', 'open-old', 's6', 's5', 's4', 's3', 's2']);
+    expect(list.map((e) => e.needsAndrei)).toEqual([true, true, true, ...Array(7).fill(false)]);
+  });
+  // @spec BOARD-011, BOARD-015
+  it('has the replayed runs in their order, with what is over and what is not yet', () => {
+    const runs = [1, 2, 3].map((i) => shipped(`s${i}`, i * 100));
+    const { p } = live(runs, ms(900));
+    p.seekRun('s2', ms(900));
+    const list = entries(p.floor(ms(900) + 100), runs);
+    expect(list.map((e) => e.run.id)).toEqual(['s1', 's2', 's3']);
+    expect([list[0]!.words, list[2]!.words]).toEqual(['Shipped', 'Not yet']);
+    expect(list[1]!.words).toMatch(/Intake/);
+  });
+  // The words follow the crate, not the record.
+  // @spec BOARD-012
+  it('says where the crate is, not where the run is', () => {
+    const { p } = live([reached('build')], ms(45));
+    const next = [reached('deploy-dev')];
+    p.update(feed(next, ms(45)), ms(45));
+    expect(entries(p.floor(ms(45) + 200), next)[0]!.words).toBe('Moving to Gate');
+  });
+});
+
+describe('the panel', () => {
+  // @spec BOARD-023, BOARD-025
+  it('gives each stay, how it ended and how long it took', () => {
+    const r = run({
+      step: 'gate', stepStartedAt: at(90), waits: [wait('question', 'change-order', 2, 5), wait('approval', 'change-order', 10, 80)],
+      steps: [attempt('intake', 0, 0.5), attempt('change-order', 0.5, 80), attempt('build', 80, 85, false), attempt('build', 85, 90, true, 2)],
+    });
+    expect(panelStays(r, ms(97)).map((s) => [s.place, s.ended, s.took])).toEqual([
+      ['Intake', 'Passed', '30 s'], ['Change order', 'Interrupted', '1 min 30 s'], ['Change order', 'Answered', '3 min'], ['Change order', 'Passed', '5 min'],
+      [PLACE_NAMES['intent-barrier'], 'Approved', '1 h 10 min'], ['Build', 'Did not pass', '5 min'], ['Build', 'Passed', '5 min'], ['Gate', 'Now', '7 min'],
+    ]);
+  });
+  // @spec BOARD-023
+  it('leaves out what the record does not hold', () => {
+    const r = run({ step: 'change-order', status: 'waiting-approval', stepStartedAt: at(0) });
+    expect(panelStays(r, ms(9)).map((s) => s.took)).toEqual([null, null]);
+  });
+  // @spec BOARD-023
+  it('tells the ends of an approval and of a stop apart', () => {
+    const waits = [wait('approval', 'change-order', 4, 20)];
+    const words = (r: Run) => panelStays(r, ms(99)).map((s) => s.ended);
+    expect(words(run({ step: 'change-order', stepStartedAt: at(20), waits, steps: [attempt('change-order', 0, 20, false)] }))[1]).toBe('Sent back');
+    expect(words(run({ step: 'change-order', status: 'ended', outcome: 'rejected', endedAt: at(20), waits, steps: [attempt('change-order', 0, 20, false)] }))[1]).toBe('Turned down');
+    expect(words(run({ step: 'gate', stepStartedAt: at(30), steps: [attempt('gate', 0, 10, false)], waits: [wait('rescue', 'gate', 10, 30)] }))).toEqual(['Did not pass', 'Dealt with', 'Now']);
+  });
+});
+
+describe('how things stand', () => {
+  const zone = { zone: 'UTC' };
+  const say = (runs: Run[], over: Partial<FeedView> = {}, act: (p: Playback) => void = () => {}, now = ms(45)) => {
+    const { p, f } = live(runs, now, over);
+    act(p);
+    return standing(f, p.floor(now), now, zone);
+  };
+  // Pins feed § What it says: one line for each of its states.
+  // @spec BOARD-030, BOARD-031, BOARD-032, BOARD-036
+  it('is told for each state', () => {
+    const open = [reached('gate')];
+    expect(say(open).text).toBe('Live. Last word from the factory at 12:45.');
+    expect(say(open, { state: 'unreachable' }).text).toBe('Cannot reach the factory. This is how things stood at 12:45.');
+    expect(say(open, { state: 'not-understood' }).text).toBe('The factory sent something this page does not understand. This is how things stood at 12:45.');
+    expect(say([], { state: 'waiting', sentAt: null, knownUntil: null }).text).toBe('Asking the factory');
+    for (const state of ['empty', 'current'] as const) expect(say([], { state }).text).toBe('No runs yet.');
+    expect(say([], { state: 'unreachable', sentAt: null, knownUntil: null }).text).toBe('Cannot reach the factory.');
+  });
+  // @spec BOARD-030, BOARD-031, BOARD-033
+  it('is told for a replay', () => {
+    const old = [shipped('s', 0)];
+    expect(say(old).text).toBe('Nothing is running. Replaying recent runs.');
+    expect(say(old, { state: 'unreachable' }).text).toMatch(/^Cannot reach the factory\..*12:45/);
+    const chosen = say([...old, reached('gate')], {}, (p) => p.choose('replay', ms(45)));
+    expect(chosen).toEqual({ text: 'Replay. A run is in progress now', toLive: true });
+    expect(say(old).toLive).toBe(false);
+  });
+  // @spec BOARD-035
+  it("gives times in the viewer's zone, with the date when it is not today", () => {
+    const { f, floor } = live([reached('gate')], ms(45));
+    expect(standing(f, floor, ms(45), { zone: 'America/New_York' }).text).toContain('07:45');
+    const later = standing({ ...f, state: 'unreachable' }, floor, ms(45 + 24 * 60), zone).text;
+    expect(later).toMatch(/1 Dec/);
+    expect(later).toContain('12:45');
+  });
+});
+
+describe('the board', () => {
+  let root: HTMLElement;
+  let actions: { [K in keyof Actions]: ReturnType<typeof vi.fn> };
+  let board: Board;
+  const make = (madeUpDay = false) => {
+    document.body.innerHTML = '<div id="page"></div>';
+    root = document.querySelector('#page')!;
+    actions = { choose: vi.fn(), pause: vi.fn(), resume: vi.fn(), seek: vi.fn(), speed: vi.fn(), seekRun: vi.fn(), madeUpDay: vi.fn() };
+    board = new Board(root, { actions: actions as unknown as Actions, madeUpDay, color: () => 'rgb(1, 2, 3)' });
+  };
+  beforeEach(() => make());
+  const show = (runs: Run[], now = ms(95), act: (p: Playback) => void = () => {}) => {
+    const { p, f } = live(runs, now);
+    act(p);
+    board.show(f, p.floor(now), now);
+    return p;
+  };
+  const visible = (e: Element | null): boolean => !!e && !e.closest('[hidden]');
+  const button = (name: RegExp) => [...root.querySelectorAll('button')].find((b) => visible(b) && name.test(b.getAttribute('aria-label') ?? b.textContent!.trim()));
+  const entry = (id: string) => root.querySelector<HTMLElement>(`button[data-run="${id}"]`)!;
+  const panel = () => [...root.querySelectorAll('aside')].find(visible);
+  const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  const several = [reached('gate', { id: 'a', title: 'First' }), reached('build', { id: 'b', title: 'Second' })];
+
+  // @spec BOARD-001, BOARD-012
+  it('shows the page and its list', () => {
+    show(several);
+    expect(root.querySelector('h1')!.textContent).toBe('Factory floor');
+    expect(root.textContent).toContain("Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval.");
+    expect(button(/^Live$/)!.getAttribute('aria-pressed')).toBe('true');
+    button(/^Replay$/)!.click();
+    expect(actions.choose).toHaveBeenCalledWith('replay');
+    expect(root.textContent).toContain('Last word from the factory');
+    for (const text of ['T-1', 'First', 'Gate']) expect(entry('a').textContent).toContain(text);
+    expect(entry('a').outerHTML).toContain('rgb(1, 2, 3)');
+  });
+  // @spec BOARD-002
+  it('has controls for a replay, and only then', () => {
+    show(several);
+    expect(button(/^Pause$/)).toBeUndefined();
+    const runs = [shipped('s1', 0), shipped('s2', 10)];
+    const p = show(runs);
+    button(/^Pause$/)!.click();
+    expect(actions.pause).toHaveBeenCalled();
+    p.pause(ms(95));
+    board.show(feed(runs, ms(95)), p.floor(ms(95)), ms(95));
+    button(/^Play$/)!.click();
+    expect(actions.resume).toHaveBeenCalled();
+    for (const speed of [0.5, 1, 2, 4]) {
+      root.querySelector<HTMLElement>(`button[data-speed="${speed}"]`)!.click();
+      expect(actions.speed).toHaveBeenLastCalledWith(speed);
+    }
+    const bar = root.querySelector<HTMLInputElement>('input[type=range]')!;
+    bar.value = '7';
+    bar.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(actions.seek).toHaveBeenCalledWith(7);
+  });
+  // @spec BOARD-003, BOARD-004
+  it('explains every place, and opens at the one asked for', () => {
+    show(several);
+    const how = () => [...root.querySelectorAll('[data-how]')].filter(visible).map((e) => e.getAttribute('data-how'));
+    expect(how()).toEqual([]);
+    button(/^How it works$/)!.click();
+    expect(how()).toEqual(PLACES);
+    button(/^Close/)!.click();
+    expect(how()).toEqual([]);
+    board.explain('gate');
+    expect(how()).toEqual(PLACES);
+    expect(document.activeElement!.closest('[data-how]')!.getAttribute('data-how')).toBe('gate');
+  });
+  // @spec BOARD-005
+  it('offers the made-up day only where it exists', () => {
+    show(several);
+    expect(button(/busy day/i)).toBeUndefined();
+    make(true);
+    show(several);
+    expect(root.textContent).not.toMatch(/everything shown is made up/i);
+    button(/busy day/i)!.click();
+    expect(actions.madeUpDay).toHaveBeenLastCalledWith(true);
+    expect(root.textContent).toMatch(/everything shown is made up/i);
+    button(/busy day/i)!.click();
+    expect(actions.madeUpDay).toHaveBeenLastCalledWith(false);
+  });
+  // @spec BOARD-020, BOARD-021
+  it('has at most one run chosen, and lets it go in every way', () => {
+    show(several);
+    entry('a').click();
+    expect([board.chosen, panel()!.textContent!.includes('First')]).toEqual(['a', true]);
+    board.chooseRun('b');
+    expect([board.chosen, panel()!.textContent!.includes('Second')]).toEqual(['b', true]);
+    for (const letGo of [() => entry('b').click(), () => board.chooseRun('b'), escape, () => button(/^Close/)!.click()]) {
+      if (!board.chosen) board.chooseRun('b');
+      letGo();
+      expect([board.chosen, panel()]).toEqual([null, undefined]);
+    }
+  });
+  // @spec BOARD-022
+  it('lets a run go that has left the data', () => {
+    show(several);
+    entry('a').click();
+    show([several[1]!]);
+    expect([board.chosen, panel()]).toEqual([null, undefined]);
+  });
+  // @spec BOARD-023, BOARD-024
+  it('tells about the chosen run', () => {
+    show([reached('gate', { id: 'a', project: 'folding-app', size: 'medium', mustStop: true }), several[1]!]);
+    entry('a').click();
+    for (const text of ['A title', 'T-1', 'folding-app', 'medium', 'Intake', '10 min', 'This change touches something sensitive, so Andrei reviews it in full.']) expect(panel()!.textContent!.toLowerCase()).toContain(text.toLowerCase());
+    entry('b').click();
+    expect(panel()!.textContent).not.toContain('sensitive');
+  });
+  // Pins the factory's floor § When a title is public (FLOOR-010, FLOOR-011): a title held back is null.
+  // @spec BOARD-014
+  it('says when a title is not public yet', () => {
+    show([reached('gate', { id: 'a', title: null })]);
+    entry('a').click();
+    for (const e of [entry('a'), panel()!]) expect(e.textContent).toContain('Title not public yet');
+  });
+  // @spec BOARD-026
+  it('takes the replay to a chosen run, and keeps the panel of one it does not have', () => {
+    const runs = Array.from({ length: 6 }, (_, i) => shipped(`s${i}`, i));
+    show(runs);
+    entry('s3').click();
+    expect(actions.seekRun).toHaveBeenCalledWith('s3');
+    board.chooseRun('s0');
+    show(runs);
+    expect([board.chosen, !!panel()]).toEqual(['s0', true]);
+  });
+  // @spec BOARD-033
+  it('offers the way to live', () => {
+    show([shipped('s', 0), reached('gate')], ms(95), (p) => p.choose('replay', ms(95)));
+    button(/go to live/i)!.click();
+    expect(actions.choose).toHaveBeenCalledWith('live');
+  });
+  // @spec BOARD-034
+  it('stands in for the picture', () => {
+    show(several);
+    board.cannotDraw();
+    expect(root.textContent).toContain('This browser cannot draw the floor. The list has the same information.');
+    entry('a').click();
+    expect(panel()).toBeDefined();
+  });
+  // @spec BOARD-041, BOARD-042
+  it('announces an arrival once, nothing on the way, and nothing in a replay', () => {
+    const said: string[] = [];
+    const listen = () => {
+      const text = root.querySelector('[aria-live=polite]')!.textContent!;
+      if (text && text !== said.at(-1)) said.push(text);
+    };
+    const now = ms(45);
+    const { p, f } = live([reached('build')], now);
+    board.show(f, p.floor(now), now);
+    listen();
+    expect(said).toEqual([]);
+    const next = feed([reached('preview')], now);
+    p.update(next, now);
+    for (let t = 0; t < 8000; t += 100) {
+      board.show(next, p.floor(now + t), now + t);
+      listen();
+    }
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/T-1.*Preview/);
+    const over = [shipped('s1', 0), shipped('s2', 10)];
+    const { p: q, f: g } = live(over, ms(200));
+    make();
+    said.length = 0;
+    for (let t = 0; t < 30_000; t += 200) {
+      board.show(g, q.floor(ms(200) + t), ms(200) + t);
+      listen();
+    }
+    expect(said).toEqual([]);
+  });
+  // @spec BOARD-044
+  it('shows text from the data as text', () => {
+    const bad = '<img src=x onerror=alert(1)>';
+    show([reached('gate', { id: 'a', title: bad, project: bad, ticket: bad })]);
+    entry('a').click();
+    expect(root.querySelector('img')).toBeNull();
+    expect(entry('a').textContent).toContain(bad);
+  });
+  // The scene keeps drawing while the list is used: an entry must not be replaced under the pointer or lose the focus.
+  it('keeps the entries it has', () => {
+    show(several);
+    const e = entry('a');
+    e.focus();
+    show(several, ms(96));
+    expect(entry('a')).toBe(e);
+    expect(document.activeElement).toBe(e);
+  });
+});

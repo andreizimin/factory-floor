@@ -1,0 +1,103 @@
+// How the floor looks, worked out without drawing: what moves, glows and stands where.
+import type { Crate, Floor, Where } from '../playback/playback';
+import type { Place } from '../playback/stays';
+
+export interface Point { x: number; y: number; z: number }
+export interface PlaceLook { moving: boolean; barrierDown: boolean; lamp: boolean; scan: 'off' | 'pass' | 'fail' }
+export interface CrateLook { at: Point; color: string; glow: 'none' | 'amber' | 'red'; shakes: boolean; asks: boolean; bands: boolean; visible: boolean }
+export const AMBER = '#ffc933';
+export const RED = '#ff2a10';
+
+// The belt: along the back, around the bend, along the front. `s` is the way along it.
+const BACK = 30;
+const BEND = Math.PI * 5;
+const FRONT = 33.5;
+export const BELT = BACK + BEND + FRONT;
+export const CRATE_HEIGHT = 1.32;
+export function along(s: number): Point & { turn: number } {
+  if (s < BACK) return { x: -17 + s, y: CRATE_HEIGHT, z: -5, turn: 0 };
+  if (s < BACK + BEND) {
+    const a = (s - BACK) / 5;
+    return { x: 13 + 5 * Math.sin(a), y: CRATE_HEIGHT, z: -5 * Math.cos(a), turn: -a };
+  }
+  return { x: 13 - (s - BACK - BEND), y: CRATE_HEIGHT, z: 5, turn: -Math.PI };
+}
+const back = (x: number) => x + 17;
+const front = (x: number) => BACK + BEND + 13 - x;
+// @spec SCENE-001
+const STOPS: Record<Place | 'entrance', number> = {
+  entrance: -1, intake: back(-13), 'change-order': back(-7), 'intent-barrier': back(-2.4), build: back(3), gate: back(9.5),
+  'deploy-dev': front(9.5), preview: front(3.5), 'behavior-barrier': front(-2), 'deploy-prod': front(-7.5), 'check-and-record': front(-14),
+};
+/** Between two crates that wait at one place. */
+const QUEUE = 1.45;
+/** How far in front of the belt the rail back to the build runs. */
+export const RAIL = 2.1;
+
+const point = ({ x, y, z }: Point): Point => ({ x, y, z });
+export function positionOf(place: Place): Point {
+  return point(along(STOPS[place]));
+}
+
+// @spec SCENE-003, SCENE-004, SCENE-005
+export function placeLook(place: Place, floor: Floor): PlaceLook {
+  const states = floor.crates.flatMap((c) => (c.where.kind === 'at' && c.where.place === place ? [c.where.state] : []));
+  const moving = floor.current && states.includes('working');
+  const waiting = place.endsWith('-barrier') && states.includes('waiting');
+  return { moving, barrierDown: waiting, lamp: waiting, scan: states.includes('failed') ? 'fail' : moving ? 'pass' : 'off' };
+}
+
+const ease = (u: number) => u * u * (3 - 2 * u);
+const mix = (a: number, b: number, u: number) => a + (b - a) * u;
+
+// @spec SCENE-006, SCENE-008
+function whereabouts(where: Where): Point {
+  switch (where.kind) {
+    case 'at':
+      return point(along(STOPS[where.place] - where.queue * QUEUE));
+    case 'shelf':
+      return { x: -20.7, y: 0.97 + Math.floor(where.slot / 5) * 1.4, z: 3.6 - (where.slot % 5) * 1.8 };
+    case 'leaving':
+      return { ...positionOf(where.from), y: CRATE_HEIGHT + 16 * where.progress * where.progress };
+    case 'to-shelf':
+      return point(along(mix(STOPS[where.from], BELT, ease(where.progress))));
+    case 'way': {
+      const u = ease(where.progress);
+      if (!where.back || where.from === 'entrance') return point(along(mix(STOPS[where.from], STOPS[where.to], u)));
+      const [a, b] = [positionOf(where.from), positionOf(where.to)];
+      const straight = { x: mix(a.x, b.x, u), y: a.y, z: mix(a.z, b.z, u) };
+      if (where.from === 'gate' && where.to === 'build') return { ...straight, z: straight.z + RAIL * Math.min(1, 6 * u, 6 * (1 - u)) };
+      return { ...straight, y: a.y + 5.5 * Math.sin(Math.PI * u) };
+    }
+  }
+}
+
+// @spec SCENE-014, SCENE-015, SCENE-016, SCENE-017
+export function crateLook(crate: Crate, o: { color: string; reducedMotion: boolean }): CrateLook {
+  const { where } = crate;
+  const state = where.kind === 'at' ? where.state : null;
+  const red = state === 'stopped' || state === 'failed' || (where.kind === 'way' && where.afterFailure);
+  return {
+    at: whereabouts(where), color: o.color, glow: red ? 'red' : state === 'waiting' || state === 'asking' ? 'amber' : 'none',
+    shakes: state === 'stopped' && !o.reducedMotion, asks: state === 'asking', bands: crate.run.mustStop, visible: where.kind !== 'leaving' || where.progress < 1,
+  };
+}
+
+/** The rocket's height above its pad, by the seconds since it left (null when it stands there). */
+// @spec SCENE-007
+export function rocketLook(seconds: number | null): { height: number; visible: boolean } {
+  if (seconds === null || seconds >= 7) return { height: 0, visible: true };
+  return { height: 1.7 * seconds * seconds, visible: seconds < 5 };
+}
+
+const PALETTE = ['#f58a3c', '#4cc3ff', '#f58bd0', '#7ddc7a', '#b98cff', '#4fe0c0', '#b9e04a', '#7f9cff'];
+/** Gives each project a color and never changes one it gave. */
+// @spec SCENE-011, SCENE-012, SCENE-013
+export class Colors {
+  private readonly given = new Map<string, string>();
+  of(project: string): string {
+    const color = this.given.get(project) ?? PALETTE[this.given.size % PALETTE.length]!;
+    this.given.set(project, color);
+    return color;
+  }
+}

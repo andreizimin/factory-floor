@@ -1,0 +1,32 @@
+{
+  "name": "factory-floor",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:live": "playwright test --project live",
+    "typecheck": "tsc -b",
+    "check:specs": "node scripts/check-specs.mjs",
+    "deploy:dev": "sst deploy --stage dev",
+    "deploy:prod": "sst deploy --stage production"
+  },
+  "dependencies": {
+    "@fontsource/barlow-semi-condensed": "^6.0.1",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0",
+    "@types/node": "^22.20.5",
+    "@types/three": "0.170.0",
+    "jsdom": "^26.1.0",
+    "sst": "^3.19.3",
+    "typescript": "^5.7.0",
+    "vite": "^6.1.0",
+    "vitest": "^3.0.0"
+  }
+}

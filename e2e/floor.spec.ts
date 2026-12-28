@@ -1,0 +1,310 @@
+import { expect, test as base, type Page } from '@playwright/test';
+import type { PublicFile, Run } from '../src/feed/format';
+import type { View } from '../src/scene/view';
+import { at, reached, shipped } from '../src/testing/runs';
+
+/** The page with the runs a test gives it; nothing else is reachable. */
+const test = base.extend<{ factory: { send: (runs: Run[]) => void; asked: number; elsewhere: string[] } }>({
+  factory: async ({ page, baseURL }, use) => {
+    let sent = 0;
+    let file: PublicFile = { format: 1, sentAt: at(90), runs: [] };
+    const factory = { send: (runs: Run[]) => void (file = { format: 1, sentAt: at(90 + ++sent), runs }), asked: 0, elsewhere: [] as string[] };
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route((url) => url.origin !== baseURL, (route) => {
+      if (route.request().url().endsWith('/data/runs.json')) {
+        factory.asked++;
+        return route.fulfill({ json: file, headers: { 'access-control-allow-origin': '*' } });
+      }
+      factory.elsewhere.push(route.request().url());
+      return route.abort();
+    });
+    await use(factory);
+    expect(errors).toEqual([]);
+  },
+});
+const view = (page: Page): Promise<View> => page.evaluate(() => window.floorView!());
+const entry = (page: Page, id: string) => page.locator(`button[data-run="${id}"]`);
+const open = async (page: Page, id = 'a') => {
+  await page.goto('/');
+  await expect(entry(page, id)).toBeVisible();
+  await expect.poll(async () => id in (await view(page)).crates).toBe(true);
+};
+const settled = async (page: Page) => {
+  let last = '';
+  await expect.poll(async () => {
+    const now = JSON.stringify((await view(page)).camera);
+    const same = now === last;
+    last = now;
+    return same;
+  }, { intervals: [300], timeout: 15_000 }).toBe(true);
+};
+const apart = (a: { x: number; y: number; z: number }, b: typeof a) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const several = [reached('gate', { id: 'a', ticket: 'APP-1' }), reached('preview', { id: 'b', ticket: 'APP-2', status: 'waiting-approval' }), shipped('c', 30)];
+const wide = (page: Page) => page.viewportSize()!.width > page.viewportSize()!.height;
+
+test.beforeEach(({ factory }) => factory.send(several));
+
+// @spec SCENE-002, SCENE-010, SCENE-020
+test('every place and crate is in the picture, with its name', async ({ page, factory }) => {
+  await open(page);
+  const v = await view(page);
+  expect(Object.keys(v.places)).toHaveLength(10);
+  for (const [id, ticket] of [['a', 'APP-1'], ['b', 'APP-2']] as const) expect(v.crates[id]!.texts).toEqual([ticket, ticket]);
+  await expect(page.locator('[data-name]').filter({ hasText: 'APP-1' })).toHaveCount(1);
+  expect(factory.elsewhere).toEqual([]);
+});
+
+// @spec SCENE-021
+test('no names overlap', async ({ page }) => {
+  await open(page);
+  await settled(page);
+  const boxes = await page.locator('[data-name]:visible').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+  expect(boxes.length).toBeGreaterThan(2);
+  boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true)));
+});
+
+// @spec SCENE-030
+test('the camera starts with the whole line, or on a tall screen with the crate that changed last', async ({ page }) => {
+  await open(page);
+  await settled(page);
+  const v = await view(page);
+  const { width, height } = page.viewportSize()!;
+  const inside = (p: { x: number; y: number }) => p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height;
+  if (wide(page)) for (const [name, p] of Object.entries(v.places)) expect([name, inside(p)]).toEqual([name, true]);
+  else expect(inside(v.crates['b']!)).toBe(true);
+});
+
+// Pins board § Choosing a run and scene § The camera against each other.
+// @spec SCENE-032, SCENE-033, SCENE-034, SCENE-035, BOARD-020
+test('a click chooses, a drag does not, and the camera follows and returns', async ({ page }) => {
+  await open(page);
+  await settled(page);
+  const start = await view(page);
+  const id = wide(page) ? 'a' : 'b';
+  const { x, y } = start.crates[id]!;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  await settled(page);
+  const moved = await view(page);
+  expect(apart(moved.camera, start.camera)).toBeGreaterThan(0.1);
+  await page.waitForTimeout(1500);
+  expect(apart((await view(page)).camera, moved.camera)).toBeLessThan(0.01);
+  const now = moved.crates[id]!;
+  await page.mouse.click(now.x, now.y);
+  await expect(page.locator('aside:visible')).toHaveCount(1);
+  await settled(page);
+  expect(apart((await view(page)).target, moved.target)).toBeGreaterThan(0.1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  await settled(page);
+  expect(apart((await view(page)).camera, start.camera)).toBeLessThan(0.05);
+});
+
+// @spec SCENE-031
+test('the camera stays above the floor and near it', async ({ page, isMobile }) => {
+  await open(page);
+  await settled(page);
+  const { width, height } = page.viewportSize()!;
+  for (const dy of [-height, height]) {
+    await page.mouse.move(width / 2, height / 2);
+    await page.mouse.down();
+    await page.mouse.move(width / 2, height / 2 + dy, { steps: 8 });
+    await page.mouse.up();
+    await settled(page);
+    expect((await view(page)).camera.y).toBeGreaterThan(0.5);
+  }
+  if (isMobile) return; // no wheel there
+  const distance = async () => {
+    const v = await view(page);
+    return apart(v.camera, v.target);
+  };
+  const before = await distance();
+  await page.mouse.move(width / 2, height / 2);
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 500);
+  await settled(page);
+  expect(await distance()).toBeLessThan(before * 3);
+  for (let i = 0; i < 16; i++) await page.mouse.wheel(0, -500);
+  await settled(page);
+  expect(await distance()).toBeGreaterThan(2);
+});
+
+// @spec SCENE-035, BOARD-004
+test("a place's name opens its explanation", async ({ page }) => {
+  await open(page);
+  await settled(page);
+  const name = page.locator('[data-name][data-place]:visible').first();
+  const place = await name.getAttribute('data-place');
+  await name.click();
+  await expect(page.locator(`[data-how="${place}"]`)).toBeInViewport();
+});
+
+// @spec SCENE-036, PLAY-047
+test('with less motion the camera changes place at once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  await settled(page);
+  await entry(page, 'a').click();
+  const target = await page.evaluate(() => new Promise<View['target']>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(window.floorView!().target)))));
+  await settled(page);
+  expect(apart((await view(page)).target, target)).toBeLessThan(0.05);
+});
+
+// @spec SCENE-042, FEED-003, FEED-004
+test('a hidden page neither draws nor asks', async ({ page, factory }) => {
+  await open(page);
+  const hide = (hidden: boolean) => page.evaluate((h) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  await hide(true);
+  await page.waitForTimeout(300);
+  const [frames, asked] = [(await view(page)).frames, factory.asked];
+  await page.waitForTimeout(6500);
+  expect([(await view(page)).frames, factory.asked]).toEqual([frames, asked]);
+  await hide(false);
+  await expect.poll(() => factory.asked).toBe(asked + 1);
+  await expect.poll(async () => (await view(page)).frames).toBeGreaterThan(frames);
+});
+
+const cannotDraw = 'This browser cannot draw the floor. The list has the same information.';
+// @spec SCENE-043, BOARD-034
+test('without 3D the list stands in', async ({ page }) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return /webgl/.test(kind) ? null : (get as (...a: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof get;
+  });
+  await page.goto('/');
+  await expect(page.getByText(cannotDraw)).toBeVisible();
+  await entry(page, 'a').click();
+  await expect(page.locator('aside:visible')).toHaveCount(1);
+});
+// @spec SCENE-043, BOARD-034
+test('when 3D is lost the list stands in', async ({ page }) => {
+  await open(page);
+  await page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+  await expect(page.getByText(cannotDraw)).toBeVisible();
+  await entry(page, 'a').click();
+  await expect(page.locator('aside:visible')).toHaveCount(1);
+});
+
+// @spec FEED-030, FEED-035, BOARD-005
+test('the made-up day replaces the real runs and gives them back', async ({ page }) => {
+  await open(page);
+  const day = page.getByRole('button', { name: /busy day/i });
+  await day.click();
+  await expect(page.getByText(/everything shown is made up/i)).toBeVisible();
+  await expect(entry(page, 'a')).toHaveCount(0);
+  await expect(page.locator('button[data-run]').first()).toBeVisible();
+  await day.click();
+  await expect(entry(page, 'a')).toBeVisible();
+  await expect(page.locator('button[data-run]')).toHaveCount(several.length);
+});
+
+// @spec PLAY-021, BOARD-012
+test('a run that moves is followed by its crate and its words', async ({ page, factory }) => {
+  await open(page);
+  factory.send([reached('deploy-dev', { id: 'a', ticket: 'APP-1' }), ...several.slice(1)]);
+  await expect(entry(page, 'a')).toContainText('Moving to Deploy to dev', { timeout: 10_000 });
+  await expect(entry(page, 'a')).not.toContainText('Moving to');
+  await expect(entry(page, 'a')).toContainText('Deploy to dev');
+});
+
+// @spec BOARD-040
+test('everything can be reached and used with a keyboard', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone has no Tab key');
+  await open(page);
+  const all = await page.locator('button:visible, input:visible, a:visible').evaluateAll((es) => es.map((e) => e.getAttribute('data-run') ?? e.getAttribute('data-place') ?? e.getAttribute('aria-label') ?? e.textContent!.trim()));
+  const reachedKeys = new Set<string>();
+  for (let i = 0; i < all.length + 5; i++) {
+    await page.keyboard.press('Tab');
+    const focus = await page.evaluate(() => {
+      const e = document.activeElement!;
+      const s = getComputedStyle(e);
+      return { key: e.getAttribute('data-run') ?? e.getAttribute('data-place') ?? e.getAttribute('aria-label') ?? e.textContent!.trim(), marked: e === document.body || (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2) };
+    });
+    expect(focus).toMatchObject({ marked: true });
+    reachedKeys.add(focus.key);
+  }
+  expect(all.filter((k) => !reachedKeys.has(k))).toEqual([]);
+  await entry(page, 'a').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('aside:visible')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  await expect(entry(page, 'a')).toBeFocused();
+});
+
+// @spec BOARD-043
+test('nothing scrolls sideways', async ({ page }) => {
+  const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page);
+  await entry(page, 'a').click();
+  expect(await over()).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  expect(await over()).toBeLessThanOrEqual(0);
+  // text really follows the size, and is not cut off
+  const cut = await page.locator('button[data-run]').evaluateAll((es) => es.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
+  expect(cut).toBe(0);
+});
+
+// The picture behind a text can be dark or bright, so a text needs enough behind it for both.
+// @spec BOARD-045
+test('text stands out from what is behind it', async ({ page }) => {
+  await open(page);
+  await entry(page, 'a').click();
+  await settled(page);
+  const weak = await page.evaluate(() => {
+    type C = [number, number, number, number];
+    const parse = (s: string): C => {
+      const n = s.match(/[\d.]+/g)!.map(Number);
+      return [n[0]!, n[1]!, n[2]!, n[3] ?? 1];
+    };
+    const over = (a: C, b: C): C => [0, 1, 2].map((i) => a[i]! * a[3] + b[i]! * (1 - a[3])).concat(1) as C;
+    const light = (c: C) => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => sum + k * ((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))(c[i]! / 255), 0);
+    const out: string[] = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const e = walk.currentNode.parentElement!;
+      if (!walk.currentNode.textContent!.trim() || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.getBoundingClientRect().width < 2) continue;
+      const layers: C[] = [];
+      for (let p: Element | null = e; p; p = p.parentElement) layers.push(parse(getComputedStyle(p).backgroundColor));
+      const solid = layers.findIndex((l) => l[3] === 1);
+      const inPage = solid >= 0 && ![document.body, document.documentElement].includes([...(function* () { for (let p: Element | null = e; p; p = p.parentElement) yield p; })()][solid] as HTMLElement);
+      for (const base of inPage ? [layers[solid]!] : ([[0, 0, 0, 1], [255, 255, 255, 1]] as C[])) {
+        const behind = (inPage ? layers.slice(0, solid) : layers.filter((l) => l[3] < 1)).reduceRight<C>((b, l) => over(l, b), base);
+        const [a, b] = [light(over(parse(getComputedStyle(e).color), behind)), light(behind)];
+        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        if (ratio < 4.5) out.push(`${walk.currentNode.textContent!.trim().slice(0, 40)}: ${ratio.toFixed(1)}`);
+      }
+    }
+    return out;
+  });
+  expect(weak).toEqual([]);
+});
+
+// @spec BOARD-044
+test('text from the data is never read as HTML', async ({ page, factory }) => {
+  const bad = '<img src=x onerror="window.hacked=1">';
+  factory.send([reached('gate', { id: 'a', ticket: bad, title: bad, project: bad })]);
+  await open(page);
+  await entry(page, 'a').click();
+  await expect(entry(page, 'a')).toContainText(bad);
+  expect(await page.evaluate(() => 'hacked' in window || document.querySelector('img') !== null)).toBe(false);
+});
+
+// @spec BOARD-051
+test('nothing is stored in the browser', async ({ page }) => {
+  await open(page);
+  await entry(page, 'a').click();
+  await page.getByRole('button', { name: 'Replay', exact: true }).click();
+  expect(await page.evaluate(async () => [localStorage.length, sessionStorage.length, document.cookie, (await indexedDB.databases()).length])).toEqual([0, 0, '', 0]);
+});

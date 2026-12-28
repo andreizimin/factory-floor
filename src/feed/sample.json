@@ -1,0 +1,308 @@
+{
+  "format": 1,
+  "sentAt": "2026-12-28T07:15:00.000Z",
+  "runs": [
+    {
+      "id": "software-factory-andrei-ZZF-108-1",
+      "project": "software-factory-andrei",
+      "ticket": "ZZF-108",
+      "title": null,
+      "size": "medium",
+      "mustStop": true,
+      "step": "build",
+      "status": "running",
+      "outcome": null,
+      "startedAt": "2026-12-28T07:09:34.001Z",
+      "stepStartedAt": "2026-12-28T07:16:04.284Z",
+      "endedAt": null,
+      "steps": [
+        {
+          "step": "intake",
+          "attempt": 1,
+          "startedAt": "2026-12-28T07:09:34.001Z",
+          "endedAt": "2026-12-28T07:09:34.001Z",
+          "passed": true
+        },
+        {
+          "step": "change-order",
+          "attempt": 1,
+          "startedAt": "2026-12-28T07:09:34.001Z",
+          "endedAt": "2026-12-28T07:16:04.284Z",
+          "passed": true
+        }
+      ],
+      "waits": [
+        {
+          "kind": "question",
+          "step": "change-order",
+          "shownAt": "2026-12-28T07:12:47.455Z",
+          "dealtAt": "2026-12-28T07:13:07.335Z"
+        },
+        {
+          "kind": "approval",
+          "step": "change-order",
+          "shownAt": "2026-12-28T07:15:00.565Z",
+          "dealtAt": "2026-12-28T07:16:02Z"
+        }
+      ]
+    },
+    {
+      "id": "software-factory-andrei-ZZF-107-1",
+      "project": "software-factory-andrei",
+      "ticket": "ZZF-107",
+      "title": "[software-factory-andrei] Onboard software-factory-andrei to the factory",
+      "size": "small",
+      "mustStop": true,
+      "step": "check-and-record",
+      "status": "ended",
+      "outcome": "shipped",
+      "startedAt": "2026-12-28T06:31:25.695Z",
+      "stepStartedAt": "2026-12-28T07:05:19.531Z",
+      "endedAt": "2026-12-28T07:05:25.053Z",
+      "steps": [
+        {
+          "step": "intake",
+          "attempt": 1,
+          "startedAt": "2026-12-28T06:31:25.695Z",
+          "endedAt": "2026-12-28T06:31:25.695Z",
+          "passed": true
+        },
+        {
+          "step": "change-order",
+          "attempt": 1,
+          "startedAt": "2026-12-28T06:31:25.695Z",
+          "endedAt": "2026-12-28T06:44:46.533Z",
+          "passed": true
+        },
+        {
+          "step": "build",
+          "attempt": 1,
+          "startedAt": "2026-12-28T06:44:46.533Z",
+          "endedAt": "2026-12-28T06:47:29.106Z",
+          "passed": true
+        },
+        {
+          "step": "gate",
+          "attempt": 1,
+          "startedAt": "2026-12-28T06:47:29.106Z",
+          "endedAt": "2026-12-28T06:50:30.328Z",
+          "passed": true
+        },
+        {
+          "step": "deploy-dev",
+          "attempt": 1,
+          "startedAt": "2026-12-28T06:50:30.328Z",
+          "endedAt": "2026-12-28T06:50:34.108Z",
+          "passed": true
+        },
+        {
+          "step": "preview",
+          "attempt": 1,
+          "startedAt": "2026-12-28T06:50:34.108Z",
+          "endedAt": "2026-12-28T07:02:50.796Z",
+          "passed": true
+        },
+        {
+          "step": "deploy-prod",
+          "attempt": 1,
+          "startedAt": "2026-12-28T07:02:50.796Z",
+          "endedAt": "2026-12-28T07:05:19.531Z",
+          "passed": true
+        },
+        {
+          "step": "check-and-record",
+          "attempt": 1,
+          "startedAt": "2026-12-28T07:05:19.531Z",
+          "endedAt": "2026-12-28T07:05:25.053Z",
+          "passed": true
+        }
+      ],
+      "waits": [
+        {
+          "kind": "approval",
+          "step": "change-order",
+          "shownAt": "2026-12-28T06:41:45.474Z",
+          "dealtAt": "2026-12-28T06:44:45Z"
+        },
+        {
+          "kind": "approval",
+          "step": "preview",
+          "shownAt": "2026-12-28T07:02:15.723Z",
+          "dealtAt": "2026-12-28T07:02:49Z"
+        }
+      ]
+    },
+    {
+      "id": "folding-app-ZZF-98-1",
+      "project": "folding-app",
+      "ticket": "ZZF-98",
+      "title": "[folding-app] [Minor fix] Show a paintbrush pointer in the chosen color while painting",
+      "size": "small",
+      "mustStop": false,
+      "step": "check-and-record",
+      "status": "ended",
+      "outcome": "shipped",
+      "startedAt": "2026-12-27T22:50:11.541Z",
+      "stepStartedAt": "2026-12-27T23:22:08.089Z",
+      "endedAt": "2026-12-27T23:22:13.031Z",
+      "steps": [
+        {
+          "step": "intake",
+          "attempt": 1,
+          "startedAt": "2026-12-27T22:50:11.541Z",
+          "endedAt": "2026-12-27T22:50:11.541Z",
+          "passed": true
+        },
+        {
+          "step": "change-order",
+          "attempt": 1,
+          "startedAt": "2026-12-27T22:50:11.541Z",
+          "endedAt": "2026-12-27T22:58:53.127Z",
+          "passed": true
+        },
+        {
+          "step": "build",
+          "attempt": 1,
+          "startedAt": "2026-12-27T22:58:53.127Z",
+          "endedAt": "2026-12-27T23:00:44.909Z",
+          "passed": true
+        },
+        {
+          "step": "gate",
+          "attempt": 1,
+          "startedAt": "2026-12-27T23:00:44.909Z",
+          "endedAt": "2026-12-27T23:09:16.807Z",
+          "passed": true
+        },
+        {
+          "step": "deploy-dev",
+          "attempt": 1,
+          "startedAt": "2026-12-27T23:09:16.807Z",
+          "endedAt": "2026-12-27T23:09:20.358Z",
+          "passed": true
+        },
+        {
+          "step": "preview",
+          "attempt": 1,
+          "startedAt": "2026-12-27T23:09:20.358Z",
+          "endedAt": "2026-12-27T23:13:41.440Z",
+          "passed": true
+        },
+        {
+          "step": "deploy-prod",
+          "attempt": 1,
+          "startedAt": "2026-12-27T23:13:41.440Z",
+          "endedAt": "2026-12-27T23:22:08.089Z",
+          "passed": true
+        },
+        {
+          "step": "check-and-record",
+          "attempt": 1,
+          "startedAt": "2026-12-27T23:22:08.089Z",
+          "endedAt": "2026-12-27T23:22:13.031Z",
+          "passed": true
+        }
+      ],
+      "waits": [
+        {
+          "kind": "approval",
+          "step": "change-order",
+          "shownAt": "2026-12-27T22:51:38.427Z",
+          "dealtAt": "2026-12-27T22:58:51Z"
+        },
+        {
+          "kind": "approval",
+          "step": "preview",
+          "shownAt": "2026-12-27T23:10:59.764Z",
+          "dealtAt": "2026-12-27T23:13:40Z"
+        }
+      ]
+    },
+    {
+      "id": "folding-app-ZZF-73-1",
+      "project": "folding-app",
+      "ticket": "ZZF-73",
+      "title": "[folding-app] [Bug] The sound is too loud!",
+      "size": "medium",
+      "mustStop": false,
+      "step": "check-and-record",
+      "status": "ended",
+      "outcome": "shipped",
+      "startedAt": "2026-12-27T21:42:08.340Z",
+      "stepStartedAt": "2026-12-27T22:36:14.467Z",
+      "endedAt": "2026-12-27T22:36:18.291Z",
+      "steps": [
+        {
+          "step": "intake",
+          "attempt": 1,
+          "startedAt": "2026-12-27T21:42:08.340Z",
+          "endedAt": "2026-12-27T21:42:08.340Z",
+          "passed": true
+        },
+        {
+          "step": "change-order",
+          "attempt": 1,
+          "startedAt": "2026-12-27T21:42:08.340Z",
+          "endedAt": "2026-12-27T21:47:12.846Z",
+          "passed": true
+        },
+        {
+          "step": "build",
+          "attempt": 1,
+          "startedAt": "2026-12-27T21:47:12.846Z",
+          "endedAt": "2026-12-27T21:48:39.312Z",
+          "passed": true
+        },
+        {
+          "step": "gate",
+          "attempt": 1,
+          "startedAt": "2026-12-27T21:48:39.312Z",
+          "endedAt": "2026-12-27T21:55:57.678Z",
+          "passed": true
+        },
+        {
+          "step": "deploy-dev",
+          "attempt": 1,
+          "startedAt": "2026-12-27T21:55:57.678Z",
+          "endedAt": "2026-12-27T21:56:01.430Z",
+          "passed": true
+        },
+        {
+          "step": "preview",
+          "attempt": 1,
+          "startedAt": "2026-12-27T21:56:01.430Z",
+          "endedAt": "2026-12-27T22:27:24.432Z",
+          "passed": true
+        },
+        {
+          "step": "deploy-prod",
+          "attempt": 1,
+          "startedAt": "2026-12-27T22:27:24.432Z",
+          "endedAt": "2026-12-27T22:36:14.467Z",
+          "passed": true
+        },
+        {
+          "step": "check-and-record",
+          "attempt": 1,
+          "startedAt": "2026-12-27T22:36:14.467Z",
+          "endedAt": "2026-12-27T22:36:18.291Z",
+          "passed": true
+        }
+      ],
+      "waits": [
+        {
+          "kind": "approval",
+          "step": "change-order",
+          "shownAt": "2026-12-27T21:44:43.036Z",
+          "dealtAt": "2026-12-27T21:47:11Z"
+        },
+        {
+          "kind": "approval",
+          "step": "preview",
+          "shownAt": "2026-12-27T21:58:23.646Z",
+          "dealtAt": "2026-12-27T22:27:23Z"
+        }
+      ]
+    }
+  ]
+}

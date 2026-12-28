@@ -1,0 +1,108 @@
+// Everything the board says.
+import type { FeedView } from '../feed/feed';
+import type { Outcome, Run } from '../feed/format';
+import { changedAt, type Crate, type Floor } from '../playback/playback';
+import { staysOf, type Place, type Stay } from '../playback/stays';
+
+export const PLACE_NAMES: Record<Place, string> = {
+  intake: 'Intake', 'change-order': 'Change order', 'intent-barrier': 'Approve the plan', build: 'Build', gate: 'Gate',
+  'deploy-dev': 'Deploy to dev', preview: 'Preview', 'behavior-barrier': 'Approve the result', 'deploy-prod': 'Deploy to prod', 'check-and-record': 'Check and record',
+};
+// @spec BOARD-003
+export const HOW: Record<Place, string> = {
+  intake: 'A request for one of the apps is taken from the list of tickets and gets a copy of the app to work on.',
+  'change-order': 'The factory writes down what will change and what will not, before anything is touched.',
+  'intent-barrier': 'Andrei reads that plan, and nothing is built until he approves it.',
+  build: 'The change is designed, tested and written, in that order.',
+  gate: 'Every check of the app runs, and the work is compared with the plan, so that a change that fails goes back to the build.',
+  'deploy-dev': 'The change goes to a test address that works like the real app.',
+  preview: 'Reviewers who did not build the change try it out and look for faults.',
+  'behavior-barrier': 'Andrei tries the change himself, and nothing is released until he approves it.',
+  'deploy-prod': 'The change goes live for everyone who uses the app.',
+  'check-and-record': 'The live app is checked, and what happened is written down for the next time.',
+};
+const OUTCOMES: Record<Outcome, string> = { shipped: 'Shipped', rejected: 'Turned down', abandoned: 'Given up', reverted: 'Taken back out' };
+const ended = (run: Run) => (run.outcome ? OUTCOMES[run.outcome] : 'Ended');
+
+// @spec BOARD-013, BOARD-014
+export const titleOf = (run: Run): string => (run.title === null ? 'Title not public yet' : run.title.replace(/^(\s*\[[^\]]*\])+\s*(?=\S)/, ''));
+
+// @spec BOARD-012, BOARD-015
+export function whereabouts(crate: Crate | null, run: Run, floor: Floor): string {
+  if (floor.replay && floor.replay.playing !== run.id) return floor.replay.over.includes(run.id) ? ended(run) : 'Not yet';
+  const { where } = crate ?? {};
+  if (where?.kind === 'way') return `${where.back ? 'Sent back to' : 'Moving to'} ${PLACE_NAMES[where.to]}`;
+  if (where?.kind !== 'at') return ended(run);
+  const name = PLACE_NAMES[where.place];
+  switch (where.state) {
+    case 'working': return name;
+    case 'waiting': return where.place === 'intent-barrier' ? 'Waiting for Andrei to approve the plan' : where.place === 'behavior-barrier' ? 'Waiting for Andrei to approve the result' : 'Waiting for Andrei';
+    case 'asking': return 'Waiting for an answer from Andrei';
+    case 'stopped': return `Stopped at ${name}, needs Andrei`;
+    case 'failed': return `${name} did not pass`;
+  }
+}
+
+export interface Entry { run: Run; title: string; words: string; needsAndrei: boolean }
+// @spec BOARD-010, BOARD-011
+export function entries(floor: Floor, runs: Run[]): Entry[] {
+  const latest = (list: Run[]) => list.sort((a, b) => changedAt(b) - changedAt(a));
+  const needs = (r: Run) => r.status !== 'ended' && r.status !== 'running';
+  const shown = floor.replay
+    ? floor.replay.runs
+    : [...latest(runs.filter(needs)), ...latest(runs.filter((r) => r.status === 'running')), ...latest(runs.filter((r) => r.status === 'ended')).slice(0, 5)];
+  const crates = new Map(floor.crates.map((c) => [c.run.id, c]));
+  return shown.map((run) => ({ run, title: titleOf(run), words: whereabouts(crates.get(run.id) ?? null, run, floor), needsAndrei: needs(run) }));
+}
+
+export interface PanelStay { place: string; ended: string; took: string | null; present: boolean }
+// @spec BOARD-023, BOARD-025
+export function panelStays(run: Run, until: number): PanelStay[] {
+  const stays = staysOf(run);
+  return stays.map((s, i) => {
+    const end = s.present ? until : s.end && Date.parse(s.end);
+    return { place: PLACE_NAMES[s.place], ended: endOf(s, stays[i + 1], run), took: s.start && end ? length(end - Date.parse(s.start)) : null, present: s.present };
+  });
+}
+function endOf(stay: Stay, next: Stay | undefined, run: Run): string {
+  if (stay.present) return 'Now';
+  if (stay.state === 'asking') return 'Answered';
+  if (stay.state === 'stopped') return 'Dealt with';
+  if (stay.state === 'waiting') return !next && run.outcome === 'rejected' ? 'Turned down' : stay.failed ? 'Sent back' : 'Approved';
+  if (stay.failed) return 'Did not pass';
+  const steppedIn = next ? next.place === stay.place && next.state !== 'working' : true;
+  return steppedIn && !stay.passed ? 'Interrupted' : 'Passed';
+}
+function length(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  const parts: [number, string][] = [[Math.floor(s / 86_400), 'd'], [Math.floor(s / 3600) % 24, 'h'], [Math.floor(s / 60) % 60, 'min'], [s % 60, 's']];
+  const first = parts.findIndex(([n]) => n > 0);
+  if (first < 0) return '0 s';
+  return parts.slice(first, first + 2).filter(([n]) => n > 0).map(([n, unit]) => `${n} ${unit}`).join(' ');
+}
+
+// @spec BOARD-035
+function clock(time: string, now: number, zone?: string): string {
+  const say = (t: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...o, timeZone: zone }).format(t);
+  const t = Date.parse(time);
+  const day = (x: number) => say(x, { dateStyle: 'short' });
+  const hour = say(t, { hour: '2-digit', minute: '2-digit' });
+  return day(t) === day(now) ? hour : `${say(t, { day: 'numeric', month: 'short' })}, ${hour}`;
+}
+
+export interface Standing { text: string; toLive: boolean }
+// @spec BOARD-030, BOARD-031, BOARD-032, BOARD-033, BOARD-036
+export function standing(feed: FeedView, floor: Floor, now: number, locale: { zone?: string } = {}): Standing {
+  const time = feed.sentAt && clock(feed.sentAt, now, locale.zone);
+  const stood = time ? ` This is how things stood at ${time}.` : '';
+  const toLive = floor.mode === 'replay' && floor.openRuns > 0;
+  const text = () => {
+    if (feed.state === 'waiting') return 'Asking the factory';
+    if (feed.state === 'unreachable') return `Cannot reach the factory.${stood}`;
+    if (feed.state === 'not-understood') return `The factory sent something this page does not understand.${stood}`;
+    if (feed.runs.length === 0) return 'No runs yet.';
+    if (toLive) return 'Replay. A run is in progress now';
+    return floor.mode === 'replay' ? 'Nothing is running. Replaying recent runs.' : `Live. Last word from the factory at ${time}.`;
+  };
+  return { text: text(), toLive };
+}

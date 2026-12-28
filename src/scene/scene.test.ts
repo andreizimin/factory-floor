@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import { feed, ms, reached, run } from '../testing/runs';
+import { Playback, type Crate, type Floor, type Where } from '../playback/playback';
+import { PLACES, type Place } from '../playback/stays';
+import { AMBER, Colors, crateLook, placeLook, positionOf, RED, rocketLook } from './look';
+import { placeNames, type Name } from './names';
+import { EFFECTS, Smooth } from './smooth';
+
+const crate = (where: Where, over = {}): Crate => ({ run: run(over), where, arrived: true });
+const at = (place: Place, state: 'working' | 'waiting' | 'asking' | 'stopped' | 'failed' = 'working', queue = 0): Where => ({ kind: 'at', place, state, queue });
+const way = (from: Place, to: Place, progress: number, back = false, afterFailure = false): Where => ({ kind: 'way', from, to, progress, back, afterFailure });
+const floor = (crates: Crate[], current = true): Floor => ({ mode: 'live', chosenByViewer: false, current, until: 0, openRuns: crates.length, crates, rocket: null, replay: null });
+const look = (where: Where, over = {}, reducedMotion = false) => crateLook(crate(where, over), { color: '#3388aa', reducedMotion });
+
+describe('the line', () => {
+  // @spec SCENE-001
+  it('runs to the right at the back and to the left at the front', () => {
+    const back = PLACES.slice(0, 5).map(positionOf);
+    const front = PLACES.slice(5).map(positionOf);
+    for (const row of [back, front]) expect(new Set(row.map((p) => p.z)).size).toBe(1);
+    expect(front[0]!.z).toBeGreaterThan(back[0]!.z);
+    for (let i = 1; i < 5; i++) {
+      expect(back[i]!.x).toBeGreaterThan(back[i - 1]!.x);
+      expect(front[i]!.x).toBeLessThan(front[i - 1]!.x);
+    }
+  });
+  // @spec SCENE-003
+  it('moves only machines at work', () => {
+    const f = floor([crate(at('build')), crate(way('gate', 'deploy-dev', 0.5)), crate(at('deploy-prod', 'stopped')), crate(at('preview', 'asking'))]);
+    expect(PLACES.filter((p) => placeLook(p, f).moving)).toEqual(['build']);
+    expect(PLACES.filter((p) => placeLook(p, { ...f, current: false }).moving)).toEqual([]);
+  });
+  // Pins playback § Places and § Live: the floor here is playback's own.
+  // @spec SCENE-003, SCENE-004
+  it('agrees with playback', () => {
+    const p = new Playback({ reducedMotion: false });
+    p.update(feed([reached('gate', { id: 'a' }), reached('preview', { id: 'b', status: 'waiting-approval' })], ms(99)), ms(99));
+    const f = p.floor(ms(99));
+    expect(PLACES.filter((x) => placeLook(x, f).moving)).toEqual(['gate']);
+    expect(PLACES.filter((x) => placeLook(x, f).barrierDown)).toEqual(['behavior-barrier']);
+  });
+  // @spec SCENE-004
+  it('lowers and lights a barrier while a crate waits there', () => {
+    const f = floor([crate(at('intent-barrier', 'waiting'))]);
+    expect(placeLook('intent-barrier', f)).toMatchObject({ barrierDown: true, lamp: true });
+    expect(placeLook('behavior-barrier', f)).toMatchObject({ barrierDown: false, lamp: false });
+  });
+  // @spec SCENE-005
+  it('scans red when the gate fails', () => {
+    expect(placeLook('gate', floor([crate(at('gate', 'failed'))])).scan).toBe('fail');
+    expect(placeLook('gate', floor([crate(at('gate'))])).scan).toBe('pass');
+    expect(placeLook('gate', floor([])).scan).toBe('off');
+  });
+  // @spec SCENE-007
+  it('sends the rocket up and has one back within ten seconds', () => {
+    expect(rocketLook(null)).toEqual({ height: 0, visible: true });
+    expect(rocketLook(2).height).toBeGreaterThan(rocketLook(1).height);
+    expect(rocketLook(1).height).toBeGreaterThan(0);
+    expect(rocketLook(10)).toEqual({ height: 0, visible: true });
+  });
+});
+
+describe('crates', () => {
+  // @spec SCENE-006
+  it('go back by rail from the gate and through the air from elsewhere', () => {
+    const start = look(at('gate')).at;
+    const heights = (from: Place, to: Place) => [0.25, 0.5, 0.75].map((p) => look(way(from, to, p, true)).at.y - start.y);
+    expect(Math.max(...heights('preview', 'build'))).toBeGreaterThan(3);
+    for (const h of heights('gate', 'build')) expect(h).toBeLessThan(1.5);
+    // beside the belt, not on it
+    expect(look(way('gate', 'build', 0.5, true)).at.z).not.toBeCloseTo(start.z, 1);
+    expect(look(way('build', 'gate', 0.5)).at.z).toBeCloseTo(start.z, 1);
+  });
+  it('start and end each way where they stand', () => {
+    for (const [from, to, back] of [['build', 'gate', false], ['gate', 'deploy-dev', false], ['gate', 'build', true], ['preview', 'change-order', true]] as const) {
+      for (const [progress, place] of [[0, from], [1, to]] as const) {
+        const [a, b] = [look(way(from, to, progress, back)).at, look(at(place)).at];
+        expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeLessThan(0.05);
+      }
+    }
+  });
+  it('do not stand in each other', () => {
+    const [a, b] = [look(at('gate', 'working', 0)).at, look(at('gate', 'working', 1)).at];
+    expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeGreaterThan(1);
+  });
+  // @spec SCENE-008
+  it('are lifted out of sight when they leave the line', () => {
+    const up = (progress: number) => look({ kind: 'leaving', from: 'build', progress });
+    expect(up(0.5).at.y).toBeGreaterThan(up(0.1).at.y);
+    expect(up(0.5).visible).toBe(true);
+    expect(up(1).visible).toBe(false);
+  });
+  // @spec SCENE-014, SCENE-017
+  it.each([['working', 'none'], ['waiting', 'amber'], ['asking', 'amber'], ['stopped', 'red'], ['failed', 'red']] as const)('%s glows %s', (state, glow) => {
+    expect(look(at('gate', state))).toMatchObject({ glow, asks: state === 'asking' });
+  });
+  // @spec SCENE-014
+  it('glow red on the way back only after a failure', () => {
+    expect(look(way('gate', 'build', 0.5, true, true)).glow).toBe('red');
+    expect(look(way('preview', 'build', 0.5, true, false)).glow).toBe('none');
+  });
+  // @spec SCENE-015
+  it('carry bands in a must-stop run, wherever they are', () => {
+    for (const where of [at('gate'), way('build', 'gate', 0.5), { kind: 'shelf', slot: 3 } as const]) {
+      expect(look(where, { mustStop: true }).bands).toBe(true);
+      expect(look(where).bands).toBe(false);
+    }
+  });
+  // @spec SCENE-016
+  it('shake when stopped, unless less motion is asked for', () => {
+    expect(look(at('gate', 'stopped')).shakes).toBe(true);
+    expect(look(at('gate', 'stopped'), {}, true).shakes).toBe(false);
+    expect(look(at('gate')).shakes).toBe(false);
+  });
+});
+
+describe('colors', () => {
+  const hue = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+    const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+    return d === 0 ? 0 : (60 * (max === r ? (g - b) / d : max === g ? 2 + (b - r) / d : 4 + (r - g) / d) + 360) % 360;
+  };
+  const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+  // @spec SCENE-011, SCENE-012, SCENE-013
+  it('differ for eight projects, stay the same, and are no signal', () => {
+    const colors = new Colors();
+    const projects = Array.from({ length: 8 }, (_, i) => `project-${i}`);
+    const given = projects.map((p) => colors.of(p));
+    expect(new Set(given).size).toBe(8);
+    for (let i = 0; i < 12; i++) colors.of(`more-${i}`);
+    expect(projects.map((p) => colors.of(p))).toEqual(given);
+    for (const c of given) for (const signal of [AMBER, RED]) expect(c !== signal && apart(hue(c), hue(signal)) > 10).toBe(true);
+  });
+});
+
+describe('names', () => {
+  const name = (id: string, kind: Name['kind'], x: number, y = 100): Name => ({ id, kind, x, y, width: 80, height: 20 });
+  // @spec SCENE-021, SCENE-022
+  it('give way in order: crates, busy places, places', () => {
+    const screen = { width: 800, height: 400 };
+    expect(placeNames([name('p', 'place', 100), name('q', 'place', 300)], screen)).toEqual(new Set(['p', 'q']));
+    expect(placeNames([name('p', 'place', 100), name('b', 'busy-place', 130), name('c', 'crate', 160)], screen)).toEqual(new Set(['c']));
+    expect(placeNames([name('p', 'place', 100), name('b', 'busy-place', 130)], screen)).toEqual(new Set(['b']));
+    expect(placeNames([name('c', 'crate', 100), name('d', 'crate', 110)], screen).size).toBe(1);
+  });
+});
+
+describe('staying smooth', () => {
+  const run2s = (s: Smooth, frame: number) => Array.from({ length: Math.ceil(2100 / frame) }, () => s.frame(frame)).filter(Boolean);
+  // @spec SCENE-040, SCENE-041
+  it('gives up one thing after two slow seconds, in order, for good', () => {
+    const s = new Smooth();
+    expect(run2s(s, 16)).toEqual([]);
+    expect(run2s(s, 23)).toEqual([]);
+    for (const effect of EFFECTS) expect(run2s(s, 40).at(0)).toBe(effect);
+    expect(run2s(s, 40)).toEqual([]);
+    for (let i = 0; i < 5; i++) run2s(s, 8);
+    expect([...s.given]).toEqual([...EFFECTS]);
+  });
+  it('forgives a single slow frame', () => {
+    const s = new Smooth();
+    expect([...run2s(s, 16), s.frame(300), ...run2s(s, 16)].filter(Boolean)).toEqual([]);
+  });
+});

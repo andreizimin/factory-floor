@@ -1,0 +1,243 @@
+// What stands at each place on the line, and how it moves when it works.
+import * as T from 'three';
+import type { Place } from '../playback/stays';
+import { add, ball, box, cylinder, glow, group, M } from './kit';
+import { AMBER, positionOf, RED, rocketLook, type PlaceLook } from './look';
+
+/** `work` goes from 0 (still) to 1 (at work); `rocket` is seconds since it left. */
+type Move = (time: number, work: number, scan: PlaceLook['scan'], rocket: number | null) => void;
+export interface Machine {
+  move: Move;
+  /** Sets the lamp and, at a barrier, the arm; `pulse` goes from 0 to 1. */
+  signal(look: PlaceLook, trouble: boolean, busy: boolean, pulse: number, soft: number): void;
+}
+
+function base(scene: T.Scene, place: Place, width: number) {
+  const p = positionOf(place);
+  const g = group(scene, p.x, 0, p.z - 2.15);
+  add(g, box(width, 0.3, 1.9, 0.1), M.dark, 0, 0.15, 0);
+  const lamp = glow('#ffc27a');
+  add(g, ball(0.14), lamp, width / 2 - 0.25, 0.42, 0.7);
+  const signal: Machine['signal'] = (_look, trouble, busy, pulse) => {
+    lamp.emissive.set(trouble ? RED : '#ffc27a');
+    lamp.emissiveIntensity = trouble ? 2 + 3 * pulse : busy ? 2.6 : 0.25;
+  };
+  return { g, signal };
+}
+
+const BUILDERS: Record<Exclude<Place, 'intent-barrier' | 'behavior-barrier'>, [number, (g: T.Group) => Move]> = {
+  /** A dock with a roller door. */
+  intake: [4.2, (g) => {
+    add(g, box(3.6, 3, 1.6, 0.12), M.bone, 0, 1.7, 0);
+    add(g, box(4, 0.35, 2, 0.1), M.coral, 0, 3.35, 0);
+    const slats = Array.from({ length: 6 }, (_, i) => add(g, box(2, 0.26, 0.1, 0.03), M.steel, 0, 0.7 + i * 0.29, 0.84));
+    add(g, box(2.3, 0.2, 0.3, 0.05), M.coral, 0, 2.5, 0.85);
+    add(g, cylinder(0.95, 0.4, 1, 4), M.steel, 0, 4, 0).rotation.y = Math.PI / 4;
+    return (_t, work) => slats.forEach((s, i) => (s.position.y = 0.7 + i * 0.29 + work * (5 - i) * 0.2465));
+  }],
+  /** A plotter with a large sheet. */
+  'change-order': [4.2, (g) => {
+    add(g, box(3.7, 2.7, 0.2), M.bone, 0, 2.1, -0.3).rotation.x = -0.18;
+    add(g, box(3.9, 0.3, 0.5, 0.1), M.coral, 0, 0.65, -0.05);
+    const sheet = group(g, 0, 2.1, -0.3);
+    sheet.rotation.x = -0.18;
+    const widths = [2.9, 2.4, 2.8, 1.8, 2.6, 1.4];
+    const lines = widths.map((w, i) => add(sheet, new T.BoxGeometry(w, 0.13, 0.04).translate(w / 2, 0, 0), i ? M.dark : M.coral, -1.5, 0.95 - i * 0.36, 0.13));
+    const pen = add(sheet, cylinder(0.09, 0.02, 0.8, 12), M.sun);
+    pen.rotation.x = 0.9;
+    const rail = add(sheet, box(3.9, 0.12, 0.12, 0.04), M.steel, 0, 0, 0.62);
+    return (t, work) => {
+      const written = work > 0.05 ? (t * 1.1) % 6.6 : 6.6;
+      lines.forEach((l, i) => (l.scale.x = Math.max(0.001, Math.min(1, written - i))));
+      const i = Math.min(5, Math.floor(written));
+      const y = 0.95 - i * 0.36;
+      pen.position.set(-1.5 + widths[i]! * Math.min(1, written - i), y + 0.28, 0.42);
+      rail.position.y = y + 0.5;
+    };
+  }],
+  /** Two robot arms that weld. */
+  build: [4.6, (g) => {
+    const arm = (x: number, side: number) => {
+      const foot = group(g, x, 0.3, 0.1);
+      add(foot, cylinder(0.5, 0.62, 0.5), M.dark, 0, 0.25, 0);
+      const lower = group(foot, 0, 0.5, 0);
+      add(lower, box(0.42, 2, 0.42, 0.15), M.coral, 0, 1, 0);
+      const upper = group(lower, 0, 2, 0);
+      add(upper, ball(0.34), M.bone);
+      add(upper, box(0.32, 1.75, 0.32, 0.12), M.coral, 0, 0.85, 0);
+      add(upper, cylinder(0.05, 0.16, 0.5, 12), M.steel, 0, 1.9, 0);
+      return (t: number, work: number) => {
+        lower.rotation.set(0.1 + work * 0.2 * Math.sin(t * 2.3 + side), 0, -side * 0.22);
+        upper.rotation.set(1.75 + work * 0.28 * Math.sin(t * 3.1 + side * 2), 0, work * 0.3 * Math.sin(t * 2 + side));
+      };
+    };
+    const arms = [arm(-1.35, 1), arm(1.35, -1)];
+    const n = 70;
+    const at = new Float32Array(n * 3);
+    const shape = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(at, 3));
+    const sparks = new T.Points(shape, new T.PointsMaterial({ color: new T.Color(5, 2.6, 0.8), size: 0.13, transparent: true }));
+    sparks.frustumCulled = false;
+    const light = new T.PointLight('#ffb35a', 0, 7);
+    light.position.set(0, 2, 2.2);
+    g.add(sparks, light);
+    return (t, work) => {
+      arms.forEach((a) => a(t, work));
+      sparks.visible = work > 0.4;
+      light.intensity = work * (6 + 9 * Math.abs(Math.sin(t * 31) * Math.sin(t * 17)));
+      if (!sparks.visible) return;
+      for (let i = 0; i < n; i++) {
+        const u = (t * 1.5 + i * 0.618) % 1;
+        at[i * 3] = (i % 2 ? 0.45 : -0.45) + Math.cos(i * 2.4) * u * 1.3;
+        at[i * 3 + 1] = 1.75 + u * (1.6 + Math.sin(i)) - 3.2 * u * u;
+        at[i * 3 + 2] = 2.15 + Math.sin(i * 2.4) * u * 0.9;
+      }
+      shape.attributes['position']!.needsUpdate = true;
+    };
+  }],
+  /** A scanner arch over the belt. */
+  gate: [3, (g) => {
+    for (const z of [1.05, 3.25]) add(g, box(1.5, 3.1, 0.32, 0.12), M.bone, 0, 1.7, z);
+    add(g, box(1.8, 0.55, 2.8, 0.15), M.coral, 0, 3.35, 2.15);
+    add(g, box(2.2, 2, 1.2, 0.12), M.bone, 0, 1.3, -0.1);
+    add(g, box(1.5, 0.9, 0.1, 0.04), M.dark, 0, 1.65, 0.52);
+    const bars = Array.from({ length: 7 }, (_, i) => add(g, new T.BoxGeometry(0.12, 1, 0.05).translate(0, 0.5, 0), glow('#7df0ff', 2), -0.55 + i * 0.18, 1.28, 0.59));
+    const light = new T.MeshBasicMaterial({ transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false });
+    const sheet = new T.Mesh(new T.PlaneGeometry(1.9, 2.2).rotateY(Math.PI / 2), light);
+    sheet.position.set(0, 1.95, 2.15);
+    g.add(sheet);
+    return (t, work, scan) => {
+      sheet.position.x = Math.sin(t * 2.6) * 0.85;
+      light.opacity = scan === 'fail' ? 0.5 : work * 0.42;
+      if (scan === 'fail') light.color.setRGB(4, 0.5, 0.3);
+      else light.color.setRGB(0.6, 3, 3.4);
+      bars.forEach((b, i) => (b.scale.y = 0.1 + work * (0.35 + 0.3 * Math.sin(t * 5 + i * 1.3))));
+    };
+  }],
+  /** A glass dome with a mast. */
+  'deploy-dev': [4, (g) => {
+    add(g, cylinder(1.35, 1.5, 0.5, 40), M.bone, -0.35, 0.5, 0);
+    const glass = new T.MeshPhysicalMaterial({ color: '#bff4ff', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1 });
+    add(g, new T.SphereGeometry(1.25, 36, 20, 0, 7, 0, Math.PI / 2), glass, -0.35, 0.75, 0).castShadow = false;
+    const model = add(g, box(0.75, 0.75, 0.75), M.coral, -0.35, 1.25, 0);
+    add(g, cylinder(0.06, 0.1, 3.2, 12), M.steel, 1.45, 1.8, -0.3);
+    const top = glow('#ffc933', 1);
+    add(g, ball(0.17), top, 1.45, 3.45, -0.3);
+    const rings = [0, 1, 2].map(() => {
+      const ring = add(g, new T.TorusGeometry(1, 0.035, 8, 48), new T.MeshBasicMaterial({ color: new T.Color(2.6, 1.8, 0.5), transparent: true, opacity: 0 }), 1.45, 3.45, -0.3);
+      ring.castShadow = false;
+      ring.rotation.x = Math.PI / 2.3;
+      return ring;
+    });
+    return (t, work) => {
+      model.rotation.y = work * t * 2.4;
+      model.position.y = 1.3 + work * 0.1 * Math.sin(t * 5);
+      top.emissiveIntensity = 0.8 + work * 3;
+      rings.forEach((r, i) => {
+        const u = (t * 0.7 + i / 3) % 1;
+        r.scale.setScalar(0.2 + u * 1.7);
+        r.material.opacity = work * (1 - u);
+      });
+    };
+  }],
+  /** A large screen with three small reviewers. */
+  preview: [4.6, (g) => {
+    add(g, box(0.35, 1.3, 0.35), M.steel, 0, 0.9, -0.4);
+    add(g, box(4.1, 2.5, 0.25, 0.12), M.dark, 0, 2.65, -0.4);
+    const screen = glow('#ffe9c4', 0.5);
+    add(g, box(3.8, 2.2, 0.06, 0.02), screen, 0, 2.65, -0.26);
+    add(g, box(3.8, 0.3, 0.05, 0.01), M.coral, 0, 3.6, -0.21);
+    const parts = ([[-1, 2.75, 1.4, 1, M.sun], [0.75, 3, 1.7, 0.45, M.floor], [0.75, 2.4, 1.7, 0.45, M.floor], [0, 1.85, 3.4, 0.22, M.coral]] as const).map(([x, y, w, h, m]) => add(g, box(w, h, 0.05, 0.02), m, x, y, -0.2));
+    const reviewers = [M.coral, M.bone, M.sun].map((m, i) => {
+      const body = group(g, (i - 1) * 1.5, 0.3, 0.62);
+      add(body, cylinder(0.2, 0.27, 0.42, 18), m, 0, 0.21, 0);
+      const head = add(body, ball(0.24), M.bone, 0, 0.62, 0);
+      add(head, box(0.34, 0.13, 0.1, 0.04), M.dark, 0, 0.04, -0.19);
+      return { body, head };
+    });
+    return (t, work) => {
+      screen.emissiveIntensity = 0.35 + work * 0.4;
+      parts.forEach((p, i) => (p.position.z = -0.2 + work * 0.07 * (1 + Math.sin(t * 3 + i))));
+      reviewers.forEach(({ body, head }, i) => {
+        body.position.y = 0.3 + work * 0.14 * Math.abs(Math.sin(t * 4 + i));
+        head.rotation.y = work * 0.7 * Math.sin(t * 1.6 + i * 2);
+      });
+    };
+  }],
+  /** A rocket on its pad. */
+  'deploy-prod': [4.2, (g) => {
+    add(g, cylinder(1.25, 1.4, 0.35, 36), M.steel, -0.2, 0.45, 0);
+    add(g, box(0.35, 4.6, 0.35, 0.05), M.coral, 1.5, 2.5, -0.3);
+    const holders = [1.8, 3.2].map((y) => add(g, box(1, 0.14, 0.2, 0.04), M.steel, 1, y, -0.2));
+    const rocket = group(g, -0.2, 0.7, 0);
+    add(rocket, cylinder(0.5, 0.58, 2.4, 32), M.bone, 0, 1.4, 0);
+    add(rocket, new T.ConeGeometry(0.5, 1.1, 32), M.coral, 0, 3.15, 0);
+    add(rocket, new T.TorusGeometry(0.2, 0.06, 10, 24), M.dark, 0, 2, 0.5);
+    for (let i = 0; i < 3; i++) {
+      const angle = i * 2.094;
+      add(rocket, box(0.1, 0.9, 0.6, 0.04), M.coral, Math.sin(angle) * 0.68, 0.55, Math.cos(angle) * 0.68).rotation.y = angle;
+    }
+    const flame = add(rocket, new T.ConeGeometry(0.36, 1.7, 20).rotateX(Math.PI).translate(0, -0.85, 0), new T.MeshBasicMaterial({ color: new T.Color(5, 2.1, 0.5) }), 0, 0.2, 0);
+    flame.castShadow = false;
+    const puffs = Array.from({ length: 12 }, () => add(g, ball(0.4), new T.MeshStandardMaterial({ color: '#fff6e6', transparent: true })));
+    return (t, work, _scan, seconds) => {
+      const { height, visible } = rocketLook(seconds);
+      const up = height > 0;
+      rocket.visible = visible;
+      rocket.position.set(-0.2 + (work > 0.5 && !up ? Math.sin(t * 50) * 0.012 : 0), 0.7 + height, 0);
+      // a new one is put on the pad
+      rocket.scale.setScalar(!up && seconds !== null ? Math.min(1, 0.001 + Math.max(0, seconds - 7) / 1.2 + (seconds < 7 ? 1 : 0)) : 1);
+      flame.visible = up || work > 0.6;
+      flame.scale.y = (up ? 1.5 : 0.35) + 0.2 * Math.sin(t * 40);
+      holders.forEach((h) => (h.scale.x = up ? 0.45 : 1));
+      const spread = up ? Math.min(1, seconds! / 3) : 0;
+      puffs.forEach((p, i) => {
+        p.visible = up ? spread < 1 : work > 0.6;
+        const far = up ? 0.8 + spread * 2.3 : 0.7 + 0.25 * ((t * 1.4 + i * 0.3) % 1);
+        p.position.set(-0.2 + Math.cos(i * 0.524) * far, 0.5 + spread * 0.7, Math.sin(i * 0.524) * far * 0.8);
+        p.scale.setScalar(up ? 0.7 + spread * 1.3 : 0.35);
+        p.material.opacity = up ? 1 - spread : 0.65;
+      });
+    };
+  }],
+  /** A stamp. */
+  'check-and-record': [3.6, (g) => {
+    add(g, box(2.8, 1.7, 1.4, 0.12), M.bone, 0, 1.1, -0.1);
+    add(g, box(0.5, 4, 0.5, 0.1), M.coral, 0, 2.3, -0.3);
+    add(g, box(0.5, 0.5, 3, 0.1), M.coral, 0, 4.1, 1);
+    const stamp = group(g, 0, 3.3, 2.15);
+    add(stamp, cylinder(0.12, 0.12, 1.4, 14), M.steel, 0, 0.4, 0);
+    add(stamp, box(1.1, 0.3, 1.1), M.dark, 0, -0.35, 0);
+    return (t, work) => (stamp.position.y = 3.3 - work * 0.95 * Math.max(0, Math.sin(t * 4.2)) ** 3);
+  }],
+};
+
+function barrier(scene: T.Scene, place: 'intent-barrier' | 'behavior-barrier'): Machine {
+  const p = positionOf(place);
+  const g = group(scene, p.x + (place === 'intent-barrier' ? 1.05 : -1.05), 0, p.z - 1.35);
+  add(g, box(0.6, 1.5, 0.6, 0.1), M.bone, 0, 0.75, 0);
+  const lamp = glow(AMBER);
+  add(g, ball(0.34), lamp, 0, 1.85, 0);
+  const arm = group(g, 0, 1.3, 0.3);
+  for (let i = 0; i < 6; i++) add(arm, box(0.17, 0.2, 0.42, 0.03), i % 2 ? M.bone : M.coral, 0, 0, 0.2 + i * 0.42);
+  const light = new T.PointLight('#ffc040', 0, 8);
+  light.position.set(0, 2.4, 0.8);
+  g.add(light);
+  let open = 1;
+  return {
+    move: () => {},
+    signal: (look, _trouble, _busy, pulse, soft) => {
+      open += ((look.barrierDown ? 0 : 1) - open) * soft;
+      arm.rotation.x = -open * 1.3;
+      lamp.emissiveIntensity = look.lamp ? 1.2 + 2.8 * pulse : 0.15;
+      light.intensity = look.lamp ? 3 + 8 * pulse : 0;
+    },
+  };
+}
+
+// @spec SCENE-002
+export function buildMachine(scene: T.Scene, place: Place): Machine {
+  if (place === 'intent-barrier' || place === 'behavior-barrier') return barrier(scene, place);
+  const [width, build] = BUILDERS[place];
+  const { g, signal } = base(scene, place, width);
+  return { move: build(g), signal };
+}
