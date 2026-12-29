@@ -88,7 +88,7 @@ function endOf(stay: Stay, next: Stay | undefined, run: Run): string {
   if (stay.present) return 'Now';
   if (stay.state === 'asking') return 'Answered';
   if (stay.state === 'stopped') return 'Dealt with';
-  if (stay.state === 'waiting') return !next && run.outcome === 'rejected' ? 'Turned down' : stay.failed ? 'Sent back' : approvedAs(stay.reviewed);
+  if (stay.state === 'waiting') return !next && run.outcome === 'rejected' ? 'Turned down' : stay.failed || (!next && !stay.passed) ? 'Did not go on' : approvedAs(stay.reviewed);
   if (stay.failed) return 'Did not pass';
   const steppedIn = next ? next.place === stay.place && next.state !== 'working' : true;
   return steppedIn && !stay.passed ? 'Interrupted' : 'Passed';

@@ -112,13 +112,13 @@ describe('people', () => {
     thumb.show(null, false);
     expect(thumb.group.visible).toBe(false);
   });
-  // @spec SCENE-025
+  // @spec SCENE-025, SCENE-026
   it('make the thumb as high as the free part of the picture allows', () => {
     const pixel = 0.02;
     expect(thumbHeight(450, pixel) / pixel).toBeGreaterThan(90);
     expect(thumbHeight(450, pixel) / pixel).toBeLessThan(150);
     expect(thumbHeight(450, 0.008)).toBeGreaterThanOrEqual(2 * 1.3);
-    expect(thumbHeight(70, 0.05) / 0.05).toBeLessThanOrEqual(70);
+    expect(thumbHeight(70, 0.02) / 0.02).toBeCloseTo(70);
     expect(thumbHeight(60, pixel)).toBeGreaterThan(0);
     expect(thumbHeight(59, pixel)).toBe(0);
   });

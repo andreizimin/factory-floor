@@ -32,7 +32,7 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 - [x] **BOARD-024**: While the chosen run is a must-stop change, the panel shall say so with the design's sentence.
 - [x] **BOARD-025**: The panel shall give the real length of a stay, also in a replay.
 - [x] **BOARD-026**: When the viewer chooses a run that the replay will play or has played, the replay shall go to the start of that run; when the chosen run is not one of the replay's, its panel shall be shown and the replay shall go on.
-- [x] **BOARD-027**: An approval that was neither sent back nor turned down shall be called "Reviewed and approved" when Andrei reviewed the change, "Approved without looking" when he did not, and "Approved" when this is unknown, wherever the board says how it ended.
+- [x] **BOARD-027**: Where the board says how an approval ended, it shall say "Reviewed and approved" when Andrei reviewed the change, "Approved without looking" when he did not, and "Approved" when this is unknown; but of an approval with which an attempt ended that did not pass, it shall say "Turned down" when the run ended there with the outcome `rejected`, and otherwise "Did not go on".
 - [x] **BOARD-028**: When the last approval in an approved attempt (PLAY-018) was never waited for (PLAY-012), the panel shall have a line for it after the attempt's last stay, with its place, how it ended (BOARD-027) and no length.
 
 ## How things stand

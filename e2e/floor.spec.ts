@@ -129,7 +129,7 @@ for (const [step, next, place] of [['change-order', 'build', 'intent-barrier'], 
     await expect.poll(async () => Object.keys((await view(page)).thumbs), { timeout: 30_000 }).toEqual([]);
   });
 
-// @spec SCENE-025, BOARD-016
+// @spec SCENE-025, SCENE-026, BOARD-016
 for (const size of [{ width: 844, height: 390 }, { width: 568, height: 320 }])
   test(`a phone held sideways, ${size.width} wide, shows a thumbs up inside the free part or only the words`, async ({ page, factory }) => {
     await page.setViewportSize(size);
@@ -142,7 +142,7 @@ for (const size of [{ width: 844, height: 390 }, { width: 568, height: 320 }])
       const [header, footer] = ['header', 'footer'].map((s) => document.querySelector(s)!.getBoundingClientRect());
       const thumb = window.floorView!().thumbs['intent-barrier'];
       if (footer!.top - header!.bottom < 60) return thumb === undefined;
-      return !!thumb && thumb.size > 0.9 && thumb.top >= header!.bottom && thumb.bottom <= footer!.top;
+      return !!thumb && thumb.size > 0.9 && thumb.top >= header!.bottom - 1 && thumb.bottom <= footer!.top + 1;
     }), { timeout: 3_000, intervals: [100] }).toBe(true);
   });
 

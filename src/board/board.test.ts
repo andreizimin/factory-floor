@@ -157,7 +157,8 @@ describe('the panel', () => {
     expect(end(looked('change-order', 4, 20, false))).toBe('Approved without looking');
     expect(end(wait('approval', 'change-order', 4, 20))).toBe('Approved');
     for (const reviewed of [true, false]) {
-      expect(end(looked('change-order', 4, 20, reviewed), false, { step: 'change-order' })).toBe('Sent back');
+      expect(end(looked('change-order', 4, 20, reviewed), false, { step: 'change-order' })).toBe('Did not go on');
+      for (const outcome of ['abandoned', 'reverted'] as const) expect(end(looked('change-order', 4, 20, reviewed), true, { step: 'change-order', status: 'ended', outcome, stepStartedAt: at(0), endedAt: at(21), steps: [] })).toBe('Did not go on');
       expect(end(looked('change-order', 4, 20, reviewed), false, { step: 'change-order', status: 'ended', outcome: 'rejected', stepStartedAt: at(0), endedAt: at(20) })).toBe('Turned down');
     }
   });
@@ -170,7 +171,7 @@ describe('the panel', () => {
   it('tells the ends of an approval and of a stop apart', () => {
     const waits = [wait('approval', 'change-order', 4, 20)];
     const words = (r: Run) => panelStays(r, ms(99)).map((s) => s.ended);
-    expect(words(run({ step: 'change-order', stepStartedAt: at(20), waits, steps: [attempt('change-order', 0, 20, false)] }))[1]).toBe('Sent back');
+    expect(words(run({ step: 'change-order', stepStartedAt: at(20), waits, steps: [attempt('change-order', 0, 20, false)] }))[1]).toBe('Did not go on');
     expect(words(run({ step: 'change-order', status: 'ended', outcome: 'rejected', endedAt: at(20), waits, steps: [attempt('change-order', 0, 20, false)] }))[1]).toBe('Turned down');
     expect(words(run({ step: 'gate', stepStartedAt: at(30), steps: [attempt('gate', 0, 10, false)], waits: [wait('rescue', 'gate', 10, 30)] }))).toEqual(['Did not pass', 'Dealt with', 'Now']);
   });

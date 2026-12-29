@@ -246,7 +246,9 @@ export class Scene {
       if (belt.front && belt.x >= 0 && belt.x <= this.size.width && belt.y >= top && belt.y <= this.size.height - bottom) {
         // Its place is in view, so all of it is.
         const { x: middle, y } = this.onScreen(at);
-        const [w, h] = [(height * THUMB.width) / THUMB.height / 2 / pixel + 6, height / 2 / pixel + 6];
+        const high = height / pixel;
+        const gap = Math.min(6, (this.size.height - top - bottom - high) / 2);
+        const [w, h] = [(high * THUMB.width) / THUMB.height / 2 + 6, high / 2 + gap];
         const right = new T.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
         at.addScaledVector(right, (Math.min(Math.max(middle, w), this.size.width - w) - middle) * pixel);
         at.addScaledVector(up, (y - Math.min(Math.max(y, top + h), this.size.height - bottom - h)) * pixel);

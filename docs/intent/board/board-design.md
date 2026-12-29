@@ -55,7 +55,7 @@ The panel has the title, the identifier, the project, the size, whether it is a 
 | Work that passed | "Passed" |
 | Work that did not pass | "Did not pass" |
 | Work that Andrei had to step into | "Interrupted" |
-| An approval | "Reviewed and approved" when Andrei looked at the change, "Approved without looking" when he did not, "Approved" when the record does not say; "Sent back" when the step did not pass, "Turned down" when that ended the run |
+| An approval | "Reviewed and approved" when Andrei looked at the change, "Approved without looking" when he did not, "Approved" when the record does not say; "Did not go on" when the step did not pass, "Turned down" when that ended the run as turned down |
 | A question | "Answered" |
 | A stop | "Dealt with" |
 | The present one | "Now" |
@@ -98,6 +98,7 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 | Explaining the steps | On request | Always on the page | The picture explains most of it, and Andrei does not need it. |
 | A held back title | Say that it is not public yet | Leave it empty | An empty place looks like a fault. |
 | Nothing to replay | An unavailable button with its reason always in sight | Hide the button; a message after it is pressed; a hint under the mouse | A hidden button leaves a visitor not knowing that there are replays. A message comes only after a press that seemed to fail, and a phone has no mouse to show a hint. |
+| An approval after which the step did not pass | "Did not go on" | "Sent back" | Andrei may have approved it and something else failed. The public file does not say which it was. |
 | A run that was just approved and already waits again | Its entry says that it waits | Say how the approval ended | That Andrei is needed must never be hidden. The panel and the screen reader still tell of the approval. |
 | How old the information is | Always shown | A warning after some time without news | A run can wait a day for an approval without news. A warning would mostly be wrong. |
 
