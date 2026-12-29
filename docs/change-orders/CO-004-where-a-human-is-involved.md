@@ -191,7 +191,7 @@ Written before the ticket's site had this version.
 ### Checks
 
 - The new unit tests failed before the code was written, in all four rounds. The browser tests for an open panel were first run on the page without the new code: with "How it works" open they failed, and with a ticket's panel open they passed already. The other new browser tests were first run with the code in place.
-- Typecheck, all unit tests, the spec check, the build and all browser tests pass on this machine. One browser test, of the keyboard, is skipped on the phone, as before.
+- Typecheck, all unit tests, the spec check, the build and all browser tests pass on this machine. One browser test, of the keyboard, is skipped on the phone, as before. The six for an open panel set their own screen sizes and run once, not also for the laptop.
 - Seen in screenshots of "Busy day" on a laptop and a phone: the figures, the robots, the marked names, the words in the list, and the thumbs up with an open eye, with a closed eye and without one.
 
 ### What the last review of the plan left open
@@ -207,6 +207,7 @@ Written before the ticket's site had this version.
 - **How large the thumbs up is depends on the screen.** At one fixed size it was small on a laptop, with its eye behind a crate's name, and on the phone it reached under the header.
 - **"How it works" leaves little room on a phone.** With the browser's bars in view 46 pixels are free on an iPhone 14, so no thumbs up is shown there, only the words (SCENE-026). Without the bars there is room.
 - **On an upright tablet "How it works" stood at the top.** It now stands on the footer, like a ticket's panel.
+- **A browser test passed here and failed in the pipeline.** Without a graphics chip the page draws so slowly that the four seconds were over between two of the test's looks. It now checks everything in one look.
 - **While a thumbs up is there, it covers the figure below it** in part.
 - **The sign made "Approve the plan" wider**, so that it lost its room to "Change order" on a laptop. "Change order" now stands a little further left, and where two places' names have an equal claim to the room, the one of a place with a person stays.
 
@@ -218,6 +219,7 @@ Written before the ticket's site had this version.
 | `b0236b3` | CO-004: Say approvals in words and show the ones that were missed |
 | `aee6007` | CO-004: Say "Did not go on" of an approval after which the step did not pass |
 | `db6366d` | CO-004: Show the approvals a page missed while it had lost the factory |
+| `70954f0` | CO-004: Check a thumbs up in one look, for machines that draw slowly |
 
 This Outcome is in a commit of its own after them.
 
