@@ -108,9 +108,9 @@ Alternatives considered:
 - **Models made in a 3D program.** They could be richer, but each machine is a file to download and to keep, and a change to one needs a tool that the factory's agents do not have.
 - **A flat animated drawing.** It is lighter and simpler, but the floor is meant to be looked at with pleasure, from any side.
 
-### The dev page can show every situation
+### Every page but production can show every situation
 
-A preview is worth little if the factory happens to be idle. The dev address shows the factory's real public file and can be switched to a made-up busy day that contains every situation in the table above. The production page has no such switch, because it shows nothing that did not happen.
+A preview is worth little if the factory happens to be idle. Every address other than production, such as the temporary site a ticket is tried on, shows the factory's real public file and can be switched to a made-up busy day that contains every situation in the table above. The production page has no such switch, because it shows nothing that did not happen.
 
 ## Relies on
 

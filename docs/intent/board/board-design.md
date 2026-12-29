@@ -17,7 +17,7 @@ The sentence for visitors: "Requests for Andrei's apps ride this line from an id
 
 A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name in the scene opens it there.
 
-On the dev address there is also a switch to the made-up day. While it is on, the page says that everything shown is made up.
+On every address other than production, a marker beside the title names the stage, such as "ZZF-110", so that several tickets open side by side can be told apart. There is also a switch to the made-up day there. While it is on, the page says that everything shown is made up.
 
 ## The list of tickets
 
@@ -84,7 +84,7 @@ Text from the factory is shown as text and never read as page code.
 
 ## Visits
 
-The page counts visits with Umami. It records nothing else about a viewer and stores nothing in the browser.
+The page counts visits with Umami. It records nothing else about a viewer and stores nothing in the browser. The contract's standing test of saved data, `e2e/saved-data.spec.ts`, holds the page to that: it fails if using the page leaves anything behind, or if the page's code so much as names a means of storing.
 
 ## Decisions & Alternatives
 
@@ -99,6 +99,7 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 
 - What is shown at each moment, whether it is live or a replay, and a run's stays (`playback` § Places, § The past of a run, § Live, § Replay). Pinned in `src/board/board.test.ts`.
 - How current the runs are (`feed` § What it says). Pinned in `src/board/board.test.ts`.
+- The name of the stage, and that production has none (`hosting` § Addresses, HOST-004). Pinned in `e2e/live.spec.ts`.
 - When a title is missing from the file (`andreizimin/software-factory-andrei`, `floor` § When a title is public, FLOOR-010, FLOOR-011). Pinned in `src/board/board.test.ts`.
 - Each project's color, that a crate can be clicked, and that the scene says when it cannot draw (`scene` § Crates, § The camera, § Staying smooth). Pinned in `e2e/floor.spec.ts`.
 

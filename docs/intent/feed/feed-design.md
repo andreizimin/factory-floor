@@ -43,7 +43,7 @@ It also passes on when it last had a good answer, which is the moment up to whic
 
 ## The made-up day
 
-On the dev address and on a developer's machine, the feed can take its files from a made-up busy day instead: a prepared series of public files, each with its moment, that together contain every situation the high-level design lists. They pass the same checks and take the same way through the page as real ones, so what is previewed is what the real page would do.
+On every address other than production and on a developer's machine, the feed can take its files from a made-up busy day instead: a prepared series of public files, each with its moment, that together contain every situation the high-level design lists. They pass the same checks and take the same way through the page as real ones, so what is previewed is what the real page would do.
 
 After its last file the made-up day starts again. Switching it on or off drops everything on the floor, and the page goes on as if it had just been opened.
 
@@ -65,4 +65,4 @@ The build for production leaves the made-up day out altogether.
 
 ## References
 
-- HLD § The picture is the record; § The page asks for the file; § The dev page can show every situation.
+- HLD § The picture is the record; § The page asks for the file; § Every page but production can show every situation.

@@ -2,7 +2,7 @@
 import '@fontsource/barlow-semi-condensed/latin-500.css';
 import '@fontsource/barlow-semi-condensed/latin-600.css';
 import '@fontsource/barlow-semi-condensed/latin-700.css';
-import { RUN_DATA } from '../deploy/hosting';
+import { RUN_DATA, stageName } from '../deploy/hosting';
 import { Board } from './board/board';
 import { Feed, type Ask, type FeedView } from './feed/feed';
 import { Playback } from './playback/playback';
@@ -42,6 +42,7 @@ function begin(ask: Ask, madeUp: boolean): void {
 const board = new Board(byId('page'), {
   color: (project) => colors.of(project),
   madeUpDay: import.meta.env.VITE_STAGE !== 'production',
+  stage: stageName(import.meta.env.VITE_STAGE),
   actions: {
     choose: (mode) => act(() => playback.choose(mode, Date.now())),
     pause: () => act(() => playback.pause(Date.now())),

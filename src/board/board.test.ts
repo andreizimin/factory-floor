@@ -151,11 +151,11 @@ describe('the board', () => {
   let root: HTMLElement;
   let actions: { [K in keyof Actions]: ReturnType<typeof vi.fn> };
   let board: Board;
-  const make = (madeUpDay = false) => {
+  const make = (madeUpDay = false, stage: string | null = null) => {
     document.body.innerHTML = '<div id="page"></div>';
     root = document.querySelector('#page')!;
     actions = { choose: vi.fn(), pause: vi.fn(), resume: vi.fn(), seek: vi.fn(), speed: vi.fn(), seekRun: vi.fn(), madeUpDay: vi.fn() };
-    board = new Board(root, { actions: actions as unknown as Actions, madeUpDay, color: () => 'rgb(1, 2, 3)' });
+    board = new Board(root, { actions: actions as unknown as Actions, madeUpDay, stage, color: () => 'rgb(1, 2, 3)' });
   };
   beforeEach(() => make());
   const show = (runs: Run[], now = ms(95), act: (p: Playback) => void = () => {}) => {
@@ -229,6 +229,13 @@ describe('the board', () => {
     expect(root.textContent).toMatch(/everything shown is made up/i);
     button(/busy day/i)!.click();
     expect(actions.madeUpDay).toHaveBeenLastCalledWith(false);
+  });
+  // @spec BOARD-006
+  it('names the stage beside the title, where there is a name', () => {
+    expect(root.querySelector('[data-stage]')).toBeNull();
+    make(false, 'ZZF-110');
+    expect(root.querySelector('header [data-stage]')!.textContent).toBe('ZZF-110');
+    expect(root.querySelector('h1')!.textContent).toBe('Factory floor');
   });
   // @spec BOARD-020, BOARD-021
   it('has at most one run chosen, and lets it go in every way', () => {

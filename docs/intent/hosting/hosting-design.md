@@ -14,9 +14,14 @@ The page is static files on AWS, set up with SST like the fleet's other web apps
 | Stage | Address |
 |---|---|
 | `production` | https://andrei-factory.andreizimin.com |
+| A ticket's own, such as `zzf-110` | One that AWS chooses |
 | `dev` | https://andrei-factory-dev.andreizimin.com |
 
-Any other stage gets an address of AWS's choosing. Neither address is offered to search engines: people get to the floor through a link from Andrei.
+A ticket is tried on a temporary stage named after it. The contract's workflow creates the stage from the ticket's branch and removes it when the branch is deleted. `dev` is for branches that belong to no ticket. No address is offered to search engines: people get to the floor through a link from Andrei.
+
+Several tickets and the live page can be open side by side, and an address AWS chose says nothing about the ticket. So every stage other than production puts its name in capitals before the page's title, as in "ZZF-110 Factory floor", and the board shows it as a marker. A build without a stage, as on a developer's machine, is called "LOCAL".
+
+A deploy returns the address of its stage as `url`, where the workflow reads it. A stage other than production is removed whole. Production is set to `retain`, with which SST would keep its buckets, the run data's included, and nothing else.
 
 A shared link shows a title, a sentence and a still picture of the floor.
 
@@ -26,7 +31,7 @@ Run data has a bucket of its own, and only the production stage has one. A deplo
 
 The factory writes one object, `runs.json`. It is served as `/data/runs.json` at the production address, and copies of it are kept no longer than its own caching rule says. Until the factory has sent it, that address answers with status 404, not with the page. The bucket itself cannot be read from outside.
 
-The dev page reads the same file from the production address, and so does a developer's machine. The production address therefore lets any origin read the file. It is public already.
+The page of every other stage reads the same file from the production address, and so does a developer's machine. The production address therefore lets any origin read the file. It is public already.
 
 ## The factory's access
 
@@ -45,7 +50,7 @@ After each deploy the check opens the address in `LIVE_URL` in a browser and pas
 - the page of the version just deployed loads without an error,
 - the picture is drawn, or the list stands in for it,
 - on production, the run data is either there, in a form the page accepts, or answered with 404,
-- the made-up day can be chosen on dev, and does not exist on production.
+- on every stage other than production, the made-up day can be chosen and the marker shows the stage's name; on production there is neither.
 
 It never fails because of what the factory is doing at that moment.
 
@@ -54,17 +59,18 @@ It never fails because of what the factory is doing at that moment.
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
 | Where the run data is | A bucket of its own | In the site's bucket, with the removal of old files turned off | Old files would then pile up, and one forgotten setting would delete the run data at the next deploy. |
-| What dev shows | The production run data | A second file sent by the factory; made-up data only | A second sending could fail on its own and doubles what the factory must know. Made-up data alone would hide problems with the real file. |
+| What stages other than production show | The production run data | A second file sent by the factory; made-up data only | A second sending could fail on its own and doubles what the factory must know. Made-up data alone would hide problems with the real file. |
 | The factory's access | A role that Andrei's user takes on | A user of its own with a key | A key has to be stored, renewed and could leak. |
-| Where the run data is checked | After a production deploy only | After a dev deploy too | Dev reads the file from the production address, so its check would depend on production: it could not pass before production exists, and a fault there would block every change. The cost: a change to what the page accepts that wrongly refuses the real file is noticed only after it is live. |
-| Search engines | Kept out on both addresses | Production can be found | Ticket titles are public for those who are shown the floor. Being found by strangers brings Andrei nothing. |
+| Where the run data is checked | After a production deploy only | After every deploy | The other stages read the file from the production address, so their check would depend on production: it could not pass before production exists, and a fault there would block every change. The cost: a change to what the page accepts that wrongly refuses the real file is noticed only after it is live. |
+| Search engines | Kept out on every address | Production can be found | Ticket titles are public for those who are shown the floor. Being found by strangers brings Andrei nothing. |
 
 ## Relies on
 
 - The factory writes `runs.json` with a caching rule of at most two seconds, using a profile that `floor.json` names (`andreizimin/software-factory-andrei`, `floor` § Sending, § Access to AWS, FLOOR-021, FLOOR-024, FLOOR-040). Unpinned: checked by sending once after the first production deploy.
 - The commands, the workflow and the two environments are the contract's (`andreizimin/software-factory-andrei`, `contract` § Commands, § CI and environments, CON-041, CON-042, CON-043). Checked by the factory's conformance check.
+- The workflow deploys a ticket's branch to a stage named after the ticket, removes that stage and no other when the branch is deleted, and fails when the title lacks the stage's name (`andreizimin/software-factory-andrei`, `contract` § CI and environments, CON-042, CON-046, CON-048). The workflow is the contract's own, compared by the factory's conformance check.
 - What the page accepts as run data, and that the made-up day is left out of production (`feed` § What it accepts, § The made-up day). Pinned in `e2e/live.spec.ts`.
 
 ## References
 
-- HLD § The page asks for the file; § The dev page can show every situation.
+- HLD § The page asks for the file; § Every page but production can show every situation.

@@ -1,10 +1,10 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { build } from 'vite';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fileAt, moments } from '../src/feed/made-up-day';
-import { cacheControlFor, cacheRules, domainFor, hasRunData, IMMUTABLE, NO_CACHE, RUN_DATA, senderPolicy, senderTrust } from './hosting';
+import { cacheControlFor, cacheRules, domainFor, hasRunData, IMMUTABLE, NO_CACHE, RUN_DATA, senderPolicy, senderTrust, stageName } from './hosting';
 
 describe('hosting', () => {
   // @spec HOST-001
@@ -28,6 +28,61 @@ describe('hosting', () => {
   });
 });
 
+type Config = { app(input: { stage: string }): { removal: string }; run(): Promise<{ url: string }> };
+
+/** sst.config.ts as SST reads it, with stand-ins for the globals SST provides. */
+async function sstConfig(stage: string) {
+  const later = (value: unknown) => ({ apply: (f: (v: unknown) => unknown) => f(value) });
+  const domains: unknown[] = [];
+  const builtFor: unknown[] = [];
+  class Router {
+    url = `https://${stage}.example.net`;
+    nodes = { cdn: { nodes: { distribution: { arn: 'arn:cdn' } } } };
+    constructor(_name: string, args: { domain?: unknown }) {
+      domains.push(args.domain);
+    }
+    routeBucket() {}
+  }
+  class StaticSite {
+    constructor(_name: string, args: { environment: unknown }) {
+      builtFor.push(args.environment);
+    }
+  }
+  class Bucket {
+    name = 'data';
+    arn = later('arn:data');
+  }
+  class Role {
+    id = 'role';
+    arn = 'arn:role';
+  }
+  vi.stubGlobal('$config', (c: Config) => c);
+  vi.stubGlobal('$app', { stage });
+  vi.stubGlobal('$interpolate', () => later('arn:user'));
+  vi.stubGlobal('sst', { aws: { Router, StaticSite, Bucket } });
+  vi.stubGlobal('aws', { iam: { Role, RolePolicy: class {} }, getCallerIdentityOutput: () => ({ accountId: '1' }) });
+  const path = resolve('sst.config.ts');
+  const config = ((await import(/* @vite-ignore */ path)) as { default: Config }).default;
+  return { removal: config.app({ stage }).removal, url: (await config.run()).url, domains, builtFor };
+}
+
+describe('the stages', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // @spec HOST-001, HOST-005
+  it.each([
+    ['production', 'retain', { name: 'andrei-factory.andreizimin.com' }],
+    ['dev', 'remove', { name: 'andrei-factory-dev.andreizimin.com' }],
+    ['zzf-110', 'remove', undefined],
+  ])('%s gives its address, and on removal is set to %s', async (stage, removal, domain) => {
+    expect(await sstConfig(stage)).toEqual({ removal, url: `https://${stage}.example.net`, domains: [domain], builtFor: [{ VITE_STAGE: stage }] });
+  });
+  // @spec HOST-004
+  it('have a name to show, other than production', () => {
+    expect(['production', 'dev', 'zzf-110', undefined, ''].map(stageName)).toEqual([null, 'DEV', 'ZZF-110', 'LOCAL', 'LOCAL']);
+  });
+});
+
 describe('the build', () => {
   const out = mkdtempSync(join(tmpdir(), 'floor-build-'));
   const files = (stage: string) => readdirSync(join(out, stage), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name).slice(join(out, stage).length + 1));
@@ -35,8 +90,9 @@ describe('the build', () => {
   const html = (stage: string) => new Page(readFileSync(join(out, stage, 'index.html'), 'utf8'));
   beforeAll(async () => {
     const before = process.env['VITE_STAGE'];
-    for (const stage of ['dev', 'production']) {
-      process.env['VITE_STAGE'] = stage;
+    for (const stage of ['dev', 'production', 'zzf-110', 'none']) {
+      if (stage === 'none') delete process.env['VITE_STAGE'];
+      else process.env['VITE_STAGE'] = stage;
       await build({ logLevel: 'error', build: { outDir: join(out, stage), emptyOutDir: true } });
     }
     if (before === undefined) delete process.env['VITE_STAGE'];
@@ -64,11 +120,14 @@ describe('the build', () => {
     for (const stage of ['dev', 'production']) {
       const page = html(stage);
       expect(page.meta('robots')).toMatch(/noindex/);
-      expect(page.title).toBe('Factory floor');
       for (const name of ['description', 'og:title', 'og:description']) expect(page.meta(name)).toMatch(/\w/);
       const picture = page.meta('og:image')!;
       expect(files(stage)).toContain(new URL(picture).pathname.slice(1));
     }
+  });
+  // @spec HOST-004
+  it('has the name of the stage first in its title', () => {
+    expect(['production', 'dev', 'zzf-110', 'none'].map((s) => html(s).title)).toEqual(['Factory floor', 'DEV Factory floor', 'ZZF-110 Factory floor', 'LOCAL Factory floor']);
   });
   // @spec BOARD-050
   it('counts visits only in production', () => {

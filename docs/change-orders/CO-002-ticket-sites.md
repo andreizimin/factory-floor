@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Minor fix |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-28 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-28 |
+| Completed | 2026-12-28 |
 | Ticket | ZZF-110 |
 
 ## Request
@@ -116,4 +116,39 @@ None.
 
 ## Outcome
 
-Filled in after the change is complete.
+Written before the first deploy.
+
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | 1 section | 1 section | Its heading changed too, to "Every page but production can show every situation" |
+| LLDs | 9 sections | 9 sections | The references to that heading in `hosting` and `feed` follow it |
+| Specs | +3 ~1 −0 | +3 ~1 −0 | Worded as in the table above |
+| Tests | 5 files | 5 files | The search for means of storing also covers `vite.config.ts` and `public/`, as the review suggested |
+| Code | 7 files | 7 files | |
+
+### Checks
+
+- Before the code was written, the unit tests of `HOST-004` (two) and `BOARD-006` failed, and those of `HOST-005` passed, as predicted. The browser tests were first run with the code in place.
+- The test of saved data was run against two deliberate faults in a copy outside the repository. A value written to local storage when the page opens, by code that hides the storage's name, fails the test that uses the page. One written when a place is explained, which that test never does, fails the search of the code.
+- The live-site check passes on a build for `zzf-110` and on one for production, both served on the developer's machine.
+- The laptop browser tests also pass without a graphics chip.
+
+### Surprises
+
+- None in the code: `sst.config.ts` already gave every stage an address and removed all but production.
+- `docs/change-orders/README.md` still said that a change is tried on dev. Two reviewers noticed; the sentence is corrected with this change order's row.
+
+### Commits
+
+One commit on this branch besides the change order's own.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 154 → 160, browser 36 → 40, live-site 3 → 3 |
+| Lines changed | +28 −9 (code), +134 −13 (workflow), +176 −17 (tests), +26 −18 (docs, without this file) |
+| Agent time | not measured |
+| Deployed | the ticket's own site on push; production on merge |

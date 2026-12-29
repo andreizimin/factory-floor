@@ -7,6 +7,8 @@ Prefix `HOST`. Design: [hosting-design.md](hosting-design.md).
 - [x] **HOST-001**: The `production` stage shall be served at `https://andrei-factory.andreizimin.com`, the `dev` stage at `https://andrei-factory-dev.andreizimin.com`, and any other stage at an address AWS chooses.
 - [x] **HOST-002**: Every stage shall tell search engines not to index the page.
 - [x] **HOST-003**: The page shall carry a title, a description and a still picture of the floor for links that are shared.
+- [x] **HOST-004**: On every stage other than `production`, the page's title shall be the stage's name in capitals, such as "DEV" or "ZZF-110", followed by a space and "Factory floor"; on `production` it shall be "Factory floor". A build made without a stage, as on a developer's machine, shall count as a stage named "local".
+- [x] **HOST-005**: A deploy shall give the address of the stage's page as `url`, and shall set every resource of a stage other than `production` to be deleted when that stage is removed, and the buckets of `production`, the one with the run data included, to be kept if `production` is ever removed.
 
 ## The run data
 
@@ -34,5 +36,5 @@ Prefix `HOST`. Design: [hosting-design.md](hosting-design.md).
 - [x] **HOST-040**: `test:live` shall fail if the page at the address in `LIVE_URL` does not load, reports an error, or is not the version that was just deployed.
 - [x] **HOST-041**: `test:live` shall fail if neither the picture nor the list with the message of BOARD-034 appears.
 - [ ] **HOST-042**: On the `production` stage, `test:live` shall fail if `/data/runs.json` at the production address answers with anything other than a file the feed accepts (FEED-010, FEED-011) or status 404.
-- [x] **HOST-043**: `test:live` shall fail if the made-up day cannot be chosen on the `dev` stage, or can be chosen on the `production` stage.
+- [x] **HOST-043**: `test:live` shall fail if the made-up day cannot be chosen or the marker of BOARD-006 does not show the name of the deployed stage on a stage other than `production`, or if the made-up day or a marker is there on the `production` stage.
 - [x] **HOST-044**: The result of `test:live` shall not depend on which runs the run data holds.

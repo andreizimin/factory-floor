@@ -9,7 +9,7 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 3. **Approval.** The requester reviews the change order, answers its open decisions and approves its commit on the pull request. Status becomes *Approved* (or *Rejected*, and the file stays as a record).
 4. **Work.** The change walks the LID arrow as declared, on its own branch. If it needs a spec, a design doc or a file the change order does not declare, the change order is amended and approved again.
 5. **Outcome.** Before the work is handed over, the Outcome section is filled in: predicted vs actual at each level, surprises, commits and measurements. Status becomes *Done*, and the row below is updated.
-6. **Preview.** The change is deployed to dev, where the requester approves its behavior. If they want changes, the work and its Outcome are corrected and handed over again. Otherwise the pull request is merged, which deploys it to production.
+6. **Preview.** The change is deployed to a temporary site of its own, named after its ticket, where the requester approves its behavior. If they want changes, the work and its Outcome are corrected and handed over again. Otherwise the pull request is merged, which deploys it to production.
 
 *Done* says that the work is finished, not that it was released. That is in the run's record and on the ticket.
 
@@ -22,4 +22,4 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | ID | Title | Type | Status | Specs predicted | Specs actual |
 |---|---|---|---|---|---|
 | [CO-001](CO-001-factory-contract.md) | Follow the software factory's contract | Minor fix | Done | ~1 | ~1 |
-| [CO-002](CO-002-ticket-sites.md) | A site per ticket, and a test that nothing is saved | Minor fix | Proposed | +3 ~1 | |
+| [CO-002](CO-002-ticket-sites.md) | A site per ticket, and a test that nothing is saved | Minor fix | Done | +3 ~1 | +3 ~1 |
