@@ -107,25 +107,24 @@ for (const [step, next, place] of [['change-order', 'build', 'intent-barrier'], 
     const after = reached(next, { id: 'a', ticket: 'APP-1' });
     const minute = step === 'preview' ? 50 : 10;
     factory.send([{ ...after, waits: [...after.waits.filter((w) => w.step !== step), looked(step, minute + 4, minute + 10, false)] }]);
-    let thumb: View['thumbs'][string] | undefined;
-    await expect.poll(async () => (thumb = (await view(page)).thumbs[place]) !== undefined && thumb.size > 0.9, { timeout: 30_000, intervals: [100] }).toBe(true);
-    expect(thumb!.reviewed).toBe(false);
-    const [header, footer] = await Promise.all(['header', 'footer'].map((s) => page.locator(s).boundingBox()));
-    expect(thumb!.top).toBeGreaterThanOrEqual(header!.y + header!.height);
-    expect(thumb!.bottom).toBeLessThanOrEqual(footer!.y);
-    expect(thumb!.left).toBeGreaterThanOrEqual(0);
-    expect(thumb!.left).toBeGreaterThanOrEqual(0);
-    expect(thumb!.right).toBeLessThanOrEqual(page.viewportSize()!.width);
-    await expect(entry(page, 'a')).toContainText('Approved without looking');
-    const hidden = await page.evaluate(() => {
-      const { thumbs } = window.floorView!();
-      const boxes = [...document.querySelectorAll<HTMLElement>('[data-name]')].filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => ({ place: e.dataset['place'], box: e.getBoundingClientRect() }));
-      return Object.values(thumbs).flatMap((t) => boxes.filter(({ place, box }) => {
-        const by = place ? t : t.eye;
-        return box.left < by.right && box.right > by.left && box.top < by.bottom && box.bottom > by.top;
-      }));
-    });
-    expect(hidden).toEqual([]);
+    // All in one look: a thumbs up is gone after four seconds, in which a slow machine draws a few times only.
+    const look = () => page.evaluate((at) => {
+      const thumb = window.floorView!().thumbs[at];
+      if (!thumb || thumb.size < 0.9) return 'not yet';
+      const [header, footer] = ['header', 'footer'].map((e) => document.querySelector(e)!.getBoundingClientRect());
+      const names = [...document.querySelectorAll<HTMLElement>('[data-name]')].filter((e) => getComputedStyle(e).visibility === 'visible');
+      return {
+        reviewed: thumb.reviewed,
+        inside: thumb.top >= header!.bottom && thumb.bottom <= footer!.top && thumb.left >= 0 && thumb.right <= innerWidth,
+        words: document.querySelector('button[data-run="a"] small')!.textContent,
+        inFront: names.filter((e) => {
+          const box = e.getBoundingClientRect();
+          const by = e.dataset['place'] ? thumb : thumb.eye;
+          return box.left < by.right && box.right > by.left && box.top < by.bottom && box.bottom > by.top;
+        }).map((e) => e.textContent),
+      };
+    }, place);
+    await expect.poll(look, { timeout: 30_000, intervals: [100] }).toEqual({ reviewed: false, inside: true, words: 'Approved without looking', inFront: [] });
     await expect.poll(async () => Object.keys((await view(page)).thumbs), { timeout: 30_000 }).toEqual([]);
   });
 
@@ -134,6 +133,7 @@ for (const [step, next, place] of [['change-order', 'build', 'intent-barrier'], 
 for (const panel of ['a ticket', 'How it works'] as const)
   for (const size of [{ width: 390, height: 664 }, { width: 390, height: 844 }, { width: 820, height: 1180 }])
     test(`a thumbs up stays above the open panel of ${panel} on a screen of ${size.width} by ${size.height}, or only the words are there`, async ({ page, factory }) => {
+      test.skip(wide(page), 'once is enough: the sizes are its own');
       await page.setViewportSize(size);
       factory.send([reached('change-order', { id: 'a', ticket: 'APP-1', status: 'waiting-approval' })]);
       await open(page);
