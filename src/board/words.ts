@@ -16,11 +16,12 @@ export const HOW: Record<Place, string> = {
   build: 'The change is designed, tested and written, in that order.',
   gate: 'Every check of the app runs, and the work is compared with the plan, so that a change that fails goes back to the build.',
   'deploy-dev': 'The change goes to a test address that works like the real app.',
-  preview: 'Reviewers who did not build the change try it out and look for faults.',
+  preview: 'AI reviewers who did not build the change try it out and look for faults.',
   'behavior-barrier': 'Andrei tries the change himself, and nothing is released until he approves it.',
   'deploy-prod': 'The change goes live for everyone who uses the app.',
   'check-and-record': 'The live app is checked, and what happened is written down for the next time.',
 };
+export const DECIDES = 'A person decides here';
 const OUTCOMES: Record<Outcome, string> = { shipped: 'Shipped', rejected: 'Turned down', abandoned: 'Given up', reverted: 'Taken back out' };
 const ended = (run: Run) => (run.outcome ? OUTCOMES[run.outcome] : 'Ended');
 
@@ -64,11 +65,13 @@ export function panelStays(run: Run, until: number): PanelStay[] {
     return { place: PLACE_NAMES[s.place], ended: endOf(s, stays[i + 1], run), took: s.start && end ? length(end - Date.parse(s.start)) : null, present: s.present };
   });
 }
+// @spec BOARD-027
+const APPROVED: Record<string, string> = { true: 'Reviewed and approved', false: 'Approved without looking', null: 'Approved' };
 function endOf(stay: Stay, next: Stay | undefined, run: Run): string {
   if (stay.present) return 'Now';
   if (stay.state === 'asking') return 'Answered';
   if (stay.state === 'stopped') return 'Dealt with';
-  if (stay.state === 'waiting') return !next && run.outcome === 'rejected' ? 'Turned down' : stay.failed ? 'Sent back' : 'Approved';
+  if (stay.state === 'waiting') return !next && run.outcome === 'rejected' ? 'Turned down' : stay.failed ? 'Sent back' : APPROVED[String(stay.reviewed)]!;
   if (stay.failed) return 'Did not pass';
   const steppedIn = next ? next.place === stay.place && next.state !== 'working' : true;
   return steppedIn && !stay.passed ? 'Interrupted' : 'Passed';

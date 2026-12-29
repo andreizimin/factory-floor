@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { feed, ms, reached, run } from '../testing/runs';
 import { Playback, type Crate, type Floor, type Where } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
-import { AMBER, Colors, crateLook, placeLook, positionOf, RED, rocketLook } from './look';
+import { AMBER, Colors, crateLook, personLook, placeLook, positionOf, RED, rocketLook, thumbLook } from './look';
+import { buildMachine } from './machines';
+import { PersonModel, ThumbModel } from './people';
+import { Scene as Stage } from 'three';
 import { placeNames, type Name } from './names';
 import { EFFECTS, Smooth } from './smooth';
 
 const crate = (where: Where, over = {}): Crate => ({ run: run(over), where, arrived: true });
 const at = (place: Place, state: 'working' | 'waiting' | 'asking' | 'stopped' | 'failed' = 'working', queue = 0): Where => ({ kind: 'at', place, state, queue });
 const way = (from: Place, to: Place, progress: number, back = false, afterFailure = false): Where => ({ kind: 'way', from, to, progress, back, afterFailure });
-const floor = (crates: Crate[], current = true): Floor => ({ mode: 'live', chosenByViewer: false, current, until: 0, openRuns: crates.length, crates, rocket: null, replay: null });
+const floor = (crates: Crate[], current = true): Floor => ({ mode: 'live', chosenByViewer: false, current, until: 0, openRuns: crates.length, crates, rocket: null, people: [], needed: [], thumbs: [], replay: null });
 const look = (where: Where, over = {}, reducedMotion = false) => crateLook(crate(where, over), { color: '#3388aa', reducedMotion });
 
 describe('the line', () => {
@@ -57,6 +60,65 @@ describe('the line', () => {
     expect(rocketLook(2).height).toBeGreaterThan(rocketLook(1).height);
     expect(rocketLook(1).height).toBeGreaterThan(0);
     expect(rocketLook(10)).toEqual({ height: 0, visible: true });
+  });
+});
+
+describe('people', () => {
+  // Pins playback § Places: the floor here is playback's own.
+  // @spec SCENE-009, SCENE-018
+  it('stand where one always is or is needed, with a hand up only when needed', () => {
+    const p = new Playback({ reducedMotion: false });
+    p.update(feed([reached('gate', { id: 'a', status: 'waiting-answer' }), reached('preview', { id: 'b', status: 'waiting-approval' })], ms(99), { approvals: ['change-order', 'preview'] }), ms(99));
+    const f = p.floor(ms(99));
+    expect(Object.fromEntries(PLACES.map((x) => [x, personLook(x, f)]).filter(([, l]) => l !== 'none'))).toEqual({ 'intent-barrier': 'calm', gate: 'calls', 'behavior-barrier': 'calls' });
+  });
+  const inside = (place: Place) => {
+    const names: string[] = [];
+    const stage = new Stage();
+    buildMachine(stage, place);
+    stage.traverse((o) => o.name && names.push(o.name));
+    return names;
+  };
+  // @spec SCENE-009
+  it('are the only ones with a human form: the reviewers are robots', () => {
+    expect(inside('preview').filter((n) => n === 'robot')).toHaveLength(3);
+    for (const place of PLACES) expect(inside(place)).not.toContain('person');
+  });
+  // @spec SCENE-018, SCENE-036
+  it('raise a hand and wave it, or hold it still with less motion', () => {
+    const person = new PersonModel();
+    const arm = (time: number, look: 'calm' | 'calls', calm = false) => {
+      person.show(look, time, 1, calm);
+      return person.arm.rotation.z;
+    };
+    const down = arm(0, 'calm');
+    expect(arm(0.4, 'calm')).toBe(down);
+    const waves = [0, 0.1, 0.2, 0.3].map((t) => arm(t, 'calls'));
+    expect(new Set(waves).size).toBeGreaterThan(1);
+    for (const w of waves) expect(Math.abs(w - down)).toBeGreaterThan(1.5);
+    expect(new Set([0, 0.1, 0.2, 0.3].map((t) => arm(t, 'calls', true))).size).toBe(1);
+    person.show('none', 0, 1, false);
+    expect(person.group.visible).toBe(false);
+  });
+  // @spec SCENE-019
+  it('give a thumbs up with an open eye, a closed one or none', () => {
+    const thumb = new ThumbModel();
+    const eyes = ([true, false, null] as const).map((reviewed) => {
+      thumb.show({ place: 'intent-barrier', reviewed, seconds: 2 }, false);
+      return [thumb.open.visible, thumb.closed.visible];
+    });
+    expect(eyes).toEqual([[true, false], [false, true], [false, false]]);
+    expect(thumb.group.visible).toBe(true);
+    thumb.show(null, false);
+    expect(thumb.group.visible).toBe(false);
+  });
+  // @spec SCENE-019, SCENE-036
+  it('let the thumb rise and go, or stand still with less motion', () => {
+    expect(thumbLook(0, false).scale).toBeLessThan(0.2);
+    expect(thumbLook(2, false).scale).toBeCloseTo(1, 1);
+    expect(thumbLook(3.99, false).scale).toBeLessThan(0.2);
+    expect(thumbLook(0.2, false).height).toBeLessThan(thumbLook(2, false).height);
+    for (const s of [0, 2, 3.99]) expect(thumbLook(s, true)).toEqual({ scale: 1, height: thumbLook(2, true).height });
   });
 });
 

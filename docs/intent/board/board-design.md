@@ -17,7 +17,7 @@ While no run has ended there is nothing to replay. Replay then looks unavailable
 
 The sentence for visitors: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval."
 
-A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name in the scene opens it there.
+A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name in the scene opens it there. Where a person always decides, "A person decides here" stands with the sentence. The reviewers at Preview are called AI reviewers, so that nobody takes them for people.
 
 On every address other than production, a marker beside the title names the stage, such as "ZZF-110", so that several tickets open side by side can be told apart. There is also a switch to the made-up day there. While it is on, the page says that everything shown is made up.
 
@@ -46,14 +46,14 @@ Tags in square brackets at the start of a title, such as "[folding-app] [Bug]", 
 
 Choosing an entry, or its crate in the scene, opens the run's panel. A ticket with several runs has an entry for each, and each has a panel of its own. Choosing it again, closing the panel or pressing Escape lets it go. At most one run is chosen. If it leaves the page's data, it is let go. A chosen run that is not part of the replay keeps its panel while the replay goes on.
 
-The panel has the title, the identifier, the project, the size, whether it is a must-stop change, and the run's stays in order. Each stay says how it ended and how long it took, and the present one how long it has lasted so far. Where the record does not hold a time, none is given.
+The panel has the title, the identifier, the project, the size, whether it is a must-stop change, and the run's stays in order. Each stay says how it ended and how long it took, and the present one how long it has lasted so far. Where the record does not hold a time, none is given. An approval given before it was shown has no stay, so the panel has no line for it.
 
 | The stay | How it ended |
 |---|---|
 | Work that passed | "Passed" |
 | Work that did not pass | "Did not pass" |
 | Work that Andrei had to step into | "Interrupted" |
-| An approval | "Approved", "Sent back" when the step did not pass, "Turned down" when that ended the run |
+| An approval | "Reviewed and approved" when Andrei looked at the change, "Approved without looking" when he did not, "Approved" when the record does not say; "Sent back" when the step did not pass, "Turned down" when that ended the run |
 | A question | "Answered" |
 | A stop | "Dealt with" |
 | The present one | "Now" |
@@ -102,6 +102,8 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 
 - That there is something to replay once a run has ended, and not before (`playback` § Replay, PLAY-048). Pinned in `src/board/board.test.ts`.
 - What is shown at each moment, whether it is live or a replay, and a run's stays (`playback` § Places, § The past of a run, § Live, § Replay). Pinned in `src/board/board.test.ts`.
+- Where a person always decides (`playback` § Places, PLAY-008). Pinned in `src/board/board.test.ts`.
+- Whether Andrei reviewed a change he approved (`feed` § What it accepts, FEED-016). Pinned in `src/board/board.test.ts`.
 - How current the runs are (`feed` § What it says). Pinned in `src/board/board.test.ts`.
 - The name of the stage, and that production has none (`hosting` § Addresses, HOST-004). Pinned in `e2e/live.spec.ts`.
 - When a title is missing from the file (`andreizimin/software-factory-andrei`, `floor` § When a title is public, FLOOR-010, FLOOR-011). Pinned in `src/board/board.test.ts`.

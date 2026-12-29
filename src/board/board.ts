@@ -3,7 +3,7 @@ import type { FeedView } from '../feed/feed';
 import type { Run } from '../feed/format';
 import { canReplay, type Floor, type Speed } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
-import { entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, type Entry } from './words';
+import { DECIDES, entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, type Entry } from './words';
 
 export interface Actions {
   choose(mode: 'live' | 'replay'): void;
@@ -59,10 +59,11 @@ export class Board {
   private readonly controls = el('div', { class: 'controls', hidden: true }, this.play, this.bar, el('div', { class: 'choice', role: 'group', 'aria-label': 'Speed' }, ...this.speeds));
   private readonly details = el('div');
   private readonly panel = el('aside', { class: 'sheet', hidden: true, 'aria-label': 'The chosen ticket' }, el('button', { class: 'close', text: '×', 'aria-label': 'Close the ticket', click: () => this.letGo() }), this.details);
+  private readonly decides = new Map(PLACES.map((p) => [p, el('p', { class: 'decides', hidden: true, text: DECIDES })]));
   private readonly how = el('section', { class: 'sheet how', hidden: true, 'aria-label': 'How it works' },
     el('button', { class: 'close', text: '×', 'aria-label': 'Close the explanation', click: () => this.closeHow() }),
     el('h2', { text: 'How it works' }),
-    ...PLACES.map((p) => el('div', { 'data-how': p, tabindex: '-1' }, el('h3', { text: PLACE_NAMES[p] }), el('p', { text: HOW[p] }))));
+    ...PLACES.map((p) => el('div', { 'data-how': p, tabindex: '-1' }, el('h3', { text: PLACE_NAMES[p] }), this.decides.get(p)!, el('p', { text: HOW[p] }))));
   private readonly howButton = el('button', { text: 'How it works', class: 'plain', click: () => this.openHow() });
   private readonly spoken = el('p', { class: 'spoken', 'aria-live': 'polite' });
   private readonly footer = el('footer');
@@ -133,6 +134,8 @@ export class Board {
     this.showList(list);
     this.announce(list, floor);
     this.showPanel();
+    // @spec BOARD-008
+    for (const [place, mark] of this.decides) mark.hidden = !floor.people.includes(place);
   }
 
   /** The button stays in the keyboard's reach, where `disabled` would take its reason from a screen reader. Pressing it does nothing (PLAY-048). */

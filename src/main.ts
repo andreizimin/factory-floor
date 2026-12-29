@@ -30,7 +30,7 @@ let feed: Feed | undefined;
 // @spec FEED-035
 function begin(ask: Ask, madeUp: boolean): void {
   feed?.close();
-  view = { state: 'waiting', runs: [], sentAt: null, knownUntil: null };
+  view = { state: 'waiting', runs: [], sentAt: null, knownUntil: null, approvals: [] };
   playback = new Playback({ reducedMotion: motion.matches, madeUp });
   feed = new Feed(ask, (v) => {
     view = v;

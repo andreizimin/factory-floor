@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { at, attempt, feed, ms, reached, run, shipped, wait } from '../testing/runs';
+import { at, attempt, feed, looked, ms, reached, run, shipped, wait } from '../testing/runs';
 import type { FeedView } from '../feed/feed';
 import type { Outcome, Run } from '../feed/format';
 import { Playback, type Where } from '../playback/playback';
@@ -94,6 +94,18 @@ describe('the panel', () => {
       ['Intake', 'Passed', '30 s'], ['Change order', 'Interrupted', '1 min 30 s'], ['Change order', 'Answered', '3 min'], ['Change order', 'Passed', '5 min'],
       [PLACE_NAMES['intent-barrier'], 'Approved', '1 h 10 min'], ['Build', 'Did not pass', '5 min'], ['Build', 'Passed', '5 min'], ['Gate', 'Now', '7 min'],
     ]);
+  });
+  // Pins feed § What it accepts: whether Andrei looked is `reviewed`.
+  // @spec BOARD-027
+  it('says whether Andrei looked at what he approved', () => {
+    const end = (w: Run['waits'][number], passed = true, over: Partial<Run> = {}) => panelStays(run({ step: 'build', stepStartedAt: at(20), waits: [w], steps: [attempt('change-order', 0, 20, passed)], ...over }), ms(99))[1]!.ended;
+    expect(end(looked('change-order', 4, 20, true))).toBe('Reviewed and approved');
+    expect(end(looked('change-order', 4, 20, false))).toBe('Approved without looking');
+    expect(end(wait('approval', 'change-order', 4, 20))).toBe('Approved');
+    for (const reviewed of [true, false]) {
+      expect(end(looked('change-order', 4, 20, reviewed), false, { step: 'change-order' })).toBe('Sent back');
+      expect(end(looked('change-order', 4, 20, reviewed), false, { step: 'change-order', status: 'ended', outcome: 'rejected', stepStartedAt: at(0), endedAt: at(20) })).toBe('Turned down');
+    }
   });
   // @spec BOARD-023
   it('leaves out what the record does not hold', () => {
@@ -249,6 +261,22 @@ describe('the board', () => {
     board.explain('gate');
     expect(how()).toEqual(PLACES);
     expect(document.activeElement!.closest('[data-how]')!.getAttribute('data-how')).toBe('gate');
+  });
+  // Pins playback § Places: where a person always is.
+  // @spec BOARD-008
+  it('says where a person decides, and only there', () => {
+    const marked = () => [...root.querySelectorAll('[data-how]')].filter((e) => [...e.querySelectorAll('*')].some((x) => visible(x) && x.textContent === 'A person decides here')).map((e) => e.getAttribute('data-how'));
+    const told = (approvals: FeedView['approvals']) => {
+      const { f, floor } = live(several, ms(45), { approvals });
+      board.show(f, floor, ms(45));
+    };
+    button(/^How it works$/)!.click();
+    told([]);
+    expect(marked()).toEqual([]);
+    told(['change-order', 'preview']);
+    expect(marked()).toEqual(['intent-barrier', 'behavior-barrier']);
+    told(['gate']);
+    expect(marked()).toEqual(['gate']);
   });
   // @spec BOARD-005
   it('offers the made-up day only where it exists', () => {

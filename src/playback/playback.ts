@@ -1,7 +1,7 @@
 // What the floor shows at a moment. Holds no clock and knows nothing of 3D.
 import type { FeedView } from '../feed/feed';
-import type { Run } from '../feed/format';
-import { staysOf, type Place, type Stay, type StayState } from './stays';
+import type { Run, Step } from '../feed/format';
+import { barrierOf, PLACES, staysOf, type Approval, type Place, type Stay, type StayState } from './stays';
 import { travel, whereIn, type Piece, type Timing } from './travel';
 
 export type Where =
@@ -16,6 +16,8 @@ export interface Crate {
   /** It is where its run is now, not still on its way there. */
   arrived: boolean;
 }
+/** A thumbs up above a place, `seconds` after it appeared. */
+export interface Thumb extends Approval { seconds: number }
 export interface Replay {
   runs: Run[];
   /** The one on the line; null between two runs. */
@@ -39,6 +41,12 @@ export interface Floor {
   crates: Crate[];
   /** Seconds since the rocket left, for ten seconds; otherwise null. */
   rocket: number | null;
+  /** Where a person always is, because the factory has an approval there. */
+  people: Place[];
+  /** Where a person is needed now. */
+  needed: Place[];
+  /** At most one at a place. */
+  thumbs: Thumb[];
   replay: Replay | null;
 }
 export type Speed = 0.5 | 1 | 2 | 4;
@@ -52,6 +60,7 @@ const REPLAYED = 5;
 const WAY = 2;
 const HOLD = 1;
 const ROCKET = 10;
+const THUMB = 4;
 /** Seconds between the end of a run's turn in a replay and the next. */
 const GAP = 0.8;
 
@@ -65,7 +74,20 @@ const exit = (r: Run) => (isOpen(r) ? null : r.outcome === 'shipped' ? 'to-shelf
 const shelfOf = (runs: Run[]): Crate[] =>
   runs.filter((r) => r.outcome === 'shipped').sort(byEnd).slice(-SHELF).map((run, slot) => ({ run, where: { kind: 'shelf', slot }, arrived: true }));
 
+/** The thumbs up that stand at a moment, of those that appear when the pieces begin; the latest one at each place. */
+// @spec PLAY-034
+function thumbsAt(given: Pick<Piece, 'from' | 'approval'>[], moment: number, second: number): Thumb[] {
+  const at = new Map<Place, Thumb>();
+  for (const { from, approval } of [...given].sort((a, b) => a.from - b.from)) {
+    const seconds = (moment - from) / second;
+    if (approval && seconds >= 0 && seconds < THUMB) at.set(approval.place, { ...approval, seconds });
+  }
+  return [...at.values()];
+}
 interface Turn { run: Run; from: number; to: number; pieces: Piece[]; shelf: Run[] }
+// @spec PLAY-009
+const neededBy = (crates: Crate[]): Place[] =>
+  PLACES.filter((p) => crates.some(({ where: w }) => w.kind === 'at' && w.place === p && (w.state === 'waiting' || w.state === 'asking' || w.state === 'stopped')));
 interface Loop { turns: Turn[]; length: number; moment: number; since: number; paused: boolean; speed: Speed }
 
 // @spec PLAY-050, PLAY-051
@@ -76,6 +98,9 @@ export class Playback {
   /** The crates on the line, by run. */
   private tracks = new Map<string, { run: Run; pieces: Piece[] }>();
   private launched = -Infinity;
+  /** Pieces a thumbs up began with, kept when their crate's way is worked out anew. */
+  private given: Piece[] = [];
+  private approvals: Step[] = [];
   private place = true;
   private hiddenAt: number | null = null;
   private chosen: 'live' | 'replay' | null = null;
@@ -84,7 +109,7 @@ export class Playback {
 
   constructor(private readonly o: { reducedMotion: boolean; madeUp?: boolean }) {}
 
-  // @spec PLAY-020, PLAY-024, PLAY-025, PLAY-032, PLAY-033, PLAY-045
+  // @spec PLAY-020, PLAY-024, PLAY-025, PLAY-032, PLAY-033, PLAY-035, PLAY-045
   update(feed: FeedView, now: number): void {
     const answered = feed.state === 'current' || feed.state === 'empty';
     this.known = feed.state !== 'unreachable' && feed.state !== 'not-understood';
@@ -92,11 +117,14 @@ export class Playback {
     const wasOpen = this.runs.some(isOpen) || this.runs.length === 0;
     const before = new Map(this.runs.map((r) => [r.id, r]));
     this.runs = feed.runs;
+    this.approvals = feed.approvals;
     for (const { pieces } of this.tracks.values()) for (const p of pieces) if (p.launch && p.from <= now) this.launched = Math.max(this.launched, p.from);
+    this.given = this.thumbPieces().filter((p) => p.from <= now && now - p.from < THUMB * SECOND);
     const place = this.place && answered;
     if (place) {
       this.place = false;
       this.launched = -Infinity;
+      this.given = [];
     }
     const tracks = new Map<string, { run: Run; pieces: Piece[] }>();
     for (const run of this.runs) {
@@ -117,7 +145,7 @@ export class Playback {
     const stays = staysOf(run);
     const stay = stays.at(-1)!;
     const since = Date.parse(stay.start ?? run.stepStartedAt);
-    return [{ from: -Infinity, to: Infinity, is: { kind: 'at', place: stay.place, state: stay.state }, stay: stays.length - 1, since, launch: false }];
+    return [{ from: -Infinity, to: Infinity, is: { kind: 'at', place: stay.place, state: stay.state }, stay: stays.length - 1, since, launch: false, approval: null }];
   }
 
   // @spec PLAY-021, PLAY-023
@@ -127,7 +155,9 @@ export class Playback {
     if (!now_) return [];
     const { is } = now_;
     const stays = staysOf(run);
-    if (is.kind === 'way') return [now_, ...this.travelOn(run, stays, { next: now_.stay, at: is.to, left: null, held: false, since: now_.to, start: now_.to })];
+    // An approval of the stay before, which the crate left or never stood at before this file told of it.
+    const owed = staysOf(track.run)[now_.stay - 1]?.approval ? null : (stays[now_.stay - 1]?.approval ?? null);
+    if (is.kind === 'way') return [now_, ...this.travelOn(run, stays, { next: now_.stay, at: is.to, left: null, held: false, owed, since: now_.to, start: now_.to })];
     if (is.kind !== 'at') return track.pieces;
     const stay = stays[now_.stay];
     const held = is.state === 'failed';
@@ -135,11 +165,11 @@ export class Playback {
     if (same && stay.present) return [{ ...now_, to: Infinity }];
     const start = now_.to === Infinity ? now : now_.to;
     const stood = { ...now_, to: start };
-    return [...(start > now ? [stood] : []), ...this.travelOn(run, stays, { next: same ? now_.stay + 1 : now_.stay, at: is.place, left: same ? stay : null, held, since: now_.since, start })];
+    return [...(start > now ? [stood] : []), ...this.travelOn(run, stays, { next: same ? now_.stay + 1 : now_.stay, at: is.place, left: same ? stay : null, held, owed, since: now_.since, start })];
   }
 
   // @spec PLAY-022, PLAY-029, PLAY-030
-  private travelOn(run: Run, stays: Stay[], from: { next: number; at: Place | 'entrance'; left: Stay | null; held: boolean; since: number; start: number }): Piece[] {
+  private travelOn(run: Run, stays: Stay[], from: { next: number; at: Place | 'entrance'; left: Stay | null; held: boolean; owed?: Approval | null; since: number; start: number }): Piece[] {
     const over = stays.slice(from.next).filter((s) => !s.present).length;
     const each = (over > 8 ? 8 / over : 1) * SECOND;
     const timing: Timing = {
@@ -162,9 +192,15 @@ export class Playback {
   floor(now: number): Floor {
     const mode = this.mode(now);
     const openRuns = this.runs.filter(isOpen).length;
-    if (mode === 'replay') return { mode, chosenByViewer: this.chosen === 'replay', current: true, until: now, openRuns, ...this.replayed(now) };
+    const people = PLACES.filter((p) => this.approvals.some((s) => barrierOf(s) === p));
+    if (mode === 'replay') return { mode, chosenByViewer: this.chosen === 'replay', current: true, until: now, openRuns, people, ...this.replayed(now) };
     const until = this.known ? now : (this.knownUntil ?? now);
-    return { mode, chosenByViewer: this.chosen === 'live', current: this.known, until, openRuns, crates: this.live(now), rocket: this.rocket(now), replay: null };
+    const crates = this.live(now);
+    return { mode, chosenByViewer: this.chosen === 'live', current: this.known, until, openRuns, people, needed: neededBy(crates), crates, rocket: this.rocket(now), thumbs: thumbsAt(this.thumbPieces(), now, SECOND), replay: null };
+  }
+
+  private thumbPieces(): Piece[] {
+    return [...new Set([...this.given, ...[...this.tracks.values()].flatMap((t) => t.pieces)])].filter((p) => p.approval);
   }
 
   // @spec PLAY-006, PLAY-031
@@ -229,7 +265,7 @@ export class Playback {
     return loop.paused ? loop.moment : loop.moment + Math.max(0, ((now - loop.since) / SECOND) * loop.speed);
   }
 
-  private replayed(now: number): Pick<Floor, 'crates' | 'rocket' | 'replay'> {
+  private replayed(now: number): Pick<Floor, 'crates' | 'needed' | 'rocket' | 'thumbs' | 'replay'> {
     const loop = this.replaying(now);
     const moment = this.momentOf(loop, now);
     const turn = loop.turns.findLast((t) => t.from <= moment)!;
@@ -240,6 +276,8 @@ export class Playback {
     const launch = Math.max(...loop.turns.flatMap((t) => t.pieces.filter((p) => p.launch && p.from <= moment).map((p) => p.from)));
     return {
       crates,
+      needed: neededBy(crates),
+      thumbs: thumbsAt(turn.pieces, moment, 1),
       rocket: !this.o.reducedMotion && moment - launch < ROCKET ? moment - launch : null,
       replay: { runs: loop.turns.map((t) => t.run), playing: playing ? turn.run.id : null, over: loop.turns.filter((t) => t.to <= moment).map((t) => t.run.id), moment, length: loop.length, paused: loop.paused, speed: loop.speed },
     };

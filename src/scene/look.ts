@@ -5,6 +5,8 @@ import type { Place } from '../playback/stays';
 export interface Point { x: number; y: number; z: number }
 export interface PlaceLook { moving: boolean; barrierDown: boolean; lamp: boolean; scan: 'off' | 'pass' | 'fail' }
 export interface CrateLook { at: Point; color: string; glow: 'none' | 'amber' | 'red'; shakes: boolean; asks: boolean; bands: boolean; visible: boolean }
+/** `calm` is there with its hands down, `calls` has a hand raised. */
+export type PersonLook = 'none' | 'calm' | 'calls';
 export const AMBER = '#ffc933';
 export const RED = '#ff2a10';
 
@@ -45,6 +47,25 @@ export function placeLook(place: Place, floor: Floor): PlaceLook {
   const moving = floor.current && states.includes('working');
   const waiting = place.endsWith('-barrier') && states.includes('waiting');
   return { moving, barrierDown: waiting, lamp: waiting, scan: states.includes('failed') ? 'fail' : moving ? 'pass' : 'off' };
+}
+
+// @spec SCENE-009, SCENE-018
+export function personLook(place: Place, floor: Floor): PersonLook {
+  return floor.needed.includes(place) ? 'calls' : floor.people.includes(place) ? 'calm' : 'none';
+}
+/** Beside the barrier's post or the machine, behind the belt. */
+export function personAt(place: Place): Point {
+  const { x, z } = positionOf(place);
+  return { x: x - (place === 'intent-barrier' ? 0.75 : place === 'behavior-barrier' ? -0.75 : 2.9), y: 0, z: z - 1.9 };
+}
+/** How high the lower edge of a thumbs up is: over the crate. */
+const HIGH = 2.6;
+/** A thumbs up by the seconds since it appeared, until it goes after four. */
+// @spec SCENE-019, SCENE-036
+export function thumbLook(seconds: number, calm: boolean): { scale: number; height: number } {
+  if (calm) return { scale: 1, height: HIGH };
+  const u = Math.max(0, Math.min(1, seconds / 0.45, (4 - seconds) / 0.3));
+  return { scale: Math.max(0.01, ease(u)), height: HIGH - 1.6 * (1 - ease(Math.min(1, seconds / 0.45))) };
 }
 
 const ease = (u: number) => u * u * (3 - 2 * u);

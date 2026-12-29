@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { accept, type Outcome, type Run } from '../feed/format';
+import { accept, type Outcome, type Run, type Step } from '../feed/format';
 import sample from '../feed/sample.json';
-import { at, attempt, feed, ms, reached, run, shipped, wait } from '../testing/runs';
+import { at, attempt, feed, looked, ms, reached, run, shipped, wait } from '../testing/runs';
 import { changedAt, Playback, type Crate } from './playback';
 import { PLACES, staysOf } from './stays';
 
@@ -24,7 +24,45 @@ describe('places', () => {
   });
 });
 
+describe('people', () => {
+  const now = ms(45);
+  // Pins feed § What it says: the steps come as the feed passes them on.
+  // @spec PLAY-008
+  it.each<[Step[], string[]]>([[['change-order', 'preview'], ['intent-barrier', 'behavior-barrier']], [['gate'], ['gate']], [[], []]])('always stand where the factory has an approval: %o', (approvals, places) => {
+    const p = player();
+    p.update(feed([], now, { approvals }), now);
+    expect(p.floor(now)).toMatchObject({ people: places, needed: [] });
+    // also in a replay
+    p.update(feed([shipped('a', 40)], ms(1000), { approvals }), ms(1000));
+    expect(p.floor(ms(1000))).toMatchObject({ mode: 'replay', people: places });
+  });
+  // @spec PLAY-009
+  it.each<[Partial<Run>, string[]]>([
+    [{ step: 'change-order', status: 'waiting-approval' }, ['intent-barrier']], [{ step: 'gate', status: 'waiting-approval' }, ['gate']], [{ step: 'build', status: 'waiting-answer' }, ['build']],
+    [{ step: 'deploy-dev', status: 'stopped' }, ['deploy-dev']], [{ step: 'build' }, []],
+  ])('are needed for %o at %o, whatever the factory says', (over, places) => {
+    const p = player();
+    p.update(feed([run(over)], now), now);
+    expect(p.floor(now)).toMatchObject({ people: [], needed: places });
+    p.update(feed([run(over)], now, { state: 'unreachable' }), now);
+    expect(p.floor(now).needed).toEqual(places);
+  });
+});
+
 describe('the past of a run', () => {
+  // @spec PLAY-018
+  it('knows which attempts were approved, and whether Andrei looked', () => {
+    const approvals = (r: Run) => staysOf(r).flatMap((s) => (s.approval ? [s.approval] : []));
+    const plan = (waits: Run['waits'], passed = true) => run({ step: 'build', stepStartedAt: at(20), steps: [attempt('change-order', 0, 20, passed)], waits });
+    expect(approvals(plan([wait('approval', 'change-order', 5, 20)]))).toEqual([{ place: 'intent-barrier', reviewed: null }]);
+    expect(approvals(plan([looked('change-order', 5, 20, true)]))).toEqual([{ place: 'intent-barrier', reviewed: true }]);
+    // the last one counts, and one given before it was shown counts too
+    expect(approvals(plan([looked('change-order', 5, 9, true), looked('change-order', 19, 19, false)]))).toEqual([{ place: 'intent-barrier', reviewed: false }]);
+    expect(approvals(plan([looked('change-order', 5, 20, true)], false))).toEqual([]);
+    expect(approvals(plan([wait('question', 'change-order', 5, 9)]))).toEqual([]);
+    expect(approvals(run({ step: 'change-order', status: 'waiting-approval' }))).toEqual([]);
+    expect(approvals(shipped('a', 80)).map((a) => a.place)).toEqual(['intent-barrier', 'behavior-barrier']);
+  });
   // Pins run-record § Step-ins (REC-020, REC-022).
   // @spec PLAY-010, PLAY-011, PLAY-015
   it('puts an approval at the barrier from when it was shown', () => {
@@ -102,6 +140,80 @@ const launches = (p: Playback, from: number, to: number) => {
   }
   return n;
 };
+
+/** The thumbs up seen, each as its place, its kind and how long it was there, in seconds. */
+const thumbs = (p: Playback, from: number, to: number) => {
+  const out: { place: string; reviewed: boolean | null; seen: number }[] = [];
+  let was = new Map<string, number>();
+  for (let t = from; t <= to; t += 100) {
+    const is = new Map<string, number>();
+    for (const { place, reviewed, seconds } of p.floor(t).thumbs) {
+      is.set(place, seconds);
+      if (!was.has(place) || seconds < was.get(place)!) out.push({ place, reviewed, seen: 0 });
+      out.findLast((o) => o.place === place)!.seen += 0.1;
+    }
+    was = is;
+  }
+  return out.map((o) => ({ ...o, seen: Math.round(o.seen) }));
+};
+
+describe('a thumbs up', () => {
+  const now = ms(45);
+  const waiting = run({ step: 'change-order', status: 'waiting-approval' });
+  const approved = (w: Run['waits'][number], over: Partial<Run> = {}) => run({ step: 'build', stepStartedAt: at(20), steps: [attempt('change-order', 0, 20)], waits: [w], ...over });
+  const news = (before: Run, after: Run, o = {}) => {
+    const p = player(o);
+    p.update(feed([before], now), now);
+    p.update(feed([after], now), now);
+    return p;
+  };
+  // @spec PLAY-034
+  it.each([[true, looked('change-order', 5, 20, true)], [false, looked('change-order', 5, 20, false)], [null, wait('approval', 'change-order', 5, 20)], [false, looked('change-order', 20, 20, false)]])('stands for four seconds once Andrei approved (reviewed: %s)', (reviewed, w) => {
+    for (const o of [{}, { reducedMotion: true }]) expect(thumbs(news(waiting, approved(w), o), now, now + 20 * S)).toEqual([{ place: 'intent-barrier', reviewed, seen: 4 }]);
+  });
+  // @spec PLAY-034
+  it('comes for a crate that was still on its way or worked on, and stays when more news comes', () => {
+    const p = news(run({ step: 'change-order' }), waiting);
+    p.update(feed([approved(looked('change-order', 20, 20, true))], now + S), now + S);
+    expect(thumbs(p, now + S, now + 3 * S)).toMatchObject([{ place: 'intent-barrier', reviewed: true }]);
+    p.update(feed([approved(looked('change-order', 20, 20, true), { step: 'gate', stepStartedAt: at(30), steps: [attempt('change-order', 0, 20), attempt('build', 20, 30)] })], now + 3 * S), now + 3 * S);
+    expect(thumbs(p, now + 3 * S, now + 20 * S)).toEqual([{ place: 'intent-barrier', reviewed: true, seen: expect.closeTo(3, -0.5) }]);
+    expect(thumbs(news(run({ step: 'change-order' }), approved(wait('approval', 'change-order', 5, 20))), now, now + 20 * S)).toHaveLength(1);
+  });
+  // @spec PLAY-034
+  it('does not come for an approval that was refused', () => {
+    const w = [looked('change-order', 5, 20, true)];
+    const refused = [attempt('change-order', 0, 20, false)];
+    expect(thumbs(news(waiting, run({ step: 'change-order', stepStartedAt: at(20), steps: refused, waits: w })), now, now + 20 * S)).toEqual([]);
+    expect(thumbs(news(waiting, ended(run({ step: 'change-order', steps: refused, waits: w }), 'rejected', 20)), now, now + 20 * S)).toEqual([]);
+  });
+  // @spec PLAY-035
+  it('does not come for what was already past', () => {
+    const p = player();
+    p.update(feed([approved(looked('change-order', 5, 20, true))], now), now);
+    expect(thumbs(p, now, now + 20 * S)).toEqual([]);
+    p.update(feed([approved(looked('change-order', 5, 20, true), { step: 'gate', stepStartedAt: at(30), steps: [attempt('change-order', 0, 20), attempt('build', 20, 30)] })], now), now);
+    expect(thumbs(p, now, now + 20 * S)).toEqual([]);
+    const away = player();
+    away.update(feed([waiting], now), now);
+    away.hidden(now);
+    away.shown(now + 61 * S);
+    away.update(feed([approved(looked('change-order', 5, 20, true))], now + 61 * S), now + 61 * S);
+    expect(thumbs(away, now + 61 * S, now + 80 * S)).toEqual([]);
+  });
+  // @spec PLAY-041
+  it('comes for each approval of a replay, on the time of the replay', () => {
+    const p = player();
+    const old = ms(1000);
+    p.update(feed([shipped('a', 100)], old), old);
+    const { length } = p.floor(old).replay!;
+    expect(thumbs(p, old, old + length * S - 1).map((t) => t.place)).toEqual(['intent-barrier', 'behavior-barrier']);
+    let t = old;
+    while (p.floor(t).thumbs.length === 0) t += 100;
+    p.pause(t);
+    expect(p.floor(t + 60 * S).thumbs).toHaveLength(1);
+  });
+});
 
 describe('live', () => {
   const now = ms(45);

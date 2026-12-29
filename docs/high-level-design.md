@@ -17,13 +17,18 @@ What happens to a run has a place in the picture:
 | In the factory | On the floor |
 |---|---|
 | A step is being worked on | The step's machine runs, with the crate in front of it |
-| An approval is asked for | The barrier is down and its lamp is lit, with the crate before it |
+| A person decides at the end of a step | A small figure of a person always stands there |
+| An approval is asked for | The barrier is down and its lamp is lit, with the crate before it, and the person has a hand raised |
+| An approval is given | A big thumbs up appears above the place. It shows whether Andrei reviewed the change or approved without looking, when the record says so |
+| A question is put to Andrei | The crate glows amber under a question mark, and a person with a raised hand comes to the machine |
 | The gate fails | The crate goes back to the build on a return rail |
-| A run stops and needs Andrei | The crate and its machine glow red |
+| A run stops and needs Andrei | The crate and its machine glow red, and a person with a raised hand comes to it |
 | A must-stop change | The crate carries a red band and a flag |
 | A change reaches production | A rocket leaves the pad, and the crate goes on to the check |
 | A run ships | The crate takes its place on a shelf |
 | A run is rejected, abandoned or taken back | The crate leaves the line without reaching the shelf |
+
+Only people look like people on the floor; everything else is plainly a machine. At which steps a person decides is not known to the page. The factory's description of itself says it, and the factory sends that description with the runs.
 
 ### Something to watch when nothing is running
 
@@ -115,6 +120,8 @@ A preview is worth little if the factory happens to be idle. Every address other
 ## Relies on
 
 - The page draws the public file the factory sends, in the format and with the title rule the factory defines (`andreizimin/software-factory-andrei`, `floor` § The public file, § When a title is public, FLOOR-001, FLOOR-003, FLOOR-010, FLOOR-011). To be pinned by `feed`.
+- The factory's description of itself, sent with the runs, names the approval of each step (`andreizimin/software-factory-andrei`, `shape` § Steps, SHAPE-002, and `floor` § The public file, FLOOR-014). To be pinned by `feed`.
+- Whether Andrei reviewed a change he approved is to be part of an approval in the runs. The factory does not record it yet. To be pinned by `feed`.
 - The machines and barriers are the factory's steps and approvals (`andreizimin/software-factory-andrei`, `conductor` § Steps, § Run status and outcome, RUN-001, RUN-004, RUN-005). To be pinned by `playback`.
 - The repository, its commands, its CI and its two environments follow the factory's contract (`andreizimin/software-factory-andrei`, `contract` § Layout, § Commands, § CI and environments). Checked by the factory's conformance check.
 

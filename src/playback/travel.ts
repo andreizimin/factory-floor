@@ -1,5 +1,5 @@
 // The way of a crate through its stays, as pieces of time that follow each other.
-import { PLACES, type Place, type Stay, type StayState } from './stays';
+import { PLACES, type Approval, type Place, type Stay, type StayState } from './stays';
 import type { Where } from './playback';
 
 export interface Piece {
@@ -16,6 +16,8 @@ export interface Piece {
   since: number;
   /** The rocket leaves when this piece begins. */
   launch: boolean;
+  /** The thumbs up for this approval appears when this piece begins. */
+  approval: Approval | null;
 }
 export interface Timing {
   way(stay: Stay): number;
@@ -26,15 +28,17 @@ export interface Timing {
 const order = (p: Place | 'entrance') => (p === 'entrance' ? -1 : PLACES.indexOf(p));
 
 /** The pieces from where a crate stands through the stays from `next` on, and off the line if `end` says how. */
-// @spec PLAY-017, PLAY-021, PLAY-026, PLAY-027
-export function travel(o: { stays: Stay[]; next: number; at: Place | 'entrance'; left: Stay | null; held: boolean; since: number; start: number; end: 'to-shelf' | 'leaving' | null; timing: Timing; reducedMotion: boolean }): Piece[] {
+// @spec PLAY-017, PLAY-021, PLAY-026, PLAY-027, PLAY-034
+export function travel(o: { stays: Stay[]; next: number; at: Place | 'entrance'; left: Stay | null; held: boolean; owed?: Approval | null; since: number; start: number; end: 'to-shelf' | 'leaving' | null; timing: Timing; reducedMotion: boolean }): Piece[] {
   const pieces: Piece[] = [];
   let { at, left, held, since, start: clock } = o;
   let launch = false;
+  let approval = o.owed ?? null;
   const add = (lasts: number, stay: number, is: Piece['is']) => {
     if (lasts <= 0) return;
-    pieces.push({ from: clock, to: clock + lasts, is, stay, since, launch });
+    pieces.push({ from: clock, to: clock + lasts, is, stay, since, launch, approval });
     launch = false;
+    approval = null;
     clock += lasts;
   };
   for (let i = o.next; i < o.stays.length; i++) {
@@ -44,6 +48,7 @@ export function travel(o: { stays: Stay[]; next: number; at: Place | 'entrance';
       const back = order(stay.place) < order(at);
       if (left?.failed && back && !held && at !== 'entrance') add(o.timing.failed, i - 1, { kind: 'at', place: at, state: 'failed' });
       launch ||= left?.place === 'deploy-prod' && left.passed;
+      approval ??= left?.approval ?? null;
       if (!o.reducedMotion) add(o.timing.way(stay), i, { kind: 'way', from: at, to: stay.place, back, afterFailure: back && !!left?.failed });
       since = clock;
     }
@@ -52,6 +57,7 @@ export function travel(o: { stays: Stay[]; next: number; at: Place | 'entrance';
   }
   if (o.end && at !== 'entrance') {
     launch ||= left?.place === 'deploy-prod' && left.passed;
+    approval ??= left?.approval ?? null;
     if (!o.reducedMotion) add(o.timing.end, o.stays.length, { kind: o.end, from: at });
   }
   return pieces;

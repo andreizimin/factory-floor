@@ -11,6 +11,7 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 - [x] **BOARD-005**: Where the page is built for a stage other than `production`, the page shall offer a switch to the made-up day and shall say, while it is on, that everything shown is made up.
 - [x] **BOARD-006**: Where the page is built for a stage other than `production`, the page shall show the stage's name (HOST-004) in capitals as a marker beside its title; where it is built for `production`, it shall show no marker.
 - [x] **BOARD-007**: While none of the page's runs has ended, the page shall show Replay as unavailable, to screen readers too, and keep it reachable with the keyboard; and unless the feed's state is `waiting`, it shall show "Nothing to replay yet" under the choice between Live and Replay and give these words to screen readers as the button's description.
+- [x] **BOARD-008**: "How it works" shall say "A person decides here" at each place where a person always is (PLAY-008), and at no other.
 
 ## The list of tickets
 
@@ -30,6 +31,7 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 - [x] **BOARD-024**: While the chosen run is a must-stop change, the panel shall say so with the design's sentence.
 - [x] **BOARD-025**: The panel shall give the real length of a stay, also in a replay.
 - [x] **BOARD-026**: When the viewer chooses a run that the replay will play or has played, the replay shall go to the start of that run; when the chosen run is not one of the replay's, its panel shall be shown and the replay shall go on.
+- [x] **BOARD-027**: In the panel, an approval shall have ended as "Reviewed and approved" when Andrei reviewed the change, as "Approved without looking" when he did not, and as "Approved" when this is unknown.
 
 ## How things stand
 

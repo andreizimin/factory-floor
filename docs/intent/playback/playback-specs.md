@@ -11,6 +11,8 @@ Prefix `PLAY`. Design: [playback-design.md](playback-design.md).
 - [x] **PLAY-005**: While a run's status is `stopped`, its place shall be the machine of its step and its state `stopped`.
 - [x] **PLAY-006**: While several crates are at one place, playback shall give each a position in a queue in the order in which they arrived there, the first at the place itself.
 - [x] **PLAY-007**: If a run's status is `waiting-approval` and its step is neither `change-order` nor `preview`, then its place shall be the machine of its step and its state `waiting`.
+- [x] **PLAY-008**: For each step the feed names as having an approval (FEED-015), a person shall always be at one place: the intent barrier for `change-order`, the behavior barrier for `preview`, and the machine of the step for any other.
+- [x] **PLAY-009**: While a crate is at a place in the state `waiting`, `asking` or `stopped`, a person shall be needed at that place, whether or not PLAY-008 names it.
 
 ## The past of a run
 
@@ -22,6 +24,7 @@ Prefix `PLAY`. Design: [playback-design.md](playback-design.md).
 - [x] **PLAY-015**: While a run is open, the last of its stays shall be its present place and state, with no end.
 - [x] **PLAY-016**: While a run's status is `waiting-approval` or `waiting-answer`, the start of its present stay and the end of the stay `working` before it shall be unknown, because the public file does not hold when the run began to wait.
 - [x] **PLAY-017**: When a crate's stay is failed and its next stay is at an earlier place, playback shall hold the crate where it is for one second in the state `failed` before it goes back, in addition to the times of PLAY-022.
+- [x] **PLAY-018**: Playback shall count an attempt as approved when it passed and a step-in of kind `approval` of its step was shown during it, also one that PLAY-012 makes no stay for; the last such step-in shall say whether Andrei reviewed the change (FEED-016).
 
 ## Live
 
@@ -39,11 +42,13 @@ Prefix `PLAY`. Design: [playback-design.md](playback-design.md).
 - [x] **PLAY-031**: While the floor is live, the shelf shall hold the crates of the 15 runs with the outcome `shipped` that ended last, and no other crate.
 - [x] **PLAY-032**: While the feed's state is `unreachable` or `not-understood`, playback shall mark the live floor as not known to be current, and shall let the present stays last only until the moment of FEED-027.
 - [x] **PLAY-033**: Playback shall keep the live floor up to date while the floor replays, so that a change to live shows every crate where it would have been.
+- [x] **PLAY-034**: When a crate travels on from an approved attempt (PLAY-018), playback shall show a thumbs up for four seconds at the place PLAY-003 gives an approval in that step, marked as reviewed, not reviewed or unknown, also while the viewer's system asks for reduced motion.
+- [x] **PLAY-035**: While the floor is live, playback shall show no thumbs up for an attempt that had passed in the first file after the page opened or in the file a crate was put in place by (PLAY-024).
 
 ## Replay
 
 - [x] **PLAY-040**: While no run is open and, by the viewer's clock, no run has ended less than 60 seconds ago, the floor shall replay, unless the viewer has chosen live.
-- [x] **PLAY-041**: The replay shall show the five runs that ended last, or all ended runs when there are fewer, one at a time from the one that ended first to the one that ended last, each through all its stays to the shelf or off the line, and with a rocket for each attempt at `deploy-prod` that passed; it shall then start again.
+- [x] **PLAY-041**: The replay shall show the five runs that ended last, or all ended runs when there are fewer, one at a time from the one that ended first to the one that ended last, each through all its stays to the shelf or off the line, with a rocket for each attempt at `deploy-prod` that passed and a thumbs up for each approved attempt (PLAY-034); it shall then start again.
 - [x] **PLAY-042**: A stay in a replay shall last 1.35 seconds for each minute it really lasted, but at least 1.6 and at most 13 seconds.
 - [x] **PLAY-043**: While a run is replayed, the shelf shall hold the up to 15 runs with the outcome `shipped` that ended last before that run started.
 - [x] **PLAY-044**: While the floor replays, the viewer shall be able to pause it, go on with it, go to any moment of the whole loop, and set its speed to half, one, two or four times.

@@ -1,14 +1,14 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import type { PublicFile, Run } from '../src/feed/format';
 import type { View } from '../src/scene/view';
-import { at, reached, shipped } from '../src/testing/runs';
+import { at, describedWith, looked, reached, shipped } from '../src/testing/runs';
 
 /** The page with the runs a test gives it; nothing else is reachable. */
-const test = base.extend<{ factory: { send: (runs: Run[]) => void; asked: number; elsewhere: string[] } }>({
+const test = base.extend<{ factory: { send: (runs: Run[], ...approvals: string[]) => void; asked: number; elsewhere: string[] } }>({
   factory: async ({ page, baseURL }, use) => {
     let sent = 0;
     let file: PublicFile = { format: 1, sentAt: at(90), runs: [] };
-    const factory = { send: (runs: Run[]) => void (file = { format: 1, sentAt: at(90 + ++sent), runs }), asked: 0, elsewhere: [] as string[] };
+    const factory = { send: (runs: Run[], ...approvals: string[]) => void (file = { format: 1, sentAt: at(90 + ++sent), runs, factory: describedWith(...approvals) }), asked: 0, elsewhere: [] as string[] };
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route((url) => url.origin !== baseURL, (route) => {
@@ -66,6 +66,57 @@ test('no names overlap', async ({ page }) => {
   expect(boxes.length).toBeGreaterThan(2);
   boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true)));
 });
+
+// @spec SCENE-009, SCENE-023, BOARD-008
+test('a person stands at the approvals, also when no run is open, and nowhere else', async ({ page, factory }) => {
+  factory.send([shipped('c', 30)], 'change-order', 'preview');
+  await page.goto('/');
+  await expect(entry(page, 'c')).toBeVisible();
+  await expect.poll(async () => (await view(page)).people).toEqual({ 'intent-barrier': 'calm', 'behavior-barrier': 'calm' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await settled(page);
+  const names = page.locator('[data-place]:visible');
+  const marked = await names.evaluateAll((all) => all.filter((e) => getComputedStyle(e, '::before').content !== 'none').map((e) => (e as HTMLElement).dataset['place']));
+  expect(marked.sort()).toEqual(['behavior-barrier', 'intent-barrier']);
+  const backgrounds = await names.evaluateAll((all) => all.map((e) => getComputedStyle(e).backgroundColor));
+  expect(new Set(backgrounds).size).toBe(2);
+  expect(await weakTexts(page)).toEqual([]);
+  const boxes = await names.evaluateAll((all) => all.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+  boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true)));
+  await page.getByRole('button', { name: 'How it works' }).click();
+  await expect(page.getByText('A person decides here').filter({ visible: true })).toHaveCount(2);
+});
+
+// @spec SCENE-009, SCENE-018
+test('a person comes to a step that asks and goes when work goes on', async ({ page, factory }) => {
+  await open(page);
+  expect((await view(page)).people).toEqual({ 'behavior-barrier': 'calls' });
+  factory.send([reached('gate', { id: 'a', ticket: 'APP-1', status: 'waiting-answer' }), ...several.slice(1)]);
+  await expect.poll(async () => (await view(page)).people, { timeout: 30_000 }).toEqual({ gate: 'calls', 'behavior-barrier': 'calls' });
+  factory.send(several);
+  await expect.poll(async () => (await view(page)).people, { timeout: 30_000 }).toEqual({ 'behavior-barrier': 'calls' });
+});
+
+// Both rows, because the one at the back is close to the header.
+// @spec SCENE-019, PLAY-034
+for (const [step, next, place] of [['change-order', 'build', 'intent-barrier'], ['preview', 'deploy-prod', 'behavior-barrier']] as const)
+  test(`a thumbs up is in sight above ${place}`, async ({ page, factory }) => {
+    factory.send([reached(step, { id: 'a', ticket: 'APP-1', status: 'waiting-approval' })]);
+    await open(page);
+    await settled(page);
+    const after = reached(next, { id: 'a', ticket: 'APP-1' });
+    const minute = step === 'preview' ? 50 : 10;
+    factory.send([{ ...after, waits: [...after.waits.filter((w) => w.step !== step), looked(step, minute + 4, minute + 10, false)] }]);
+    let thumb: View['thumbs'][string] | undefined;
+    await expect.poll(async () => (thumb = (await view(page)).thumbs[place]) !== undefined && thumb.size > 0.9, { timeout: 30_000, intervals: [100] }).toBe(true);
+    expect(thumb!.reviewed).toBe(false);
+    const [header, footer] = await Promise.all(['header', 'footer'].map((s) => page.locator(s).boundingBox()));
+    expect(thumb!.top).toBeGreaterThanOrEqual(header!.y + header!.height);
+    expect(thumb!.bottom).toBeLessThanOrEqual(footer!.y);
+    expect(thumb!.left).toBeGreaterThanOrEqual(0);
+    expect(thumb!.right).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await expect.poll(async () => Object.keys((await view(page)).thumbs), { timeout: 30_000 }).toEqual([]);
+  });
 
 // @spec SCENE-030
 test('the camera starts with the whole line, or on a tall screen with the crate that changed last', async ({ page }) => {

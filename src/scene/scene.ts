@@ -11,9 +11,10 @@ import { changedAt, type Floor } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
 import { CrateModel } from './crate';
 import { buildLine } from './line';
-import { crateLook, placeLook, positionOf, type Colors, type CrateLook } from './look';
+import { crateLook, personAt, personLook, placeLook, positionOf, thumbLook, type Colors, type CrateLook } from './look';
 import { buildMachine, type Machine } from './machines';
 import { placeNames, type Name } from './names';
+import { PersonModel, THUMB, ThumbModel } from './people';
 import { Smooth, type Effect } from './smooth';
 import type { View } from './view';
 
@@ -21,6 +22,8 @@ const BACKGROUND = '#0f4a50';
 const FROM = new T.Vector3(-0.13, 0.74, 0.95).normalize();
 /** The longest press, in pixels moved, that is still a click. */
 const CLICK = 6;
+/** The least height of a thumbs up: more than twice that of a crate. */
+const THUMB_LEAST = 2.6;
 
 export interface Hooks {
   colors: Colors;
@@ -43,6 +46,8 @@ export class Scene {
   private readonly machines = new Map<Place, Machine>();
   private readonly work = new Map<Place, number>();
   private readonly crates = new Map<string, CrateModel>();
+  private readonly people = new Map<Place, PersonModel>();
+  private readonly thumbs = new Map<Place, ThumbModel>();
   private readonly labels = new Map<string, Label>();
   private readonly moveBelt: (time: number) => void;
   private readonly smooth = new Smooth();
@@ -182,10 +187,73 @@ export class Scene {
       machine.signal(look, here.includes('stopped') || here.includes('failed'), here.length > 0, pulse, calm ? 1 : soft);
     }
     this.moveBelt(this.time);
+    this.showPeople(floor, calm ? 1 : soft, calm);
     this.moveCamera(floor, chosen, calm ? 1 : soft, seconds);
+    this.showThumbs(floor, calm);
     if (this.smooth.given.has('glow')) this.gl.render(this.scene, this.camera);
     else this.composer.render();
     this.showNames(floor, looks);
+  }
+
+  /** A figure is made when its place first needs one. */
+  // @spec SCENE-009, SCENE-018, SCENE-023
+  private showPeople(floor: Floor, soft: number, calm: boolean): void {
+    for (const place of PLACES) {
+      const look = personLook(place, floor);
+      let person = this.people.get(place);
+      if (!person && look !== 'none') {
+        person = new PersonModel();
+        const { x, y, z } = personAt(place);
+        person.group.position.set(x, y, z);
+        this.people.set(place, person);
+        this.scene.add(person.group);
+      }
+      person?.show(look, this.pulse, soft, calm);
+      const label = this.labels.get(place)!;
+      const always = floor.people.includes(place);
+      if (label.element.classList.contains('human') === always) continue;
+      label.element.classList.toggle('human', always);
+      Object.assign(label, { width: label.element.offsetWidth, height: label.element.offsetHeight });
+    }
+  }
+  /** After the camera has moved, because they face it. */
+  // @spec SCENE-019
+  private showThumbs(floor: Floor, calm: boolean): void {
+    for (const t of floor.thumbs) {
+      if (this.thumbs.has(t.place)) continue;
+      const model = new ThumbModel();
+      this.thumbs.set(t.place, model);
+      this.scene.add(model.group);
+    }
+    for (const [place, model] of this.thumbs) {
+      const thumb = floor.thumbs.find((t) => t.place === place) ?? null;
+      if (!thumb) {
+        model.show(null, calm);
+        continue;
+      }
+      const { x, z } = positionOf(place);
+      const at = new T.Vector3(x, thumbLook(thumb.seconds, calm).height, z);
+      const up = new T.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+      const depth = at.clone().sub(this.camera.position).dot(this.camera.getWorldDirection(new T.Vector3()));
+      /** What a pixel measures at that distance. */
+      const pixel = (2 * Math.tan((this.camera.fov * Math.PI) / 360) * depth) / this.size.height;
+      const { top, bottom } = this.hooks.covered();
+      const height = Math.max(THUMB_LEAST, pixel * Math.max(90, 0.24 * (this.size.height - top - bottom)));
+      at.addScaledVector(up, height / 2);
+      const over = top + 6 - (this.onScreen(at).y - height / 2 / pixel);
+      if (over > 0) at.addScaledVector(up, -Math.min(over * pixel, height));
+      model.show(thumb, calm, height / THUMB.height);
+      model.group.position.copy(at);
+      model.group.quaternion.copy(this.camera.quaternion);
+      model.group.updateMatrixWorld();
+    }
+  }
+
+  /** The room a thumbs up takes on the screen. */
+  private roomOf(model: ThumbModel): { left: number; right: number; top: number; bottom: number } {
+    const corners = [-0.5, 0.5].flatMap((x) => [-0.5, 0.5].map((y) => this.onScreen(new T.Vector3(x * THUMB.width, y * THUMB.height, 0).applyMatrix4(model.group.matrixWorld))));
+    const [xs, ys] = [corners.map((c) => c.x), corners.map((c) => c.y)];
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
   }
 
   private showCrates(floor: Floor, pulse: number, near: number): Map<string, CrateLook> {
@@ -286,12 +354,17 @@ export class Scene {
       add(c.run.id, 'crate', this.crates.get(c.run.id)!.group.position.clone().add(new T.Vector3(0, look.asks ? 2.1 : 1, 0)), true);
       this.labels.get(c.run.id)!.element.className = `crate ${look.glow}`;
     }
-    for (const p of PLACES) {
+    // Where a person always is comes first, so that its name stays when another with an equal claim wants the room.
+    const human = (p: Place) => floor.people.includes(p);
+    for (const p of [...PLACES.filter(human), ...PLACES.filter((x) => !human(x))]) {
       const at = positionOf(p);
       const busy = floor.crates.some((c) => c.where.kind === 'at' && c.where.place === p);
-      add(p, busy ? 'busy-place' : 'place', new T.Vector3(at.x, 0.1, at.z + (p === 'build' || p === 'gate' ? 2.9 : 1.55)), false);
+      add(p, busy ? 'busy-place' : 'place', new T.Vector3(at.x - (p === 'change-order' ? 0.5 : 0), 0.1, at.z + (p === 'build' || p === 'gate' ? 2.9 : 1.55)), false);
     }
-    const placed = placeNames(names, { width: this.size.width, height: this.size.height - top - bottom });
+    // A place's name does not stand in front of a thumbs up.
+    const thumbs = [...this.thumbs.values()].filter((t) => t.thumb).map((t) => this.roomOf(t));
+    const free = names.filter((n) => n.kind === 'crate' || thumbs.every((t) => n.x >= t.right || n.x + n.width <= t.left || n.y + top >= t.bottom || n.y + top + n.height <= t.top));
+    const placed = placeNames(free, { width: this.size.width, height: this.size.height - top - bottom });
     const at = new Map(names.map((n) => [n.id, n]));
     for (const [id, { element }] of this.labels) {
       const shown = placed.has(id);
@@ -328,7 +401,10 @@ export class Scene {
       const { x, y } = this.onScreen(v);
       return { x, y };
     };
+    const thumbs = [...this.thumbs].flatMap(([place, model]) => (model.thumb ? [[place, { reviewed: model.thumb.reviewed, size: model.grown, ...this.roomOf(model) }] as const] : []));
     return {
+      people: Object.fromEntries([...this.people].flatMap(([p, { look }]) => (look === 'none' ? [] : [[p, look] as const]))),
+      thumbs: Object.fromEntries(thumbs),
       places: Object.fromEntries([...this.machines.keys()].map((p) => [p, screen(new T.Vector3().copy(positionOf(p)))])),
       crates: Object.fromEntries([...this.crates].map(([id, c]) => [id, { ...screen(c.group.position), texts: c.texts }])),
       camera: round(this.camera.position), target: round(this.orbit.target), frames: this.frames,

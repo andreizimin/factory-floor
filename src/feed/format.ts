@@ -10,7 +10,14 @@ export type Outcome = (typeof OUTCOMES)[number];
 export type Kind = (typeof KINDS)[number];
 
 export interface Attempt { step: Step; attempt: number; startedAt: string; endedAt: string; passed: boolean }
-export interface Wait { kind: Kind; step: Step; shownAt: string; dealtAt: string }
+export interface Wait {
+  kind: Kind;
+  step: Step;
+  shownAt: string;
+  dealtAt: string;
+  /** On an approval: whether Andrei reviewed the change. Missing where the file does not say. */
+  reviewed?: boolean;
+}
 export interface Run {
   id: string;
   project: string;
@@ -27,7 +34,7 @@ export interface Run {
   steps: Attempt[];
   waits: Wait[];
 }
-export interface PublicFile { format: 1; sentAt: string; runs: Run[] }
+export interface PublicFile { format: 1; sentAt: string; runs: Run[]; factory?: unknown }
 
 type Check = (v: unknown) => boolean;
 const text: Check = (v) => typeof v === 'string';
@@ -48,7 +55,20 @@ const isRun = parts({
 const isFile = parts({ format: (v) => v === 1, sentAt: time, runs: listOf(isRun) });
 
 /** The file, if everything in it can be used; otherwise null. */
-// @spec FEED-010, FEED-011, FEED-012, FEED-014
+// @spec FEED-010, FEED-011, FEED-012, FEED-014, FEED-016
 export function accept(raw: unknown): PublicFile | null {
-  return isFile(raw) ? (raw as PublicFile) : null;
+  if (!isFile(raw)) return null;
+  const file = raw as PublicFile;
+  const known = (w: Wait): Wait => (!('reviewed' in w) || (w.kind === 'approval' && yesNo(w.reviewed)) ? w : { ...w, reviewed: undefined });
+  return { ...file, runs: file.runs.map((r) => ({ ...r, waits: r.waits.map(known) })) };
+}
+
+const isObject: Check = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** The steps at which Andrei approves, by the factory's description of itself; none when the file has no usable one. */
+// @spec FEED-015
+export function approvalsOf(file: PublicFile): Step[] {
+  const steps = isObject(file.factory) ? (file.factory as { steps?: unknown }).steps : null;
+  if (!listOf(isObject)(steps)) return [];
+  const approved = (steps as { id?: unknown; approval?: unknown }[]).filter((s) => isObject(s.approval)).map((s) => s.id);
+  return STEPS.filter((s) => approved.includes(s));
 }

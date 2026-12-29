@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { at, reached, run } from '../testing/runs';
+import { at, describedWith, looked, reached, run } from '../testing/runs';
 import { Feed, type Answer, type FeedView } from './feed';
-import { accept, KINDS, OUTCOMES, STATUSES, STEPS, type PublicFile, type Run } from './format';
+import { accept, approvalsOf, KINDS, OUTCOMES, STATUSES, STEPS, type PublicFile, type Run } from './format';
 import { askMadeUpDay, fileAt, LENGTH, moments } from './made-up-day';
 import { PLACES, staysOf } from '../playback/stays';
 import sample from './sample.json';
@@ -43,6 +43,14 @@ describe('what the feed accepts', () => {
     expect(accept({ ...file(), runs: [run(), { ...reached('gate'), ...over }] })).toBeNull();
   });
 
+  // @spec FEED-016
+  it('takes whether Andrei reviewed a change, and nothing else in its place', () => {
+    const read = (reviewed: unknown) => accept({ ...file(), runs: [run({ waits: [{ ...wait, reviewed } as never] })] })!.runs[0]!.waits[0]!.reviewed;
+    expect([true, false].map(read)).toEqual([true, false]);
+    for (const other of [undefined, null, 'yes', 1, {}]) expect(read(other)).toBeUndefined();
+    expect(accept({ ...file(), runs: [run({ waits: [looked('preview', 1, 2, false)] })] })!.runs[0]!.waits[0]).toEqual(looked('preview', 1, 2, false));
+  });
+
   // @spec FEED-014
   it('ignores parts it does not know', () => {
     const more = { ...file(), extra: 1, runs: [{ ...run(), extra: { a: 1 } }] };
@@ -68,7 +76,7 @@ describe('asking', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: Date.parse(at(0)) });
     asked = [];
-    last = { state: 'waiting', runs: [], sentAt: null, knownUntil: null };
+    last = { state: 'waiting', runs: [], sentAt: null, knownUntil: null, approvals: [] };
     feed = new Feed((signal) => new Promise((resolve, reject) => asked.push({ signal, answer: resolve, fail: () => reject(new Error('no network')) })), (v) => (last = v));
   });
   afterEach(() => {
@@ -118,7 +126,7 @@ describe('asking', () => {
     feed.open(true);
     expect(last.state).toBe('waiting');
     await answer(file(3));
-    expect(last).toEqual({ state: 'current', runs: file(3).runs, sentAt: at(3), knownUntil: Date.now() });
+    expect(last).toEqual({ state: 'current', runs: file(3).runs, sentAt: at(3), knownUntil: Date.now(), approvals: [] });
     await next();
     await pass(1);
     await answer(file(3));
@@ -190,6 +198,30 @@ describe('asking', () => {
   });
 });
 
+describe('the steps with an approval', () => {
+  const read = async (factory: unknown) => {
+    vi.useFakeTimers();
+    let view: FeedView | undefined;
+    const f = new Feed(async () => ({ status: 200, body: JSON.stringify({ ...file(), factory }) }), (v) => (view = v));
+    f.open(true);
+    await vi.advanceTimersByTimeAsync(0);
+    f.close();
+    vi.useRealTimers();
+    return view;
+  };
+  // @spec FEED-015
+  it('are those the description of the factory names', async () => {
+    expect(await read(describedWith('change-order', 'preview'))).toMatchObject({ state: 'current', approvals: ['change-order', 'preview'] });
+    expect(await read(describedWith('gate'))).toMatchObject({ approvals: ['gate'] });
+    expect(await read(describedWith())).toMatchObject({ approvals: [] });
+    expect(await read({ steps: [{ id: 'dance', approval: {} }, { id: 'build', approval: {} }, { id: 'gate' }, { id: 'preview', approval: [] }, { id: 'intake', approval: true }] })).toMatchObject({ approvals: ['build'] });
+  });
+  // @spec FEED-015
+  it.each<[string, unknown]>([['no description', undefined], ['null', null], ['a text', 'x'], ['no steps', {}], ['steps that are no list', { steps: {} }], ['a step that is no object', { steps: [{ id: 'build', approval: {} }, null] }], ['a step that is a text', { steps: ['build'] }]])('are none with %s, and the runs are still used', async (_, factory) => {
+    expect(await read(factory)).toMatchObject({ state: 'current', approvals: [], runs: [run()] });
+  });
+});
+
 describe('the made-up day', () => {
   const files = () => moments().map((m) => fileAt(Date.parse(at(0)), m));
   // @spec FEED-031
@@ -215,6 +247,8 @@ describe('the made-up day', () => {
     for (const outcome of OUTCOMES) expect(all.some((r) => r.outcome === outcome)).toBe(true);
     expect(all.some((r) => r.mustStop)).toBe(true);
     expect(all.some((r) => r.title === null)).toBe(true);
+    expect(new Set(all.flatMap((r) => r.waits.filter((w) => w.kind === 'approval').map((w) => w.reviewed)))).toEqual(new Set([true, false, undefined]));
+    for (const f of files()) expect(approvalsOf(f)).toEqual(['change-order', 'preview']);
     expect(present.some((stays) => new Set(stays.map((s) => s.place)).size < stays.length)).toBe(true);
   });
 
