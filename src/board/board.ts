@@ -110,8 +110,11 @@ export class Board {
   get covered(): number {
     return this.footer.offsetHeight;
   }
+  /** How far an open panel that stands on the footer reaches above it. */
+  // @spec SCENE-025
   get panelHeight(): number {
-    return this.panel.offsetHeight;
+    const foot = window.innerHeight - this.covered;
+    return Math.max(0, ...[this.panel, this.how].filter((e) => !e.hidden).map((e) => foot - e.getBoundingClientRect().top));
   }
 
   show(feed: FeedView, floor: Floor, now: number): void {

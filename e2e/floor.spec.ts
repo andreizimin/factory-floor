@@ -129,6 +129,31 @@ for (const [step, next, place] of [['change-order', 'build', 'intent-barrier'], 
     await expect.poll(async () => Object.keys((await view(page)).thumbs), { timeout: 30_000 }).toEqual([]);
   });
 
+// Pins board § The page: where a panel stands on a tall screen. The first phone has the browser's bars, the second has none.
+// @spec SCENE-025, SCENE-026, BOARD-016
+for (const panel of ['a ticket', 'How it works'] as const)
+  for (const size of [{ width: 390, height: 664 }, { width: 390, height: 844 }, { width: 820, height: 1180 }])
+    test(`a thumbs up stays above the open panel of ${panel} on a screen of ${size.width} by ${size.height}, or only the words are there`, async ({ page, factory }) => {
+      await page.setViewportSize(size);
+      factory.send([reached('change-order', { id: 'a', ticket: 'APP-1', status: 'waiting-approval' })]);
+      await open(page);
+      await (panel === 'a ticket' ? entry(page, 'a') : page.getByRole('button', { name: panel })).click();
+      await expect(page.locator('.sheet:visible')).toHaveCount(1);
+      await settled(page);
+      factory.send([reached('build', { id: 'a', ticket: 'APP-1' })]);
+      const look = () => page.evaluate(() => {
+        if (document.querySelector('button[data-run="a"] small')!.textContent !== 'Approved') return 'not yet';
+        const thumb = window.floorView!().thumbs['intent-barrier'];
+        const top = document.querySelector('header')!.getBoundingClientRect().bottom;
+        const bottom = [...document.querySelectorAll('.sheet')].map((e) => e.getBoundingClientRect()).find((r) => r.height)!.top;
+        if (bottom - top < 60) return thumb ? 'a thumbs up without room' : 'only the words';
+        if (!thumb || thumb.size < 0.9) return 'not yet';
+        return thumb.top >= top - 1 && thumb.bottom <= bottom + 1 && thumb.left >= -1 && thumb.right <= innerWidth + 1 ? 'inside' : 'covered';
+      });
+      const expected = panel === 'How it works' && size.height === 664 ? 'only the words' : 'inside';
+      await expect.poll(look, { timeout: 30_000, intervals: [100] }).toBe(expected);
+    });
+
 // @spec SCENE-025, SCENE-026, BOARD-016
 for (const size of [{ width: 844, height: 390 }, { width: 568, height: 320 }])
   test(`a phone held sideways, ${size.width} wide, shows a thumbs up inside the free part or only the words`, async ({ page, factory }) => {

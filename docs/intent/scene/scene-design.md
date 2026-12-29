@@ -35,9 +35,9 @@ Where a person always decides, the figure is always there, next to the barrier o
 
 While a person is needed, the figure raises a hand and waves it. It goes on waving when the page has lost the factory: that a person was needed is the last thing known. In front of a red or amber crate it is the same figure, since the crate already says which of the two it is.
 
-When Andrei has approved, a hand with its thumb up rises above the place. It is about a quarter as high as the picture and at least as high as two crates, stays in the part of the picture that the board leaves free as long as its place is in view there, always faces the viewer and has the blue of the figure's jacket at its wrist. An open eye on it says that he reviewed the change, a closed eye that he approved without looking. Without an eye, the record does not say. While it is there, the names of places give way to it, and the identifiers of crates to the eye. Where the free part is low, as on a phone held sideways, it is smaller, and below 60 pixels it is left out, because its eye could not be made out.
+When Andrei has approved, a hand with its thumb up rises above the place. It is about a quarter as high as the picture and at least as high as two crates, stays in the part of the picture that the board leaves free as long as its place is in view there, wherever the camera is, always faces the viewer and has the blue of the figure's jacket at its wrist. An open eye on it says that he reviewed the change, a closed eye that he approved without looking. Without an eye, the record does not say. While it is there, the names of places give way to it, and the identifiers of crates to the eye. The free part lies between the header and the footer, and on a screen at least as high as it is wide it ends above an open panel. Where it is low, as on a phone held sideways, the thumbs up is smaller, and below 60 pixels it is left out, because its eye could not be made out.
 
-It is part of the picture: a viewer whose camera is elsewhere does not see it, the camera does not go there, and an open panel can lie over it. The board says the same in words.
+It is part of the picture: a viewer whose camera is elsewhere does not see it, the camera does not go there, and on a wide screen an open panel can lie over it. The board says the same in words.
 
 ## Crates
 
@@ -52,6 +52,8 @@ Each place has its name under it, and each crate on the line has its identifier 
 The camera starts where the whole line is in view. On a screen taller than wide the line does not fit, so the camera shows the part around the crate that changed last.
 
 The viewer can turn, move closer and move away, within limits that keep the floor in view. When a run is chosen, the camera goes to its crate and stays with it, from whatever angle and distance the viewer gives it. When none is chosen any more, it goes back to the start. Without a chosen run, a camera the viewer has moved is left alone.
+
+The middle of the picture is the middle of the part the board leaves free. When a panel opens on a tall screen, the picture moves up.
 
 Clicking or tapping a crate chooses its run. A drag is not a click.
 
@@ -80,7 +82,7 @@ When the viewer's system asks for less motion, the camera goes to its places at 
 
 - Where every crate is, its state, which machines work, when the rocket leaves and what is on the shelf (`playback` § Places, § Live, § Replay). Pinned in `src/scene/scene.test.ts`.
 - Where a person always is, where one is needed, and when a thumbs up of which kind is shown (`playback` § Places, § Live, § Replay, PLAY-008, PLAY-009, PLAY-034, PLAY-036). Pinned in `src/scene/scene.test.ts`.
-- How much of the picture the header and the footer cover (`board` § The page, BOARD-001). Pinned in `e2e/floor.spec.ts`.
+- How much of the picture the header, the footer and, on a tall screen, an open panel cover (`board` § The page, BOARD-001). Pinned in `e2e/floor.spec.ts`.
 - Which run is chosen, and that a crate's click chooses one (`board` § Choosing a run). Pinned in `e2e/floor.spec.ts`.
 
 ## References

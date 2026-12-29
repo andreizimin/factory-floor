@@ -70,10 +70,10 @@ export function thumbLook(seconds: number, calm: boolean): { scale: number; heig
 
 /** The least height of a thumbs up: twice that of a crate. */
 const THUMB_LEAST = 2.6;
-/** How high a thumbs up is, given how many pixels of the picture are free and what a pixel measures at its distance; 0 where there is no room for one. */
+/** How high a thumbs up is, given how many pixels of the picture are free what a pixel measures at its distance, and how many pixels high the widest one is; 0 where there is no room for one. */
 // @spec SCENE-025, SCENE-026
-export function thumbHeight(free: number, pixel: number): number {
-  return free < 60 ? 0 : Math.min(Math.max(THUMB_LEAST, pixel * Math.max(90, 0.24 * free)), pixel * free);
+export function thumbHeight(free: number, pixel: number, widest = Infinity): number {
+  return free < 60 ? 0 : Math.min(Math.max(THUMB_LEAST, pixel * Math.max(90, 0.24 * free)), pixel * Math.min(free, widest));
 }
 
 const ease = (u: number) => u * u * (3 - 2 * u);

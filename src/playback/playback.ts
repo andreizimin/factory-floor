@@ -69,6 +69,8 @@ const isOpen = (r: Run) => r.status !== 'ended';
 // @spec PLAY-048
 export const canReplay = (runs: Run[]): boolean => !runs.every(isOpen);
 const endOf = (r: Run) => (r.endedAt ? Date.parse(r.endedAt) : changedAt(r));
+/** Open, or ended less than a minute ago. */
+const isRecent = (r: Run, now: number) => isOpen(r) || now - endOf(r) < QUIET;
 const byEnd = (a: Run, b: Run) => endOf(a) - endOf(b);
 const exit = (r: Run) => (isOpen(r) ? null : r.outcome === 'shipped' ? 'to-shelf' : 'leaving');
 const shelfOf = (runs: Run[]): Crate[] =>
@@ -101,12 +103,12 @@ export class Playback {
   private launched = -Infinity;
   /** Pieces a thumbs up began with, kept when their crate's way is worked out anew. */
   private given: Given[] = [];
-  /** Until when the thumbs up stand that were missed while the page was hidden. */
-  private missedUntil = -Infinity;
+  /** When the last crate on its way to its end is there and the last thumbs up is gone. */
+  private doneAt = -Infinity;
+  /** When the file in use was sent. */
+  private sentAt: number | null = null;
   private approvals: Step[] = [];
   private place = true;
-  /** The page has had a file since it opened. */
-  private opened = false;
   private hiddenAt: number | null = null;
   private chosen: 'live' | 'replay' | null = null;
   private quietSince = 0;
@@ -114,7 +116,7 @@ export class Playback {
 
   constructor(private readonly o: { reducedMotion: boolean; madeUp?: boolean }) {}
 
-  // @spec PLAY-020, PLAY-024, PLAY-025, PLAY-032, PLAY-033, PLAY-035, PLAY-036, PLAY-045
+  // @spec PLAY-020, PLAY-024, PLAY-025, PLAY-032, PLAY-033, PLAY-035, PLAY-036, PLAY-037, PLAY-045
   update(feed: FeedView, now: number): void {
     const answered = feed.state === 'current' || feed.state === 'empty';
     this.known = feed.state !== 'unreachable' && feed.state !== 'not-understood';
@@ -129,30 +131,37 @@ export class Playback {
     if (place) {
       this.place = false;
       this.launched = -Infinity;
-      this.given = this.opened && this.chosen !== 'replay' ? this.missed(before, now) : [];
-      if (this.given.length) this.missedUntil = now + THUMB * SECOND;
-      this.opened = true;
+      this.given = [];
     }
+    if (this.chosen !== 'replay') this.given.push(...this.missed(before, now, place));
+    this.sentAt = feed.sentAt === null ? null : Date.parse(feed.sentAt);
     const tracks = new Map<string, { run: Run; pieces: Piece[] }>();
     for (const run of this.runs) {
       const track = this.tracks.get(run.id);
       let pieces: Piece[] = [];
       if (place) pieces = this.inPlace(run);
       else if (track) pieces = this.goOn(track, run, now);
-      else if (!before.has(run.id) && (isOpen(run) || now - endOf(run) < QUIET)) pieces = this.travelOn(run, staysOf(run), { next: 0, at: 'entrance', left: null, held: false, since: now, start: now });
+      else if (!before.has(run.id) && isRecent(run, now)) pieces = this.travelOn(run, staysOf(run), { next: 0, at: 'entrance', left: null, held: false, since: now, start: now });
       if (pieces.length) tracks.set(run.id, { run, pieces });
     }
     this.tracks = tracks;
+    const ends = [...tracks.values()].map((t) => t.pieces.at(-1)!.to).filter((to) => to < Infinity);
+    this.doneAt = Math.max(-Infinity, ...ends, ...this.thumbPieces().map((p) => p.from + THUMB * SECOND));
     if (wasOpen && !this.runs.some(isOpen)) this.quietSince = now;
     if (this.mode(now) === 'live') this.loop = null;
   }
 
-  /** The thumbs up for what was approved since the file before, the attempt that ended last at the end. */
-  // @spec PLAY-036
-  private missed(before: Map<string, Run>, now: number): Given[] {
-    const approved = (run: Run | undefined) => (run ? staysOf(run).filter((s) => s.approval) : []);
+  /** The thumbs up for what was approved since the file before and no crate tells of, the attempt that ended last at the end. */
+  // @spec PLAY-036, PLAY-037
+  private missed(before: Map<string, Run>, now: number, place: boolean): Given[] {
+    const approved = (run: Run) => staysOf(run).filter((s) => s.approval);
+    const sentAt = this.sentAt ?? Infinity;
     return this.runs
-      .flatMap((run) => approved(run).slice(approved(before.get(run.id)).length))
+      .flatMap((run) => {
+        const was = before.get(run.id);
+        if (was) return place ? approved(run).slice(approved(was).length) : [];
+        return place || !isRecent(run, now) ? approved(run).filter((s) => Date.parse(s.end!) > sentAt) : [];
+      })
       .sort((a, b) => Date.parse(a.end!) - Date.parse(b.end!))
       .map(({ approval }) => ({ from: now, approval }));
   }
@@ -202,8 +211,7 @@ export class Playback {
   private mode(now: number): 'live' | 'replay' {
     if (!canReplay(this.runs) || this.chosen === 'live') return 'live';
     if (this.chosen === 'replay') return 'replay';
-    const ended = this.runs.filter((r) => !isOpen(r));
-    return !this.o.madeUp && now >= this.missedUntil && ended.length === this.runs.length && now - Math.max(...ended.map(endOf)) >= QUIET ? 'replay' : 'live';
+    return this.o.madeUp || now < this.doneAt || this.runs.some((r) => isRecent(r, now)) ? 'live' : 'replay';
   }
 
   floor(now: number): Floor {
@@ -269,7 +277,7 @@ export class Playback {
 
   // @spec PLAY-047, PLAY-052
   private replaying(now: number): Loop {
-    const start = Math.max(this.quietSince, this.missedUntil, ...(this.chosen ? [] : this.runs.map((r) => endOf(r) + QUIET)));
+    const start = Math.max(this.quietSince, this.doneAt, ...(this.chosen ? [] : this.runs.map((r) => endOf(r) + QUIET)));
     const loop = (this.loop ??= { ...this.newLoop(), moment: 0, since: this.chosen ? now : start, paused: this.o.reducedMotion, speed: 1 });
     while (!loop.paused && this.momentOf(loop, now) >= loop.length) {
       loop.since += ((loop.length - loop.moment) / loop.speed) * SECOND;

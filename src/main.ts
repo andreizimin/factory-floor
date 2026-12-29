@@ -71,7 +71,7 @@ const scene = Scene.start(byId('view'), byId('names'), {
   chooseRun: (id) => board.chooseRun(id),
   explain: (place) => board.explain(place),
   cannotDraw: () => board.cannotDraw(),
-  // On a tall screen the panel stands under the chosen crate, not beside it.
+  // On a tall screen an open panel stands under the picture, not beside it.
   covered: () => ({ top: header.offsetHeight, bottom: board.covered + (innerWidth <= innerHeight ? board.panelHeight : 0) }),
 });
 if (import.meta.env.VITE_STAGE !== 'production' && scene) window.floorView = () => scene.view();

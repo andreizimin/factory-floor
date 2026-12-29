@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { accept, type Outcome, type Run, type Step } from '../feed/format';
+import { fileAt, LENGTH } from '../feed/made-up-day';
 import sample from '../feed/sample.json';
 import { at, attempt, feed, looked, ms, reached, run, shipped, wait } from '../testing/runs';
 import { changedAt, Playback, type Crate } from './playback';
@@ -228,8 +229,9 @@ describe('a thumbs up', () => {
     expect(thumbs(second.p, second.then, second.then + 20 * S)).toEqual([{ place: 'behavior-barrier', reviewed: false, seen: 4 }]);
     const none = back([both], [both]);
     expect(thumbs(none.p, none.then, none.then + 20 * S)).toEqual([]);
+    // of a run it had not seen, only what was approved after the file before was sent
     const fresh = back([], [{ ...both, id: 'new' }]);
-    expect(thumbs(fresh.p, fresh.then, fresh.then + 20 * S)).toHaveLength(2);
+    expect(thumbs(fresh.p, fresh.then, fresh.then + 20 * S)).toEqual([{ place: 'behavior-barrier', reviewed: false, seen: 4 }]);
   });
   // @spec PLAY-036
   it('is that of the attempt that ended last where several were approved at one place', () => {
@@ -258,6 +260,80 @@ describe('a thumbs up', () => {
     const from = ms(900);
     const { p, then } = back([shipped('old', 0)], [shipped('old', 0), shipped('a', 1000)], { from, hidden: 300 * 60, act: (x) => x.choose('replay', from) });
     expect(p.floor(then).mode).toBe('replay');
+  });
+  /** The page stays in sight, has its last file before the outage at `from`, and the next one `outage` minutes later. */
+  const found = (before: Run[], after: Run[], o: { act?: (p: Playback) => void; outage?: number } = {}) => {
+    const from = ms(900);
+    const p = player();
+    p.update(feed(before, from), from);
+    o.act?.(p);
+    const then = from + (o.outage ?? 300) * 60 * S;
+    p.update(feed(before, from, { state: 'unreachable' }), then - 5 * S);
+    p.floor(then - 5 * S);
+    p.update(feed(after, then), then);
+    return { p, then };
+  };
+  const whole = shipped('a', 1000);
+  const open: Run = { ...whole, status: 'waiting-approval', step: 'preview', outcome: null, endedAt: null, stepStartedAt: at(970), steps: whole.steps.slice(0, 5), waits: whole.waits.slice(0, 1) };
+  /** When the replay begins, and where in the loop it then is, in seconds. */
+  const replayed = (p: Playback, from: number) => {
+    let t = from;
+    while (p.floor(t).mode === 'live' && t < from + 60 * S) t += 100;
+    return { after: (t - from) / S, moment: p.floor(t).replay!.moment };
+  };
+  // @spec PLAY-034, PLAY-040
+  it('comes on the way of a crate whose run shipped while the page had lost the factory, before the replay', () => {
+    const { p, then } = found([shipped('old', 0), open], [shipped('old', 0), whole]);
+    expect(thumbs(p, then, then + 6 * S)).toEqual([{ place: 'behavior-barrier', reviewed: null, seen: 4 }]);
+    const { after, moment } = replayed(p, then);
+    expect(after).toBeGreaterThanOrEqual(4);
+    expect(after).toBeLessThan(12);
+    expect(p.floor(then + (after - 0.2) * S).crates.find((c) => c.run.id === 'a')!.where.kind).toBe('to-shelf');
+    expect(moment).toBeLessThan(0.2);
+  });
+  // @spec PLAY-037, PLAY-040
+  it('comes for a run that began and ended while the page had lost the factory, though no crate moves', () => {
+    const { p, then } = found([shipped('old', 0)], [shipped('old', 0), whole]);
+    expect(p.floor(then).crates.every((c) => c.where.kind === 'shelf')).toBe(true);
+    expect(thumbs(p, then, then + 3.9 * S)).toMatchObject([{ place: 'intent-barrier' }, { place: 'behavior-barrier' }]);
+    const { after, moment } = replayed(p, then);
+    expect(after).toBeCloseTo(4, 1);
+    expect(moment).toBeLessThan(0.2);
+    // also when it cuts into a replay that is going on, but not one the viewer chose
+    const chosen = found([shipped('old', 0)], [shipped('old', 0), whole], { act: (x) => x.choose('replay', ms(900)) });
+    expect(chosen.p.floor(chosen.then).mode).toBe('replay');
+  });
+  // @spec PLAY-037
+  it('is that of the attempt that ended last, of all runs that began and ended meanwhile', () => {
+    for (const after of [[whole, shipped('b', 1010)], [shipped('b', 1010), whole]]) {
+      const { p, then } = found([shipped('old', 0)], [shipped('old', 0), ...after]);
+      expect(p.floor(then).thumbs.map((t) => [t.run, t.place]).sort()).toEqual([['b', 'behavior-barrier'], ['b', 'intent-barrier']]);
+    }
+  });
+  // @spec PLAY-037
+  it('does not come for an old run that a file brings back, nor with the first runs of all', () => {
+    const old = found([shipped('old', 0)], [shipped('old', 0), shipped('older', 890)]);
+    expect(thumbs(old.p, old.then, old.then + 3 * S)).toEqual([]);
+    expect(old.p.floor(old.then).mode).toBe('replay');
+    const p = player();
+    p.update(feed([], now, { state: 'empty', sentAt: null }), now);
+    p.update(feed([shipped('a', 0)], now + 5 * S), now + 5 * S);
+    expect(p.floor(now + 5 * S)).toMatchObject({ mode: 'replay' });
+  });
+  // Pins feed § The made-up day.
+  // @spec PLAY-037
+  it('does not come for what was over before the made-up day starts again', () => {
+    const p = player({ madeUp: true });
+    const start = ms(0);
+    const day = (since: number) => {
+      const file = accept(JSON.parse(JSON.stringify(fileAt(start + Math.floor(since / LENGTH) * LENGTH, since % LENGTH))))!;
+      p.update(feed(file.runs, start + since, { sentAt: file.sentAt }), start + since);
+      return file.runs;
+    };
+    day(LENGTH - 5 * S);
+    const over = day(LENGTH).filter((r) => r.status === 'ended').map((r) => r.id);
+    expect(over.length).toBeGreaterThan(0);
+    expect(p.floor(start + LENGTH).thumbs.filter((t) => over.includes(t.run))).toEqual([]);
   });
   // @spec PLAY-041
   it('comes for each approval of a replay, on the time of the replay', () => {
@@ -433,6 +509,22 @@ describe('replay', () => {
     p.update(feed(runs, now), now);
     return p;
   };
+  // @spec PLAY-040
+  it('waits for a crate that is still on its way, also of a run that was new when it had just ended', () => {
+    const p = player();
+    const end = ms(1000);
+    p.update(feed([shipped('old', 0)], end), end + S);
+    const then = end + 55 * S;
+    p.update(feed([shipped('old', 0), shipped('a', 1000)], then), then);
+    expect(p.floor(end + 61 * S)).toMatchObject({ mode: 'live' });
+    const seen: string[] = [];
+    let t = then;
+    for (let f = p.floor(t); f.mode === 'live' && t < then + 60 * S; f = p.floor((t += 100))) seen.push(f.crates.find((c) => c.run.id === 'a')!.where.kind);
+    // It got to the end, and the thumbs up of its last approval was not cut off either.
+    expect(seen).toContain('to-shelf');
+    expect(seen.at(-1)).toBe('shelf');
+    expect(p.floor(t).replay!.moment).toBeLessThan(0.2);
+  });
   // @spec PLAY-040, PLAY-045
   it('begins a minute after the last run ended, and ends when one opens', () => {
     const p = player();

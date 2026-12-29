@@ -54,9 +54,9 @@ When the page opens, every crate is put where its run is. Nothing travels, becau
 
 When a new file says that a run has moved, its crate travels from where it was shown to where it is now, through every stay in between and in the order they happened. Each stay on the way takes one second, the way to it included. If more than eight stays lie in between, they share eight seconds. The last way, to where the run is now, takes two. A crate that is still on its way when the next file arrives goes on from where it is.
 
-A run that has ended goes through its stays in the same way and then off the line.
+A run that has ended goes through its stays in the same way and then off the line. The floor stays live until every crate has reached its end and no thumbs up stands any more, however long ago the run ended. A page that had lost the factory therefore still shows how a run went on, and only then replays.
 
-If the page was hidden for more than a minute, everything is put in place as when it opens, also what is new or has ended. Only the thumbs up for approvals that were given meanwhile are shown then, at each place the one of the attempt that ended last. The floor stays live until they are gone, also when it would otherwise replay, and a replay then begins at its start. If the viewer has chosen the replay, it goes on and none is shown.
+If the page was hidden for more than a minute, everything is put in place as when it opens, also what is new or has ended. Only the thumbs up for approvals that were given meanwhile are shown then, at each place the one of the attempt that ended last. The floor stays live until they are gone, and a replay then begins at its start. If the viewer has chosen the replay, it goes on and none is shown.
 
 When the feed has lost the factory, nobody knows whether work goes on. The crates stay where they were last known to be, and their time stands still.
 
@@ -66,11 +66,13 @@ When the feed has lost the factory, nobody knows whether work goes on. The crate
 - **Shipped.** The crate goes to the shelf. The shelf holds the 15 runs that shipped last.
 - **Rejected, abandoned or reverted.** The crate is lifted off the line and is gone. It is never put on the shelf.
 
-A run that is new to the file enters at `intake`, even when it is already further on, and travels to its place.
+A run that is new to the file enters at `intake`, even when it is already further on, and travels to its place. One that ended a minute ago or longer does not travel. It began and ended while the page had lost the factory, and only the thumbs up for its approvals are shown.
+
+Of a run that is new to the file and is not travelling, only what was approved after the file before was sent counts as missed. What is older was not missed: a file can bring back an old run, as the made-up day does when it starts over.
 
 ## Replay
 
-When no run is open, none has ended within the last minute by the viewer's clock and no thumbs up that was missed is being shown, the floor replays. It shows the five runs that ended last, one after another from the oldest to the newest, and starts again. Runs that end meanwhile join at the next start.
+When no run is open, none has ended within the last minute by the viewer's clock, no crate is still on its way to its end and no thumbs up of the live floor stands, the floor replays. It shows the five runs that ended last, one after another from the oldest to the newest, and starts again. Runs that end meanwhile join at the next start.
 
 A replay is shortened: each minute of a stay becomes 1.35 seconds, but no stay is shorter than 1.6 seconds or longer than 13. The order of the stays and their states are never changed. The rocket and the thumbs up run on the replay's own time, so they stand still while it is paused and are shorter when it is fast. The shelf shows what had shipped before the run being replayed.
 
@@ -93,7 +95,7 @@ The made-up day is shown as live, as if each of its files had just been sent. It
 | One run at a time in a replay | Yes | As they overlapped in time | A visitor can follow one crate. Runs seldom overlapped, and the gaps between them are long. |
 | Time in a replay | Shortened within limits | True proportions | A deploy to dev takes four seconds and an approval can take a day. In true proportion one of them cannot be seen. |
 | When the thumbs up is shown | When the crate goes on | At the time of the approval in the record | The page hears of an approval seconds after it was given, and often only with the next step under way. |
-| What was missed while the page was hidden | A thumbs up is shown, a rocket is not | Neither; both | Andrei approves outside this page and comes back to it afterwards, so without this he would seldom see the answer to his own approval. That a change has shipped is still to be seen: its crate is on the shelf. |
+| What was missed while the page was hidden or had lost the factory | A thumbs up is always shown, a rocket only when its crate still travels | Neither; both | Andrei approves outside this page and comes back to it afterwards, so without this he would seldom see the answer to his own approval. That a change has shipped is still to be seen: its crate is on the shelf. |
 | How long a stay at a barrier is | From when Andrei was shown the request | Guess when it was asked for | A guess would be shown as if it were known. |
 
 ## Open Questions & Future Decisions

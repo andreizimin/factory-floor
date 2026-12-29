@@ -236,7 +236,7 @@ export class Scene {
       /** What a pixel measures at that distance. */
       const pixel = (2 * Math.tan((this.camera.fov * Math.PI) / 360) * depth) / this.size.height;
       const { top, bottom } = this.hooks.covered();
-      const height = thumbHeight(this.size.height - top - bottom, pixel);
+      const height = thumbHeight(this.size.height - top - bottom, pixel, (this.size.width * THUMB.height) / THUMB.width);
       if (!height) {
         model.show(null, calm);
         continue;
@@ -247,8 +247,9 @@ export class Scene {
         // Its place is in view, so all of it is.
         const { x: middle, y } = this.onScreen(at);
         const high = height / pixel;
-        const gap = Math.min(6, (this.size.height - top - bottom - high) / 2);
-        const [w, h] = [(high * THUMB.width) / THUMB.height / 2 + 6, high / 2 + gap];
+        /** Half its size and a little room beside it, as far as there is any. */
+        const half = (size: number, room: number) => size / 2 + Math.min(6, (room - size) / 2);
+        const [w, h] = [half((high * THUMB.width) / THUMB.height, this.size.width), half(high, this.size.height - top - bottom)];
         const right = new T.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
         at.addScaledVector(right, (Math.min(Math.max(middle, w), this.size.width - w) - middle) * pixel);
         at.addScaledVector(up, (y - Math.min(Math.max(y, top + h), this.size.height - bottom - h)) * pixel);

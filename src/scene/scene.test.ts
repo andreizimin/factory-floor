@@ -121,6 +121,8 @@ describe('people', () => {
     expect(thumbHeight(70, 0.02) / 0.02).toBeCloseTo(70);
     expect(thumbHeight(60, pixel)).toBeGreaterThan(0);
     expect(thumbHeight(59, pixel)).toBe(0);
+    // no higher than its width lets it be, however near the camera is
+    expect(thumbHeight(450, 0.005, 300) / 0.005).toBeCloseTo(300);
   });
   // @spec SCENE-019, SCENE-036
   it('let the thumb rise and go, or stand still with less motion', () => {

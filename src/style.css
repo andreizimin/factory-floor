@@ -78,5 +78,6 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
   .has-panel .title p { display: none; }
 }
 @media (max-aspect-ratio: 1) {
+  .how { top: auto; max-height: 45%; }
   aside.sheet { top: auto; max-height: 36%; }
 }

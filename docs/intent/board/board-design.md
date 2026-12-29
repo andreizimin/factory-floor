@@ -19,6 +19,8 @@ The sentence for visitors: "Requests for Andrei's apps ride this line from an id
 
 A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name in the scene opens it there. Where a person always decides, "A person decides here" stands with the sentence. The reviewers at Preview are called AI reviewers, so that nobody takes them for people. The sentences for the two approvals say that the plan or the change waits for Andrei, not that he has read or tried it, because he can approve without looking.
 
+The header and the footer cover the upper and the lower edge of the picture. A panel, of a chosen run or "How it works", stands at the right on a wide screen. On a screen at least as high as it is wide it stands on the footer, so that the picture is free above it.
+
 On every address other than production, a marker beside the title names the stage, such as "ZZF-110", so that several tickets open side by side can be told apart. There is also a switch to the made-up day there. While it is on, the page says that everything shown is made up.
 
 ## The list of tickets
