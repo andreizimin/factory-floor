@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Bug |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-28 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-28 |
+| Completed | 2026-12-28 |
 | Ticket | ZZF-116 |
 
 ## Request
@@ -95,4 +95,48 @@ None.
 
 ## Outcome
 
-Filled in after the change is complete.
+Written before the first deploy.
+
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | None | None | |
+| LLDs | 4 sections | 4 sections | The design of `board` also says why the words are shown when the first answer never comes or cannot be understood |
+| Specs | +1 ~1 −0 | +1 ~1 −0 | Worded as in the table above |
+| Tests | 3 files | 3 files | |
+| Code | 3 files | 3 files | |
+
+### What the review of the plan led to
+
+- Replay is unavailable from the moment the page is built, before it has any data.
+- The unavailable button has a clearly softer color and no pointer. A browser test checks both.
+- The tests check that the description for screen readers is gone, not only hidden, once a run has ended.
+- The test of `PLAY-048` checks that a choice made too early is not remembered. The spec line stays as approved.
+- The browser test also covers a phone held sideways. There the header does not hold more lines than before, because the title's text beside the buttons is taller.
+
+### Checks
+
+- The two unit tests of `BOARD-007` failed before the code was written, and that of `PLAY-048` passed, as predicted. The browser test was first run with the code in place.
+- Seen in a browser without runs, at the sizes of a laptop, a phone, and a phone held sideways with "How it works" open.
+
+### Surprises
+
+None. The measuring of contrast in `e2e/floor.spec.ts` became a function of its own, so that two tests can use it.
+
+### Commits
+
+| Hash | Message |
+|---|---|
+| `9522cd2` | CO-003: Say when there is nothing to replay |
+
+This Outcome is in a commit of its own after it.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 160 → 163, browser 42 → 44 |
+| Lines changed | +27 −7 (code), +112 −27 (tests), +7 −2 (docs, without this file and its row) |
+| Agent time | not measured |
+| Deployed | the ticket's own site on push; production on merge |
