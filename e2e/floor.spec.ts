@@ -45,14 +45,16 @@ const settled = async (page: Page) => {
   }, { intervals: [300], timeout: 60_000 }).toBe(true);
 };
 const apart = (a: { x: number; y: number; z: number }, b: typeof a) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+/** The camera is where it goes at once. For tests that look only at where it ends up: gliding there takes long where there is no graphics chip. */
+const jump = (page: Page) => page.emulateMedia({ reducedMotion: 'reduce' });
 const stepsButton = (page: Page) => page.getByRole('button', { name: 'Steps', exact: true });
 const stepList = (page: Page) => page.getByRole('navigation', { name: 'Steps' });
 const stepItem = (page: Page, place: Place) => page.locator(`button[data-step="${place}"]`);
 const stepPanel = (page: Page) => page.locator('aside.step');
-/** Chooses a step the way a viewer does; on a small screen the list has closed since the last one. */
+/** Chooses a step in the list, which on a small screen has closed since the last one. With the keyboard, because a click waits for several frames. */
 const pick = async (page: Page, place: Place) => {
-  if (!(await stepList(page).isVisible())) await stepsButton(page).click();
-  await stepItem(page, place).click();
+  if (!(await stepList(page).isVisible())) await stepsButton(page).press('Enter');
+  await stepItem(page, place).press('Enter');
   await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES[place]);
 };
 /** What the header, the footer and everything open at the sides leave free, as the viewer sees it. */
@@ -193,7 +195,8 @@ test("a click on a place's name chooses that step", async ({ page }) => {
 for (const half of [PLACES.slice(0, 5), PLACES.slice(5)]) {
   test(`each step picked from the list is shown whole, and letting go shows the line again: ${half[0]} to ${half[4]}`, async ({ page, isMobile }) => {
     // still wide enough for the list beside a panel, and drawn faster where there is no graphics chip
-    if (!isMobile) await page.setViewportSize({ width: 1100, height: 640 });
+    if (!isMobile) await page.setViewportSize({ width: 1030, height: 600 });
+    await jump(page);
     await open(page);
     await settled(page);
     const start = await view(page);
@@ -224,7 +227,9 @@ for (const half of [PLACES.slice(0, 5), PLACES.slice(5)]) {
 }
 
 // @spec SCENE-034, SCENE-037
-test('a step can be looked at from elsewhere, and picked again to see it anew', async ({ page }) => {
+test('a step can be looked at from elsewhere, and picked again to see it anew', async ({ page, isMobile }) => {
+  // a smaller picture is drawn faster where there is no graphics chip
+  if (!isMobile) await page.setViewportSize({ width: 800, height: 500 });
   await open(page);
   await settled(page);
   await pick(page, 'gate');
@@ -264,6 +269,7 @@ test('a step can be looked at from elsewhere, and picked again to see it anew', 
 // @spec SCENE-037, SCENE-038, BOARD-064
 test('a chosen step stays whole when the window changes', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the sizes are the same on both');
+  await jump(page);
   await open(page);
   await pick(page, 'deploy-prod');
   for (const [width, height, list] of [[1100, 700, true], [900, 700, false], [390, 740, false], [740, 340, false]] as const) {
@@ -277,6 +283,7 @@ test('a chosen step stays whole when the window changes', async ({ page, isMobil
 // @spec SCENE-037
 test('the distance the viewer chose for a step stays', async ({ page, isMobile }) => {
   test.skip(isMobile, 'no wheel there');
+  await jump(page);
   await open(page);
   await pick(page, 'build');
   await settled(page);
@@ -294,6 +301,7 @@ test('the distance the viewer chose for a step stays', async ({ page, isMobile }
 // @spec SCENE-030, SCENE-032, SCENE-038
 test('the whole line and a followed crate stand beside the open list', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the list lies over the picture there');
+  await jump(page);
   await open(page, 'c');
   await stepsButton(page).click();
   await settled(page);
@@ -327,6 +335,7 @@ const expectListFits = (page: Page, offFooter: boolean) => expect(async () => {
 }).toPass({ timeout: 10_000 });
 // @spec BOARD-064, BOARD-065
 test('the list of steps fits on every screen', async ({ page }) => {
+  await jump(page);
   await open(page);
   for (const [width, height] of [[1280, 800], [1100, 500], [900, 700], [390, 740], [360, 640], [740, 340]] as const) {
     await page.setViewportSize({ width, height });
@@ -355,6 +364,7 @@ test('without 3D the list of steps and a step are within the screen', async ({ p
 // @spec BOARD-067
 test('on a phone held sideways a step has room', async ({ page, factory, isMobile }) => {
   test.skip(isMobile, 'the sizes are the same on both');
+  await jump(page);
   factory.send(several.slice(0, 2)); // nothing to replay, which takes a line of its own
   await open(page);
   const room = async (what: string) => {

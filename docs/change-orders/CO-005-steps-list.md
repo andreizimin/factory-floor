@@ -153,6 +153,7 @@ Written before the first deploy.
 
 - **Names.** On a small screen the name of the chosen step could lose its room to a neighbor's. SCENE-037 shows a step with its name, so that name now comes before all others; SCENE-022 orders the rest. The two lines do not say this of each other.
 - **How close a phone gets.** On an upright phone the header, the footer and the panel leave about a third of the height or less. The step is whole and in the middle there, but on a short phone hardly larger than the machines were before it was picked. Centering the machine together with its name gained about a quarter.
+- **Time on the test server.** The first run of the new browser tests went over the server's limit of 25 minutes, because it draws without a graphics chip. The tests that look only at where the camera ends up now run with reduced motion, and two use a smaller window.
 - **A press that stays in place** counted as moving the camera. It no longer does, so a tap while the camera is on its way does not freeze its angle.
 
 ### Checks
