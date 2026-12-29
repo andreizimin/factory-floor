@@ -10,6 +10,7 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 - [x] **BOARD-004**: When the scene asks for a place to be explained, the board shall open "How it works" at that place.
 - [x] **BOARD-005**: Where the page is built for a stage other than `production`, the page shall offer a switch to the made-up day and shall say, while it is on, that everything shown is made up.
 - [x] **BOARD-006**: Where the page is built for a stage other than `production`, the page shall show the stage's name (HOST-004) in capitals as a marker beside its title; where it is built for `production`, it shall show no marker.
+- [x] **BOARD-007**: While none of the page's runs has ended, the page shall show Replay as unavailable, to screen readers too, and keep it reachable with the keyboard; and unless the feed's state is `waiting`, it shall show "Nothing to replay yet" under the choice between Live and Replay and give these words to screen readers as the button's description.
 
 ## The list of tickets
 

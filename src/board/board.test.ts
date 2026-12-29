@@ -183,6 +183,39 @@ describe('the board', () => {
     for (const text of ['T-1', 'First', 'Gate']) expect(entry('a').textContent).toContain(text);
     expect(entry('a').outerHTML).toContain('rgb(1, 2, 3)');
   });
+  const replay = () => button(/^Replay$/)!;
+  /** What the page shows and what a screen reader hears of the button. */
+  const offered = () => ({
+    unavailable: replay().getAttribute('aria-disabled') === 'true',
+    shown: [...root.querySelectorAll('header *')].some((e) => visible(e) && e.textContent === 'Nothing to replay yet'),
+    heard: document.getElementById(replay().getAttribute('aria-describedby') ?? '')?.textContent ?? null,
+  });
+  const nothing = { unavailable: true, shown: true, heard: 'Nothing to replay yet' };
+  // @spec BOARD-007
+  it('says that there is nothing to replay until a run has ended', () => {
+    expect(offered()).toEqual({ unavailable: true, shown: false, heard: null });
+    const waiting = live([], ms(95), { state: 'waiting', sentAt: null, knownUntil: null });
+    board.show(waiting.f, waiting.floor, ms(95));
+    expect(offered()).toEqual({ unavailable: true, shown: false, heard: null });
+    for (const state of ['empty', 'unreachable', 'not-understood'] as const) {
+      const { f, floor } = live([], ms(95), { state, sentAt: null, knownUntil: null });
+      board.show(f, floor, ms(95));
+      expect(offered()).toEqual(nothing);
+    }
+    show(several);
+    expect(offered()).toEqual(nothing);
+    expect(replay().disabled).toBe(false);
+    show([...several, shipped('s', 90)]);
+    expect(offered()).toEqual({ unavailable: false, shown: false, heard: null });
+  });
+  // Pins playback § Replay: the button is available exactly when playback can replay.
+  // @spec BOARD-007
+  it('offers the replay exactly when playback has one', () => {
+    for (const runs of [[], several, [ended('rejected')], [...several, shipped('s', 90)], [shipped('s', 90)]]) {
+      const p = show(runs, ms(95), (p) => p.choose('replay', ms(95)));
+      expect(offered().unavailable).toBe(p.floor(ms(95)).mode === 'live');
+    }
+  });
   // @spec BOARD-002
   it('has controls for a replay, and only then', () => {
     show(several);

@@ -73,7 +73,7 @@ As soon as a run is open, the floor goes back to live. The crates are then where
 
 When the viewer's system asks for less motion, a replay starts paused, crates are shown at one place after another without travelling, and the rocket does not fly.
 
-If there are no runs at all, the line is empty. If the viewer chose live and no run is open, only the shelf has crates.
+As long as no run has ended there is nothing to replay, also while runs are open. The floor is then live, and choosing the replay does nothing, neither then nor when a run ends later. If there are no runs at all, the line is empty. If the viewer chose live and no run is open, only the shelf has crates.
 
 The made-up day is shown as live, as if each of its files had just been sent. Its runs can be replayed too, but only when the viewer chooses that.
 

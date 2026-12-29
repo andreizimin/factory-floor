@@ -371,6 +371,17 @@ describe('replay', () => {
   it('does not exist without runs', () => {
     expect(replaying([]).floor(now)).toMatchObject({ mode: 'live', crates: [], replay: null });
   });
+  // @spec PLAY-048
+  it('cannot be chosen before a run has ended, and the attempt is not remembered', () => {
+    const open = reached('gate', { id: 'open' });
+    const p = replaying([open]);
+    p.choose('replay', now);
+    expect(p.floor(now)).toMatchObject({ mode: 'live', chosenByViewer: false, replay: null });
+    p.update(feed([open, shipped('s', 1000)], now + S), now + S);
+    expect(p.floor(now + S)).toMatchObject({ mode: 'live', chosenByViewer: false });
+    p.choose('replay', now + S);
+    expect(p.floor(now + S).mode).toBe('replay');
+  });
   // @spec PLAY-049
   it('comes only when chosen on the made-up day', () => {
     const p = replaying(five, { madeUp: true });
