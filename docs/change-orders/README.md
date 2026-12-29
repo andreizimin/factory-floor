@@ -22,3 +22,4 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | ID | Title | Type | Status | Specs predicted | Specs actual |
 |---|---|---|---|---|---|
 | [CO-001](CO-001-factory-contract.md) | Follow the software factory's contract | Minor fix | Done | ~1 | ~1 |
+| [CO-002](CO-002-ticket-sites.md) | A site per ticket, and a test that nothing is saved | Minor fix | Proposed | +3 ~1 | |
