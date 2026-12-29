@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | Done |
+| Status | Proposed |
 | Requested | 2026-12-28 |
-| Approved | 2026-12-29 |
-| Completed | 2026-12-29 |
+| Approved | |
+| Completed | |
 | Ticket | ZZF-148 |
 
 ## Request
@@ -20,7 +20,7 @@
 
 "Idea for when this is worked on: show the difference between "I reviewed it and approved" and "I approved without looking" (ZZF-122)."
 
-Andrei, 2026-12-29, when the first build of this change was done: "fix the minor findings too". These are the findings of the review team on this change order.
+Andrei, 2026-12-29, when the first build of this change was done: "fix the minor findings too". These are the findings of the review team on this change order. After the second build: "fix that wording contradiction too".
 
 ## Intent
 
@@ -54,7 +54,7 @@ A small figure of a person stands wherever the factory needs Andrei, and nothing
 | `scene` | Decisions & Alternatives; Relies on | A figure instead of a color or a symbol alone; what comes from `playback` |
 | `board` | The page | "How it works" says at which places a person decides; its sentences for the two barriers no longer say that Andrei has read the plan or tried the change, only that it waits for him |
 | `board` | The list of tickets; For everyone | An approval in the entry of its run, and to screen readers |
-| `board` | Choosing a run | The words for an approval with and without a review, and the line of one that was never waited for; the sentence for a must-stop change says that Andrei is asked to review it in full, no longer that he does |
+| `board` | Choosing a run | The words for an approval with and without a review, and the line of one that was never waited for; "Did not go on" in place of "Sent back", which was also said of an approval Andrei gave; the sentence for a must-stop change says that Andrei is asked to review it in full, no longer that he does |
 | `board` | Relies on | Both come from `playback` and `feed` |
 
 ### Specs
@@ -74,15 +74,16 @@ A small figure of a person stands wherever the factory needs Andrei, and nothing
 | `PLAY-041` | Revise | The replay shall show the five runs that ended last, or all ended runs when there are fewer, one at a time from the one that ended first to the one that ended last, each through all its stays to the shelf or off the line, with a rocket for each attempt at `deploy-prod` that passed and a thumbs up for each approved attempt (PLAY-034); it shall then start again. |
 | `SCENE-009` | Add | The scene shall show the same figure of a person at each place where a person always is (PLAY-008) and at each place where one is needed (PLAY-009), and at no other place; each reviewer at `preview` shall be a box on wheels with an antenna and a lit visor. |
 | `SCENE-018` | Add | While a person is needed at a place (PLAY-009), the figure there shall have a hand raised and, unless SCENE-036 applies, wave it, also while the floor is not known to be current (PLAY-032); otherwise its hands shall be down. |
-| `SCENE-019` | Add | While playback shows a thumbs up (PLAY-034), the scene shall show a hand with its thumb up above that place, turned to the viewer: with an open eye on it when Andrei reviewed the change, with a closed eye when he did not, and with neither when this is unknown. |
-| `SCENE-025` | Add | While the camera is where SCENE-030 puts it and the belt before the place of a thumbs up (SCENE-019) is in view, the thumbs up shall be wholly within the part of the picture between the board's header and footer and between the sides of the screen, and at least twice as high as a crate, or as high as that part where that is less; where that part is less than 60 CSS pixels high, the scene shall show no thumbs up. |
+| `SCENE-019` | Add | While playback shows a thumbs up (PLAY-034), the scene shall, except where SCENE-026 applies, show a hand with its thumb up above that place, turned to the viewer: with an open eye on it when Andrei reviewed the change, with a closed eye when he did not, and with neither when this is unknown. |
+| `SCENE-025` | Add | While the camera is where SCENE-030 puts it and the belt before the place of a thumbs up (SCENE-019) is in view, the thumbs up shall be wholly within the part of the picture between the board's header and footer and between the sides of the screen, and at least twice as high as a crate, or as high as that part where that is less. |
+| `SCENE-026` | Add | Where the part of the picture between the board's header and footer is less than 60 CSS pixels high, the scene shall show no thumbs up, wherever the camera is. |
 | `SCENE-023` | Add | The name of each place where a person always is (PLAY-008) shall carry a small sign of a person and have the blue of the figure's jacket as its background, which no other name has. |
 | `SCENE-024` | Add | While a thumbs up is shown (SCENE-019), the scene shall leave out, whatever SCENE-022 says, the name of each place that would stand in front of it and the identifier of each crate that would stand in front of the middle of the hand, where the eye is. |
 | `SCENE-036` | Revise | While the viewer's system asks for reduced motion, the camera shall change place without moving there, lamps shall glow without pulsing, a raised hand shall not wave, and a thumbs up shall appear and go without moving. |
 | `BOARD-008` | Add | "How it works" shall say "A person decides here" at each place where a person always is (PLAY-008), and at no other. |
 | `BOARD-012` | Revise | Each entry of the list shall show the project's color, the ticket's identifier, the title, and, unless BOARD-016 applies, where the run is in the words of the design's table for the place and state the scene shows at that moment. |
 | `BOARD-016` | Add | While playback shows a thumbs up for an approval of a run (PLAY-034) and the run's crate is not in the state `waiting`, `asking` or `stopped`, the run's entry in the list shall say how the approval ended (BOARD-027) in place of where the run is; of two approvals of the run, it shall say that of the one given last. |
-| `BOARD-027` | Add | An approval that was neither sent back nor turned down shall be called "Reviewed and approved" when Andrei reviewed the change, "Approved without looking" when he did not, and "Approved" when this is unknown, wherever the board says how it ended. |
+| `BOARD-027` | Add | Where the board says how an approval ended, it shall say "Reviewed and approved" when Andrei reviewed the change, "Approved without looking" when he did not, and "Approved" when this is unknown; but of an approval with which an attempt ended that did not pass, it shall say "Turned down" when the run ended there with the outcome `rejected`, and otherwise "Did not go on". |
 | `BOARD-028` | Add | When the last approval in an approved attempt (PLAY-018) was never waited for (PLAY-012), the panel shall have a line for it after the attempt's last stay, with its place, how it ended (BOARD-027) and no length. |
 | `BOARD-041` | Revise | While the floor is live, when a crate arrives at its run's present place or state, the page shall announce it once to screen readers in the words of the design's table for that place and state, also while BOARD-016 applies, and shall announce nothing for stays it only travels through. |
 | `BOARD-046` | Add | While the floor is live, when playback begins to show a thumbs up (PLAY-034), the page shall announce once to screen readers the ticket's identifier, the name of the place and how the approval ended (BOARD-027), before any arrival (BOARD-041) announced at the same moment. |
@@ -93,9 +94,9 @@ A small figure of a person stands wherever the factory needs Andrei, and nothing
 |---|---|---|
 | `src/feed/feed.test.ts` | Change | `FEED-015`, `FEED-016`: with, without and with unusable parts; `FEED-032` |
 | `src/playback/playback.test.ts` | Change | `PLAY-008`, `PLAY-009`, `PLAY-018`, `PLAY-034`, `PLAY-035`, `PLAY-036`, `PLAY-040`, `PLAY-041`; also that an approval sent back or turned down gives no thumbs up, and which thumbs up are shown when the page comes back into sight, with the run still open, ended long before, and after a replay |
-| `src/scene/scene.test.ts` | Change | `SCENE-009`, `SCENE-018`, `SCENE-019`, `SCENE-036`: which places have a figure, when a hand is up, which form the thumbs up has, and that each reviewer at Preview is made of the parts of a robot |
-| `src/board/board.test.ts` | Change | `BOARD-008`, `BOARD-012`, `BOARD-016`, `BOARD-027`, `BOARD-028`, `BOARD-041`, `BOARD-046`; also "Sent back" and "Turned down" for reviewed and unreviewed approvals |
-| `e2e/floor.spec.ts` | Change | `SCENE-009`, `SCENE-019`, `SCENE-023`, `SCENE-024`, `SCENE-025`, `BOARD-008` in the real page, on the laptop and the phone: the figures are at the two approvals with no run open, a figure comes to a step that asks, and the thumbs up is within the part of the picture the board leaves free. With them, a phone held sideways, where the thumbs up is inside the free part or left out, and that names still do not overlap and keep their contrast |
+| `src/scene/scene.test.ts` | Change | `SCENE-009`, `SCENE-018`, `SCENE-019`, `SCENE-025`, `SCENE-026`, `SCENE-036`: which places have a figure, when a hand is up, which form the thumbs up has, and that each reviewer at Preview is made of the parts of a robot |
+| `src/board/board.test.ts` | Change | `BOARD-008`, `BOARD-012`, `BOARD-016`, `BOARD-027`, `BOARD-028`, `BOARD-041`, `BOARD-046`; also "Did not go on" and "Turned down" for reviewed and unreviewed approvals |
+| `e2e/floor.spec.ts` | Change | `SCENE-009`, `SCENE-019`, `SCENE-023`, `SCENE-024`, `SCENE-025`, `SCENE-026`, `BOARD-008` in the real page, on the laptop and the phone: the figures are at the two approvals with no run open, a figure comes to a step that asks, and the thumbs up is within the part of the picture the board leaves free. With them, a phone held sideways, where the thumbs up is inside the free part or left out, and that names still do not overlap and keep their contrast |
 
 ### Code
 
@@ -148,7 +149,7 @@ None.
 - **The formats can still change.** The factory's CO-015 (ZZF-135) is approved and being built, and its `steps` have the `id` and `approval` this page reads. If that changes before this ticket is released, this change order is amended; if it changes later, the page shows no lasting figure until it is corrected, and nothing else breaks. For `reviewed` there is no draft; this change order proposes the name.
 - **Nothing is claimed that the record does not say.** An approval of which it is unknown whether Andrei looked never appears as reviewed or as not reviewed.
 - **Everyone can see "Approved without looking".** The page is public. Once ZZF-122 records it, the words appear in the panel of each such ticket, must-stop changes included, for a moment in its entry in the list, and screen readers say them. What visitors have seen cannot be taken back. Until then nothing of it is shown.
-- **An approval after which the step still did not pass** gives no thumbs up, because the public file cannot tell it from one that was sent back. This can happen when `main` moved after the approval.
+- **An approval after which the step still did not pass** gives no thumbs up, because the public file cannot tell it from one that was sent back. This can happen when `main` moved after the approval. The panel says "Did not go on" of both, which is true of each.
 - **A thumbs up nobody sees.** It lasts four seconds. Andrei approves outside this page, so he often comes back to it later: if it was open in a hidden tab, the thumbs up is shown when he comes back, also when the run has shipped meanwhile: the replay then begins after it. If he had chosen the replay before, that goes on and shows no missed one. If the page is only opened afterwards, there is none, but the replay and the ticket's panel show the approval.
 - **Several approvals while the page was out of sight.** Each of the two barriers shows only its last one. The panels have them all. A ticket that already waits for Andrei again says so in the list, not how the earlier approval ended.
 - **No room for a thumbs up.** On a phone held sideways the ticket's site leaves only 10 to 20 pixels of picture with "Busy day" on, so no thumbs up is shown there, only the words. The live page has no such notice and leaves about 120.
@@ -172,51 +173,4 @@ None.
 
 ## Outcome
 
-Written before the ticket's site had this version.
-
-### Predicted vs Actual
-
-| Level | Predicted | Actual | Notes |
-|---|---|---|---|
-| HLD | 4 edits | 4 edits | The record table, where the human steps come from, and what is relied on |
-| LLDs | 4 designs | 4 designs | In the sections named above |
-| Specs | +19 ~6 −0 | +19 ~6 −0 | Worded as in the table above |
-| Tests | 5 files | 5 files | And the test helper listed under Code |
-| Code | 16 files | 16 files | One of them new |
-
-### Checks
-
-- The new unit tests failed before the code was written, in both rounds. The new browser tests were first run with the code in place.
-- Typecheck, all unit tests, the spec check, the build and all browser tests pass on this machine. One browser test, of the keyboard, is skipped on the phone, as before.
-- Seen in screenshots of "Busy day" on a laptop and a phone: the figures, the robots, the marked names, the words in the list, and the thumbs up with an open eye, with a closed eye and without one.
-
-### What the last review of the plan left open
-
-- Settled in the build: a replay that follows a missed thumbs up begins at its start; in a replay, a run whose turn is over says how it ended, not how it was approved; the scene's design names the header and the footer it depends on.
-- Left as it is: an approval after which the step did not pass is called "Sent back" in the panel. A page that stays visible but loses the factory until a run has shipped shows no thumbs up for it. SCENE-025 leaves out the thumbs up in a part lower than 60 pixels wherever the camera is, which its text does not say outright.
-
-### Surprises
-
-- **The change was built in two rounds.** After the first one Andrei asked for the minor findings to be fixed, which needed this change order to be amended and approved again.
-- **How large the thumbs up is depends on the screen.** At one fixed size it was small on a laptop, with its eye behind a crate's name, and on the phone it reached under the header.
-- **While a thumbs up is there, it covers the figure below it** in part.
-- **The sign made "Approve the plan" wider**, so that it lost its room to "Change order" on a laptop. "Change order" now stands a little further left, and where two places' names have an equal claim to the room, the one of a place with a person stays.
-
-### Commits
-
-| Hash | Message |
-|---|---|
-| `9ec4eb0` | CO-004: Show where a human is involved |
-| `b0236b3` | CO-004: Say approvals in words and show the ones that were missed |
-
-This Outcome is in a commit of its own after them.
-
-### Measurements
-
-| | |
-|---|---|
-| Tests before → after | unit 163 → 207, browser 44 → 56 |
-| Lines changed | +439 −59 (code), +496 −15 (tests), +92 −21 (docs, without this file and its row) |
-| Size of the page's main script | 160 → 163 kB compressed |
-| Agent time | not measured |
-| Deployed | the ticket's own site on push; production on merge |
+Filled in before the work is handed over.
