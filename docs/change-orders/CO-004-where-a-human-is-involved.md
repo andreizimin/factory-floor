@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-28 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-29 |
+| Completed | 2026-12-29 |
 | Ticket | ZZF-148 |
 
 ## Request
@@ -173,4 +173,52 @@ None.
 
 ## Outcome
 
-Filled in before the work is handed over.
+Written before the ticket's site had this version.
+
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | 4 edits | 4 edits | The record table, where the human steps come from, and what is relied on |
+| LLDs | 4 designs | 4 designs | In the sections named above |
+| Specs | +20 ~6 −0 | +20 ~6 −0 | Worded as in the table above |
+| Tests | 5 files | 5 files | And the test helper listed under Code |
+| Code | 16 files | 16 files | One of them new |
+
+### Checks
+
+- The new unit tests failed before the code was written, in all three rounds. The new browser tests were first run with the code in place.
+- Typecheck, all unit tests, the spec check, the build and all browser tests pass on this machine. One browser test, of the keyboard, is skipped on the phone, as before.
+- Seen in screenshots of "Busy day" on a laptop and a phone: the figures, the robots, the marked names, the words in the list, and the thumbs up with an open eye, with a closed eye and without one.
+
+### What the last review of the plan left open
+
+- Settled in the build: a replay that follows a missed thumbs up begins at its start; in a replay, a run whose turn is over says how it ended, not how it was approved; the scene's design names the header and the footer it depends on; an approval in a run that was given up before its step passed says "Did not go on"; a thumbs up where there is little room is exactly as high as the room.
+- Left as it is: a page that stays visible but loses the factory until a run has shipped shows no thumbs up for it. While a crate travels back, the list says "Sent back to" and the step, also after an approval, because that is what the crate does. On a phone held upright an open panel counts as covered too when the room for a thumbs up is measured. PLAY-034 names PLAY-003 for the place of an approval, and for other steps that place is the step's machine, as PLAY-007 says.
+
+### Surprises
+
+- **The change was built in three rounds.** Andrei asked for the minor findings of the reviews to be fixed, and then for a contradiction in the wording. Each needed this change order to be amended and approved again.
+- **How large the thumbs up is depends on the screen.** At one fixed size it was small on a laptop, with its eye behind a crate's name, and on the phone it reached under the header.
+- **While a thumbs up is there, it covers the figure below it** in part.
+- **The sign made "Approve the plan" wider**, so that it lost its room to "Change order" on a laptop. "Change order" now stands a little further left, and where two places' names have an equal claim to the room, the one of a place with a person stays.
+
+### Commits
+
+| Hash | Message |
+|---|---|
+| `9ec4eb0` | CO-004: Show where a human is involved |
+| `b0236b3` | CO-004: Say approvals in words and show the ones that were missed |
+| `aee6007` | CO-004: Say "Did not go on" of an approval after which the step did not pass |
+
+This Outcome is in a commit of its own after them.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 163 → 207, browser 44 → 56 |
+| Lines changed | +441 −59 (code), +498 −16 (tests), +94 −21 (docs, without this file and its row) |
+| Size of the page's main script | 160 → 163 kB compressed |
+| Agent time | not measured |
+| Deployed | the ticket's own site on push; production on merge |
