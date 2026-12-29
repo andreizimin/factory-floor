@@ -9,7 +9,7 @@ export interface View {
   /** Figures of a person that are there, by place. */
   people: Record<string, 'calm' | 'calls'>;
   /** Thumbs up by place, with the room they take on the screen; `size` goes up to 1. */
-  thumbs: Record<string, { reviewed: boolean | null; size: number; left: number; right: number; top: number; bottom: number }>;
+  thumbs: Record<string, { reviewed: boolean | null; size: number; left: number; right: number; top: number; bottom: number; eye: { left: number; right: number; top: number; bottom: number } }>;
   camera: Point;
   target: Point;
   frames: number;

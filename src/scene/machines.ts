@@ -152,12 +152,12 @@ const BUILDERS: Record<Exclude<Place, 'intent-barrier' | 'behavior-barrier'>, [n
     const reviewers = [M.coral, M.bone, M.sun].map((m, i) => {
       const body = group(g, (i - 1) * 1.5, 0.3, 0.62);
       body.name = 'robot';
-      for (const x of [-0.2, 0.2]) add(body, cylinder(0.1, 0.1, 0.12, 16), M.dark, x, 0.1, 0).rotation.z = Math.PI / 2;
+      for (const x of [-0.2, 0.2]) Object.assign(add(body, cylinder(0.1, 0.1, 0.12, 16), M.dark, x, 0.1, 0), { name: 'wheel' }).rotation.z = Math.PI / 2;
       add(body, box(0.46, 0.34, 0.36, 0.04), m, 0, 0.32, 0);
       // it has a visor on both sides, so that it is a robot also from behind
       const head = add(body, box(0.5, 0.32, 0.38, 0.05), M.steel, 0, 0.7, 0);
-      for (const z of [-0.2, 0.2]) add(head, box(0.38, 0.12, 0.04, 0.015), visor, 0, 0.02, z);
-      add(head, cylinder(0.02, 0.02, 0.24, 8), M.steel, 0, 0.27, 0);
+      for (const z of [-0.2, 0.2]) add(head, box(0.38, 0.12, 0.04, 0.015), visor, 0, 0.02, z).name = 'visor';
+      add(head, cylinder(0.02, 0.02, 0.24, 8), M.steel, 0, 0.27, 0).name = 'antenna';
       add(head, ball(0.06), visor, 0, 0.41, 0);
       return { body, head };
     });

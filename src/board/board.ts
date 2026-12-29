@@ -3,7 +3,7 @@ import type { FeedView } from '../feed/feed';
 import type { Run } from '../feed/format';
 import { canReplay, type Floor, type Speed } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
-import { DECIDES, entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, type Entry } from './words';
+import { approvedAs, DECIDES, entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, type Entry } from './words';
 
 export interface Actions {
   choose(mode: 'live' | 'replay'): void;
@@ -44,6 +44,8 @@ export class Board {
   private readonly items = new Map<string, HTMLButtonElement>();
   /** Where the screen reader last heard each run to be; null when that has to be learned without speaking. */
   private heard: Map<string, string> | null = null;
+  /** The thumbs up a screen reader was told of, with how long each stood when last seen. */
+  private told = new Map<string, number>();
   private madeUp = false;
 
   private readonly live = el('button', { text: 'Live', click: () => this.actions.choose('live') });
@@ -154,7 +156,7 @@ export class Board {
   private showList(list: Entry[]): void {
     const ids = new Set(list.map((e) => e.run.id));
     for (const [id, item] of this.items) if (!ids.has(id)) this.items.delete(id), item.remove();
-    list.forEach(({ run, title, words, needsAndrei }, i) => {
+    list.forEach(({ run, title, words, approved, needsAndrei }, i) => {
       let item = this.items.get(run.id);
       if (!item) {
         const swatch = el('i');
@@ -165,7 +167,7 @@ export class Board {
       const [, ticket, name, where] = item.children as unknown as HTMLElement[];
       say(ticket!, run.ticket);
       say(name!, title);
-      say(where!, words);
+      say(where!, approved ?? words);
       item.classList.toggle('needs', needsAndrei && !this.last!.floor.replay);
       press(item, run.id === this.run);
       if (this.list.children[i] !== item) this.list.insertBefore(item, this.list.children[i] ?? null);
@@ -176,12 +178,13 @@ export class Board {
   private announce(list: Entry[], floor: Floor): void {
     if (floor.replay || this.last!.feed.state === 'waiting') {
       this.heard = null;
+      this.told.clear();
       return;
     }
     const crates = new Map(floor.crates.map((c) => [c.run.id, c]));
     const first = this.heard === null;
     const heard = (this.heard ??= new Map());
-    const news: string[] = [];
+    const news = this.newApprovals(floor);
     for (const { run, words } of list) {
       const crate = crates.get(run.id);
       if (crate ? !crate.arrived : run.status !== 'ended') continue;
@@ -216,6 +219,14 @@ export class Board {
     this.showPanel();
   }
   /** Drops what it knows, as if the page had just been opened. */
+  // @spec BOARD-046
+  private newApprovals(floor: Floor): string[] {
+    const before = this.told;
+    this.told = new Map(floor.thumbs.map((t) => [`${t.place} ${t.run}`, t.seconds]));
+    return floor.thumbs
+      .filter((t) => t.seconds < (before.get(`${t.place} ${t.run}`) ?? Infinity))
+      .map((t) => `${this.last!.feed.runs.find((r) => r.id === t.run)?.ticket}, ${PLACE_NAMES[t.place]}: ${approvedAs(t.reviewed)}`);
+  }
   private forget(): void {
     this.letGo();
     this.heard = null;
@@ -240,7 +251,7 @@ export class Board {
     return [
       el('h2', { text: titleOf(run) }),
       el('p', { text: `${run.ticket}, ${run.project}, ${run.size}` }),
-      ...(run.mustStop ? [el('p', { class: 'must-stop', text: 'This change touches something sensitive, so Andrei reviews it in full.' })] : []),
+      ...(run.mustStop ? [el('p', { class: 'must-stop', text: 'This change touches something sensitive, so Andrei is asked to review it in full.' })] : []),
       el('ol', {}, ...stays.map((s) => el('li', s.present ? { class: 'now' } : {}, el('span', { text: s.place }), el('span', { text: s.ended }), el('span', { text: s.took ?? '' })))),
     ];
   }

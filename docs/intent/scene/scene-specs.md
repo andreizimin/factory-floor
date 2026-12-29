@@ -15,9 +15,10 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 
 ## People
 
-- [x] **SCENE-009**: The scene shall show a figure of a person at each place where a person always is (PLAY-008) and at each place where one is needed (PLAY-009), and nothing else in the scene shall have the form of a person.
-- [x] **SCENE-018**: While a person is needed at a place (PLAY-009), the figure there shall have a hand raised, and otherwise its hands shall be down.
-- [x] **SCENE-019**: While playback shows a thumbs up (PLAY-034), the scene shall show a hand with its thumb up above that place, larger than a crate and turned to the viewer: with an open eye on it when Andrei reviewed the change, with a closed eye when he did not, and with neither when this is unknown.
+- [x] **SCENE-009**: The scene shall show the same figure of a person at each place where a person always is (PLAY-008) and at each place where one is needed (PLAY-009), and at no other place; each reviewer at `preview` shall be a box on wheels with an antenna and a lit visor.
+- [x] **SCENE-018**: While a person is needed at a place (PLAY-009), the figure there shall have a hand raised and, unless SCENE-036 applies, wave it, also while the floor is not known to be current (PLAY-032); otherwise its hands shall be down.
+- [x] **SCENE-019**: While playback shows a thumbs up (PLAY-034), the scene shall show a hand with its thumb up above that place, turned to the viewer: with an open eye on it when Andrei reviewed the change, with a closed eye when he did not, and with neither when this is unknown.
+- [x] **SCENE-025**: While the camera is where SCENE-030 puts it and the belt before the place of a thumbs up (SCENE-019) is in view, the thumbs up shall be wholly within the part of the picture between the board's header and footer and between the sides of the screen, and at least twice as high as a crate, or as high as that part where that is less; where that part is less than 60 CSS pixels high, the scene shall show no thumbs up.
 
 ## Crates
 
@@ -35,7 +36,8 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 - [x] **SCENE-020**: Each place shall have its name below it, and each crate on the line its ticket's identifier above it.
 - [x] **SCENE-021**: No two names in the scene shall overlap.
 - [x] **SCENE-022**: If there is no room for every name, then the scene shall show those of crates first, then those of places where a crate is, then the others.
-- [x] **SCENE-023**: The name of each place where a person always is (PLAY-008) shall carry a small sign of a person and have a background of its own.
+- [x] **SCENE-023**: The name of each place where a person always is (PLAY-008) shall carry a small sign of a person and have the blue of the figure's jacket as its background, which no other name has.
+- [x] **SCENE-024**: While a thumbs up is shown (SCENE-019), the scene shall leave out, whatever SCENE-022 says, the name of each place that would stand in front of it and the identifier of each crate that would stand in front of the middle of the hand, where the eye is.
 
 ## The camera
 

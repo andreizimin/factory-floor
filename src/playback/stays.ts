@@ -4,8 +4,17 @@ import type { Run, Status, Step } from '../feed/format';
 export const PLACES = ['intake', 'change-order', 'intent-barrier', 'build', 'gate', 'deploy-dev', 'preview', 'behavior-barrier', 'deploy-prod', 'check-and-record'] as const;
 export type Place = (typeof PLACES)[number];
 export type StayState = 'working' | 'waiting' | 'asking' | 'stopped';
-/** An approval that was given: where, and whether Andrei reviewed the change; null when the record does not say. */
-export interface Approval { place: Place; reviewed: boolean | null }
+/** An approval that was given. */
+export interface Approval {
+  run: string;
+  place: Place;
+  /** Whether Andrei reviewed the change; null when the record does not say. */
+  reviewed: boolean | null;
+  /** When it was given. */
+  given: string;
+  /** The run stood at the barrier for it; false when it was given before it was shown. */
+  waited: boolean;
+}
 export interface Stay {
   place: Place;
   state: StayState;
@@ -48,7 +57,7 @@ export function staysOf(run: Run): Stay[] {
     if (!a.passed || a.endedAt === null) return null;
     const shown = run.waits.filter((w) => w.kind === 'approval' && w.step === a.step && time(w.shownAt) >= time(a.startedAt) && time(w.shownAt) <= time(a.endedAt!));
     const last = shown.sort((x, y) => time(x.shownAt) - time(y.shownAt)).at(-1);
-    return last ? { place: barrierOf(a.step), reviewed: last.reviewed ?? null } : null;
+    return last ? { run: run.id, place: barrierOf(a.step), reviewed: last.reviewed ?? null, given: last.dealtAt, waited: time(last.dealtAt) > time(last.shownAt) } : null;
   };
   const showWait = (w: (typeof waits)[number]) => add(w.kind === 'approval' ? barrierOf(w.step) : w.step, w.kind === 'approval' ? 'waiting' : w.kind === 'question' ? 'asking' : 'stopped', w.shownAt, w.dealtAt, { reviewed: w.reviewed ?? null });
   for (const a of attempts) {

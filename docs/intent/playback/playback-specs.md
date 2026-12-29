@@ -42,12 +42,13 @@ Prefix `PLAY`. Design: [playback-design.md](playback-design.md).
 - [x] **PLAY-031**: While the floor is live, the shelf shall hold the crates of the 15 runs with the outcome `shipped` that ended last, and no other crate.
 - [x] **PLAY-032**: While the feed's state is `unreachable` or `not-understood`, playback shall mark the live floor as not known to be current, and shall let the present stays last only until the moment of FEED-027.
 - [x] **PLAY-033**: Playback shall keep the live floor up to date while the floor replays, so that a change to live shows every crate where it would have been.
-- [x] **PLAY-034**: When a crate travels on from an approved attempt (PLAY-018), playback shall show a thumbs up for four seconds at the place PLAY-003 gives an approval in that step, marked as reviewed, not reviewed or unknown, also while the viewer's system asks for reduced motion.
-- [x] **PLAY-035**: While the floor is live, playback shall show no thumbs up for an attempt that had passed in the first file after the page opened or in the file a crate was put in place by (PLAY-024).
+- [x] **PLAY-034**: When a crate travels on from an approved attempt (PLAY-018), playback shall show a thumbs up for four seconds, in a replay by the replay's own time, at the place PLAY-003 gives an approval in that step, marked as reviewed, not reviewed or unknown, also while the viewer's system asks for reduced motion; a later thumbs up at the same place shall take the place of an earlier one.
+- [x] **PLAY-035**: While the floor is live, playback shall show no thumbs up for an attempt that had passed in the first file after the page opened.
+- [x] **PLAY-036**: When a file puts the crates in place (PLAY-024) and the viewer has not chosen the replay, playback shall at that moment show the thumbs up of PLAY-034 for each attempt that is approved in that file and had not passed in the file before, also of a run that has ended or was not in the file before, and also when the floor replayed before the page was hidden; where several such attempts were approved at one place, it shall show only that of the attempt that ended last.
 
 ## Replay
 
-- [x] **PLAY-040**: While no run is open and, by the viewer's clock, no run has ended less than 60 seconds ago, the floor shall replay, unless the viewer has chosen live.
+- [x] **PLAY-040**: While no run is open and, by the viewer's clock, no run has ended less than 60 seconds ago and no thumbs up of PLAY-036 stands, the floor shall replay, unless the viewer has chosen live.
 - [x] **PLAY-041**: The replay shall show the five runs that ended last, or all ended runs when there are fewer, one at a time from the one that ended first to the one that ended last, each through all its stays to the shelf or off the line, with a rocket for each attempt at `deploy-prod` that passed and a thumbs up for each approved attempt (PLAY-034); it shall then start again.
 - [x] **PLAY-042**: A stay in a replay shall last 1.35 seconds for each minute it really lasted, but at least 1.6 and at most 13 seconds.
 - [x] **PLAY-043**: While a run is replayed, the shelf shall hold the up to 15 runs with the outcome `shipped` that ended last before that run started.

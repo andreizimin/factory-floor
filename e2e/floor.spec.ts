@@ -98,7 +98,7 @@ test('a person comes to a step that asks and goes when work goes on', async ({ p
 });
 
 // Both rows, because the one at the back is close to the header.
-// @spec SCENE-019, PLAY-034
+// @spec SCENE-019, SCENE-024, SCENE-025, PLAY-034, BOARD-016
 for (const [step, next, place] of [['change-order', 'build', 'intent-barrier'], ['preview', 'deploy-prod', 'behavior-barrier']] as const)
   test(`a thumbs up is in sight above ${place}`, async ({ page, factory }) => {
     factory.send([reached(step, { id: 'a', ticket: 'APP-1', status: 'waiting-approval' })]);
@@ -114,8 +114,36 @@ for (const [step, next, place] of [['change-order', 'build', 'intent-barrier'], 
     expect(thumb!.top).toBeGreaterThanOrEqual(header!.y + header!.height);
     expect(thumb!.bottom).toBeLessThanOrEqual(footer!.y);
     expect(thumb!.left).toBeGreaterThanOrEqual(0);
+    expect(thumb!.left).toBeGreaterThanOrEqual(0);
     expect(thumb!.right).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await expect(entry(page, 'a')).toContainText('Approved without looking');
+    const hidden = await page.evaluate(() => {
+      const { thumbs } = window.floorView!();
+      const boxes = [...document.querySelectorAll<HTMLElement>('[data-name]')].filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => ({ place: e.dataset['place'], box: e.getBoundingClientRect() }));
+      return Object.values(thumbs).flatMap((t) => boxes.filter(({ place, box }) => {
+        const by = place ? t : t.eye;
+        return box.left < by.right && box.right > by.left && box.top < by.bottom && box.bottom > by.top;
+      }));
+    });
+    expect(hidden).toEqual([]);
     await expect.poll(async () => Object.keys((await view(page)).thumbs), { timeout: 30_000 }).toEqual([]);
+  });
+
+// @spec SCENE-025, BOARD-016
+for (const size of [{ width: 844, height: 390 }, { width: 568, height: 320 }])
+  test(`a phone held sideways, ${size.width} wide, shows a thumbs up inside the free part or only the words`, async ({ page, factory }) => {
+    await page.setViewportSize(size);
+    factory.send([reached('change-order', { id: 'a', ticket: 'APP-1', status: 'waiting-approval' })]);
+    await open(page);
+    await settled(page);
+    factory.send([reached('build', { id: 'a', ticket: 'APP-1' })]);
+    await expect.poll(async () => page.evaluate(() => document.querySelector('button[data-run="a"] small')!.textContent), { timeout: 30_000, intervals: [100] }).toBe('Approved');
+    await expect.poll(async () => page.evaluate(() => {
+      const [header, footer] = ['header', 'footer'].map((s) => document.querySelector(s)!.getBoundingClientRect());
+      const thumb = window.floorView!().thumbs['intent-barrier'];
+      if (footer!.top - header!.bottom < 60) return thumb === undefined;
+      return !!thumb && thumb.size > 0.9 && thumb.top >= header!.bottom && thumb.bottom <= footer!.top;
+    }), { timeout: 3_000, intervals: [100] }).toBe(true);
   });
 
 // @spec SCENE-030

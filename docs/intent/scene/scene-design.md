@@ -35,7 +35,9 @@ Where a person always decides, the figure is always there, next to the barrier o
 
 While a person is needed, the figure raises a hand and waves it. It goes on waving when the page has lost the factory: that a person was needed is the last thing known. In front of a red or amber crate it is the same figure, since the crate already says which of the two it is.
 
-When Andrei has approved, a hand with its thumb up rises above the place. It is about a quarter as high as the picture and never smaller than two crates, stays below the board's header, always faces the viewer and has the blue of the figure's jacket at its wrist. An open eye on it says that he reviewed the change, a closed eye that he approved without looking. Without an eye, the record does not say. The names of places give way to it while it is there. It is part of the picture: a viewer whose camera is elsewhere does not see it, and the camera does not go there.
+When Andrei has approved, a hand with its thumb up rises above the place. It is about a quarter as high as the picture and at least as high as two crates, stays in the part of the picture that the board leaves free as long as its place is in view there, always faces the viewer and has the blue of the figure's jacket at its wrist. An open eye on it says that he reviewed the change, a closed eye that he approved without looking. Without an eye, the record does not say. While it is there, the names of places give way to it, and the identifiers of crates to the eye. Where the free part is low, as on a phone held sideways, it is smaller, and below 60 pixels it is left out, because its eye could not be made out.
+
+It is part of the picture: a viewer whose camera is elsewhere does not see it, the camera does not go there, and an open panel can lie over it. The board says the same in words.
 
 ## Crates
 
@@ -77,7 +79,8 @@ When the viewer's system asks for less motion, the camera goes to its places at 
 ## Relies on
 
 - Where every crate is, its state, which machines work, when the rocket leaves and what is on the shelf (`playback` § Places, § Live, § Replay). Pinned in `src/scene/scene.test.ts`.
-- Where a person always is, where one is needed, and when a thumbs up of which kind is shown (`playback` § Places, § Live, § Replay, PLAY-008, PLAY-009, PLAY-034). Pinned in `src/scene/scene.test.ts`.
+- Where a person always is, where one is needed, and when a thumbs up of which kind is shown (`playback` § Places, § Live, § Replay, PLAY-008, PLAY-009, PLAY-034, PLAY-036). Pinned in `src/scene/scene.test.ts`.
+- How much of the picture the header and the footer cover (`board` § The page, BOARD-001). Pinned in `e2e/floor.spec.ts`.
 - Which run is chosen, and that a crate's click chooses one (`board` § Choosing a run). Pinned in `e2e/floor.spec.ts`.
 
 ## References

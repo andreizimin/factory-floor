@@ -54,14 +54,14 @@ describe('the past of a run', () => {
   it('knows which attempts were approved, and whether Andrei looked', () => {
     const approvals = (r: Run) => staysOf(r).flatMap((s) => (s.approval ? [s.approval] : []));
     const plan = (waits: Run['waits'], passed = true) => run({ step: 'build', stepStartedAt: at(20), steps: [attempt('change-order', 0, 20, passed)], waits });
-    expect(approvals(plan([wait('approval', 'change-order', 5, 20)]))).toEqual([{ place: 'intent-barrier', reviewed: null }]);
-    expect(approvals(plan([looked('change-order', 5, 20, true)]))).toEqual([{ place: 'intent-barrier', reviewed: true }]);
+    expect(approvals(plan([wait('approval', 'change-order', 5, 20)]))).toMatchObject([{ place: 'intent-barrier', reviewed: null }]);
+    expect(approvals(plan([looked('change-order', 5, 20, true)]))).toMatchObject([{ place: 'intent-barrier', reviewed: true }]);
     // the last one counts, and one given before it was shown counts too
-    expect(approvals(plan([looked('change-order', 5, 9, true), looked('change-order', 19, 19, false)]))).toEqual([{ place: 'intent-barrier', reviewed: false }]);
-    expect(approvals(plan([looked('change-order', 5, 20, true)], false))).toEqual([]);
-    expect(approvals(plan([wait('question', 'change-order', 5, 9)]))).toEqual([]);
-    expect(approvals(run({ step: 'change-order', status: 'waiting-approval' }))).toEqual([]);
-    expect(approvals(shipped('a', 80)).map((a) => a.place)).toEqual(['intent-barrier', 'behavior-barrier']);
+    expect(approvals(plan([looked('change-order', 5, 9, true), looked('change-order', 19, 19, false)]))).toMatchObject([{ place: 'intent-barrier', reviewed: false }]);
+    expect(approvals(plan([looked('change-order', 5, 20, true)], false))).toMatchObject([]);
+    expect(approvals(plan([wait('question', 'change-order', 5, 9)]))).toMatchObject([]);
+    expect(approvals(run({ step: 'change-order', status: 'waiting-approval' }))).toMatchObject([]);
+    expect(approvals(shipped('a', 80)).map((a) => a.place)).toMatchObject(['intent-barrier', 'behavior-barrier']);
   });
   // Pins run-record § Step-ins (REC-020, REC-022).
   // @spec PLAY-010, PLAY-011, PLAY-015
@@ -194,12 +194,70 @@ describe('a thumbs up', () => {
     expect(thumbs(p, now, now + 20 * S)).toEqual([]);
     p.update(feed([approved(looked('change-order', 5, 20, true), { step: 'gate', stepStartedAt: at(30), steps: [attempt('change-order', 0, 20), attempt('build', 20, 30)] })], now), now);
     expect(thumbs(p, now, now + 20 * S)).toEqual([]);
-    const away = player();
-    away.update(feed([waiting], now), now);
-    away.hidden(now);
-    away.shown(now + 61 * S);
-    away.update(feed([approved(looked('change-order', 5, 20, true))], now + 61 * S), now + 61 * S);
-    expect(thumbs(away, now + 61 * S, now + 80 * S)).toEqual([]);
+  });
+  // @spec PLAY-034
+  it('gives way to a later one at the same place', () => {
+    const b = (r: Run): Run => ({ ...r, id: 'b' });
+    const p = player();
+    p.update(feed([waiting, b(waiting)], now), now);
+    p.update(feed([approved(looked('change-order', 5, 20, true)), b(waiting)], now), now);
+    p.update(feed([approved(looked('change-order', 5, 20, true)), b(approved(looked('change-order', 5, 20, false)))], now + S), now + S);
+    expect(p.floor(now + 2 * S).thumbs).toMatchObject([{ run: 'b', reviewed: false }]);
+  });
+  /** The page is hidden with the first runs and comes back to the others. */
+  const back = (before: Run[], after: Run[], o: { hidden?: number; act?: (p: Playback) => void; from?: number } = {}) => {
+    const from = o.from ?? now;
+    const p = player();
+    p.update(feed(before, from), from);
+    o.act?.(p);
+    p.floor(from);
+    p.hidden(from);
+    const then = from + (o.hidden ?? 61) * S;
+    p.shown(then);
+    p.update(feed(after, then), then);
+    return { p, then };
+  };
+  const both = reached('deploy-prod', { waits: [looked('change-order', 14, 20, true), looked('preview', 54, 60, false)] });
+  // @spec PLAY-036
+  it('comes for what was approved while the page was hidden, and not for what was approved before', () => {
+    const one = back([waiting], [approved(looked('change-order', 5, 20, true))]);
+    expect(thumbs(one.p, one.then, one.then + 20 * S)).toEqual([{ place: 'intent-barrier', reviewed: true, seen: 4 }]);
+    const two = back([waiting], [both]);
+    expect(thumbs(two.p, two.then, two.then + 20 * S)).toEqual([{ place: 'intent-barrier', reviewed: true, seen: 4 }, { place: 'behavior-barrier', reviewed: false, seen: 4 }]);
+    const second = back([reached('preview', { status: 'waiting-approval' })], [both]);
+    expect(thumbs(second.p, second.then, second.then + 20 * S)).toEqual([{ place: 'behavior-barrier', reviewed: false, seen: 4 }]);
+    const none = back([both], [both]);
+    expect(thumbs(none.p, none.then, none.then + 20 * S)).toEqual([]);
+    const fresh = back([], [{ ...both, id: 'new' }]);
+    expect(thumbs(fresh.p, fresh.then, fresh.then + 20 * S)).toHaveLength(2);
+  });
+  // @spec PLAY-036
+  it('is that of the attempt that ended last where several were approved at one place', () => {
+    const early = approved(looked('change-order', 5, 20, true));
+    const late = { ...approved(looked('change-order', 5, 30, false), { steps: [attempt('change-order', 0, 30)], stepStartedAt: at(30) }), id: 'late' };
+    for (const after of [[early, late], [late, early]]) {
+      const { p, then } = back([waiting, { ...waiting, id: 'late' }], after);
+      expect(p.floor(then + S).thumbs).toMatchObject([{ place: 'intent-barrier', run: 'late', reviewed: false }]);
+    }
+  });
+  // @spec PLAY-036, PLAY-040
+  it('comes before the replay when the run has ended long ago, and the replay then begins at its start', () => {
+    const from = ms(900);
+    for (const before of [[shipped('old', 0), { ...shipped('a', 1000), status: 'waiting-approval', step: 'preview', outcome: null, endedAt: null, stepStartedAt: at(970), steps: shipped('a', 1000).steps.slice(0, 5), waits: shipped('a', 1000).waits.slice(0, 1) } as Run], [shipped('old', 0)]]) {
+      const { p, then } = back(before, [shipped('old', 0), shipped('a', 1000)], { from, hidden: 300 * 60 });
+      expect(p.floor(then).mode).toBe('live');
+      expect(p.floor(then).thumbs.map((t) => [t.run, t.place])).toContainEqual(['a', 'behavior-barrier']);
+      expect(p.floor(then + 3.9 * S).mode).toBe('live');
+      const after = p.floor(then + 4.5 * S);
+      expect(after.mode).toBe('replay');
+      expect(after.replay!.moment).toBeCloseTo(0.5, 1);
+    }
+  });
+  // @spec PLAY-036, PLAY-040
+  it('does not end a replay the viewer chose', () => {
+    const from = ms(900);
+    const { p, then } = back([shipped('old', 0)], [shipped('old', 0), shipped('a', 1000)], { from, hidden: 300 * 60, act: (x) => x.choose('replay', from) });
+    expect(p.floor(then).mode).toBe('replay');
   });
   // @spec PLAY-041
   it('comes for each approval of a replay, on the time of the replay', () => {

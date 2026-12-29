@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { feed, ms, reached, run } from '../testing/runs';
 import { Playback, type Crate, type Floor, type Where } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
-import { AMBER, Colors, crateLook, personLook, placeLook, positionOf, RED, rocketLook, thumbLook } from './look';
+import { AMBER, Colors, crateLook, personLook, placeLook, positionOf, RED, rocketLook, thumbHeight, thumbLook } from './look';
 import { buildMachine } from './machines';
 import { PersonModel, ThumbModel } from './people';
 import { Scene as Stage } from 'three';
@@ -81,7 +81,7 @@ describe('people', () => {
   };
   // @spec SCENE-009
   it('are the only ones with a human form: the reviewers are robots', () => {
-    expect(inside('preview').filter((n) => n === 'robot')).toHaveLength(3);
+    for (const part of ['robot', 'wheel', 'antenna', 'visor']) expect(inside('preview').filter((n) => n === part).length).toBeGreaterThanOrEqual(3);
     for (const place of PLACES) expect(inside(place)).not.toContain('person');
   });
   // @spec SCENE-018, SCENE-036
@@ -104,13 +104,23 @@ describe('people', () => {
   it('give a thumbs up with an open eye, a closed one or none', () => {
     const thumb = new ThumbModel();
     const eyes = ([true, false, null] as const).map((reviewed) => {
-      thumb.show({ place: 'intent-barrier', reviewed, seconds: 2 }, false);
+      thumb.show({ place: 'intent-barrier', reviewed, seconds: 2, run: 'a', given: '2026-12-01T12:00:00.000Z', waited: true }, false);
       return [thumb.open.visible, thumb.closed.visible];
     });
     expect(eyes).toEqual([[true, false], [false, true], [false, false]]);
     expect(thumb.group.visible).toBe(true);
     thumb.show(null, false);
     expect(thumb.group.visible).toBe(false);
+  });
+  // @spec SCENE-025
+  it('make the thumb as high as the free part of the picture allows', () => {
+    const pixel = 0.02;
+    expect(thumbHeight(450, pixel) / pixel).toBeGreaterThan(90);
+    expect(thumbHeight(450, pixel) / pixel).toBeLessThan(150);
+    expect(thumbHeight(450, 0.008)).toBeGreaterThanOrEqual(2 * 1.3);
+    expect(thumbHeight(70, 0.05) / 0.05).toBeLessThanOrEqual(70);
+    expect(thumbHeight(60, pixel)).toBeGreaterThan(0);
+    expect(thumbHeight(59, pixel)).toBe(0);
   });
   // @spec SCENE-019, SCENE-036
   it('let the thumb rise and go, or stand still with less motion', () => {

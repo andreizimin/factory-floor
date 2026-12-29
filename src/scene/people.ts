@@ -60,6 +60,8 @@ export class PersonModel {
 
 /** How much room a thumbs up takes, around its middle, before it is made as large as the picture asks for. */
 export const THUMB = { width: 2.5, height: 3.3 };
+/** Where the eye is in it, or would be. */
+export const EYE = { x: -0.22, y: -0.5, width: 1.2, height: 0.9 };
 export class ThumbModel {
   readonly group = new T.Group();
   readonly open = new T.Group();
@@ -79,7 +81,7 @@ export class ThumbModel {
     add(g, box(0.5, 1.5, 0.95, 0.14), JACKET, -0.98, -0.55, 0);
 
     const eye = (to: T.Group) => {
-      to.position.set(-0.22, -0.5, 0.62);
+      to.position.set(EYE.x, EYE.y, 0.62);
       g.add(to);
     };
     eye(this.open);

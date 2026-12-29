@@ -56,13 +56,13 @@ When a new file says that a run has moved, its crate travels from where it was s
 
 A run that has ended goes through its stays in the same way and then off the line.
 
-If the page was hidden for more than a minute, everything is put in place as when it opens, also what is new or has ended.
+If the page was hidden for more than a minute, everything is put in place as when it opens, also what is new or has ended. Only the thumbs up for approvals that were given meanwhile are shown then, at each place the one of the attempt that ended last. The floor stays live until they are gone, also when it would otherwise replay, and a replay then begins at its start. If the viewer has chosen the replay, it goes on and none is shown.
 
 When the feed has lost the factory, nobody knows whether work goes on. The crates stay where they were last known to be, and their time stands still.
 
 - **Going back.** A crate whose run returns to an earlier step is carried back to it above the line.
 - **Shipping to production.** When an attempt at `deploy-prod` passes, the rocket leaves. It leaves once for each such attempt, and while the floor is live not for one that was already past when the page opened.
-- **Approved.** When a crate goes on from an approved attempt, a thumbs up stands above the place of the approval for four seconds, once for each attempt. It says that Andrei reviewed the change, that he did not, or that this is unknown. While the floor is live there is none for an approval that was already past when the page opened, or that was given while the page was hidden for more than a minute. If a second approval falls at the same place within the four seconds, its thumbs up takes the place of the first.
+- **Approved.** When a crate goes on from an approved attempt, a thumbs up stands above the place of the approval for four seconds, once for each attempt. It says that Andrei reviewed the change, that he did not, or that this is unknown. While the floor is live there is none for an approval that was already past when the page opened. If a second approval falls at the same place within the four seconds, its thumbs up takes the place of the first.
 - **Shipped.** The crate goes to the shelf. The shelf holds the 15 runs that shipped last.
 - **Rejected, abandoned or reverted.** The crate is lifted off the line and is gone. It is never put on the shelf.
 
@@ -70,7 +70,7 @@ A run that is new to the file enters at `intake`, even when it is already furthe
 
 ## Replay
 
-When no run is open and none has ended within the last minute by the viewer's clock, the floor replays. It shows the five runs that ended last, one after another from the oldest to the newest, and starts again. Runs that end meanwhile join at the next start.
+When no run is open, none has ended within the last minute by the viewer's clock and no thumbs up that was missed is being shown, the floor replays. It shows the five runs that ended last, one after another from the oldest to the newest, and starts again. Runs that end meanwhile join at the next start.
 
 A replay is shortened: each minute of a stay becomes 1.35 seconds, but no stay is shorter than 1.6 seconds or longer than 13. The order of the stays and their states are never changed. The rocket and the thumbs up run on the replay's own time, so they stand still while it is paused and are shorter when it is fast. The shelf shows what had shipped before the run being replayed.
 
@@ -93,6 +93,7 @@ The made-up day is shown as live, as if each of its files had just been sent. It
 | One run at a time in a replay | Yes | As they overlapped in time | A visitor can follow one crate. Runs seldom overlapped, and the gaps between them are long. |
 | Time in a replay | Shortened within limits | True proportions | A deploy to dev takes four seconds and an approval can take a day. In true proportion one of them cannot be seen. |
 | When the thumbs up is shown | When the crate goes on | At the time of the approval in the record | The page hears of an approval seconds after it was given, and often only with the next step under way. |
+| What was missed while the page was hidden | A thumbs up is shown, a rocket is not | Neither; both | Andrei approves outside this page and comes back to it afterwards, so without this he would seldom see the answer to his own approval. That a change has shipped is still to be seen: its crate is on the shelf. |
 | How long a stay at a barrier is | From when Andrei was shown the request | Guess when it was asked for | A guess would be shown as if it were known. |
 
 ## Open Questions & Future Decisions

@@ -16,7 +16,7 @@ Prefix `FEED`. Design: [feed-design.md](feed-design.md).
 - [x] **FEED-012**: If any run in a file fails FEED-011, then the feed shall refuse the whole file.
 - [x] **FEED-013**: When an acceptable file has a `sentAt` earlier than that of the file in use, the feed shall keep the file in use.
 - [x] **FEED-014**: The feed shall ignore any part of a file that the public file's format does not define, and such a part shall not cause the file to be refused.
-- [x] **FEED-015**: The feed shall pass on, with the runs, the steps whose entry in the `steps` of the file's `factory` has an `approval` that is an object, leaving out steps the page does not know; if the file has no `factory`, or its `steps` is not a list of objects, then the feed shall pass on no such step and shall not refuse the file for it.
+- [x] **FEED-015**: The feed shall pass on, with the runs, the step that each entry in the `steps` of the file's `factory` names with its `id`, if the entry's `approval` is an object and not a list, leaving out steps the page does not know; if the file has no `factory`, or its `steps` is not a list or holds anything that is not an object, then the feed shall pass on no such step and shall not refuse the file for it.
 - [x] **FEED-016**: The feed shall pass on for each step-in of kind `approval` that Andrei reviewed the change if its `reviewed` is true and that he did not if it is false; if it is missing or anything else, then the feed shall pass on that this is unknown and shall not refuse the file for it.
 
 ## What it says

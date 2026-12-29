@@ -68,6 +68,14 @@ export function thumbLook(seconds: number, calm: boolean): { scale: number; heig
   return { scale: Math.max(0.01, ease(u)), height: HIGH - 1.6 * (1 - ease(Math.min(1, seconds / 0.45))) };
 }
 
+/** The least height of a thumbs up: twice that of a crate. */
+const THUMB_LEAST = 2.6;
+/** How high a thumbs up is, given how many pixels of the picture are free and what a pixel measures at its distance; 0 where there is no room for one. */
+// @spec SCENE-025
+export function thumbHeight(free: number, pixel: number): number {
+  return free < 60 ? 0 : Math.min(Math.max(THUMB_LEAST, pixel * Math.max(90, 0.24 * free)), pixel * (free - 12));
+}
+
 const ease = (u: number) => u * u * (3 - 2 * u);
 const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 

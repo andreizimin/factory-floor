@@ -17,10 +17,11 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 
 - [x] **BOARD-010**: While the floor is live, the list shall hold every open run and the five runs that ended last, in this order: open runs in the state `waiting`, `asking` or `stopped`, other open runs, ended runs; and within each group the run that changed last by the times in its record first.
 - [x] **BOARD-011**: While the floor replays, the list shall hold the replayed runs in the order they are played.
-- [x] **BOARD-012**: Each entry of the list shall show the project's color, the ticket's identifier, the title, and where the run is in the words of the design's table for the place and state the scene shows at that moment.
+- [x] **BOARD-012**: Each entry of the list shall show the project's color, the ticket's identifier, the title, and, unless BOARD-016 applies, where the run is in the words of the design's table for the place and state the scene shows at that moment.
 - [x] **BOARD-013**: The board shall leave out tags in square brackets at the start of a title, unless nothing else would be left.
 - [x] **BOARD-014**: When a run's title is null, the board shall show "Title not public yet" in its place.
 - [x] **BOARD-015**: While the floor replays and a run's turn has not come, its entry shall say "Not yet", and after its turn it shall say how the run ended.
+- [x] **BOARD-016**: While playback shows a thumbs up for an approval of a run (PLAY-034) and the run's crate is not in the state `waiting`, `asking` or `stopped`, the run's entry in the list shall say how the approval ended (BOARD-027) in place of where the run is; of two approvals of the run, it shall say that of the one given last.
 
 ## Choosing a run
 
@@ -31,7 +32,8 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 - [x] **BOARD-024**: While the chosen run is a must-stop change, the panel shall say so with the design's sentence.
 - [x] **BOARD-025**: The panel shall give the real length of a stay, also in a replay.
 - [x] **BOARD-026**: When the viewer chooses a run that the replay will play or has played, the replay shall go to the start of that run; when the chosen run is not one of the replay's, its panel shall be shown and the replay shall go on.
-- [x] **BOARD-027**: In the panel, an approval shall have ended as "Reviewed and approved" when Andrei reviewed the change, as "Approved without looking" when he did not, and as "Approved" when this is unknown.
+- [x] **BOARD-027**: An approval that was neither sent back nor turned down shall be called "Reviewed and approved" when Andrei reviewed the change, "Approved without looking" when he did not, and "Approved" when this is unknown, wherever the board says how it ended.
+- [x] **BOARD-028**: When the last approval in an approved attempt (PLAY-018) was never waited for (PLAY-012), the panel shall have a line for it after the attempt's last stay, with its place, how it ended (BOARD-027) and no length.
 
 ## How things stand
 
@@ -46,11 +48,12 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 ## For everyone
 
 - [x] **BOARD-040**: Everything the page offers, other than turning and moving the camera, shall be usable with a keyboard alone, with the focused control visibly marked.
-- [x] **BOARD-041**: While the floor is live, when a crate arrives at its run's present place or state, the page shall announce it once to screen readers in the words of BOARD-012, and shall announce nothing for stays it only travels through.
+- [x] **BOARD-041**: While the floor is live, when a crate arrives at its run's present place or state, the page shall announce it once to screen readers in the words of the design's table for that place and state, also while BOARD-016 applies, and shall announce nothing for stays it only travels through.
 - [x] **BOARD-042**: While the floor replays, the page shall announce no change of place or state to screen readers.
 - [x] **BOARD-043**: The page shall not scroll sideways on a screen 360 CSS pixels wide, nor when text is shown at twice its size on a screen 1280 CSS pixels wide.
 - [x] **BOARD-044**: The board and the scene shall show every text that comes from the run data as plain text, and none of it shall be read as HTML.
 - [x] **BOARD-045**: Text on the page shall have a contrast of at least 4.5 to 1 with its background.
+- [x] **BOARD-046**: While the floor is live, when playback begins to show a thumbs up (PLAY-034), the page shall announce once to screen readers the ticket's identifier, the name of the place and how the approval ended (BOARD-027), before any arrival (BOARD-041) announced at the same moment.
 
 ## Visits
 
