@@ -109,6 +109,8 @@ test('a click chooses, a drag does not, and the camera follows and returns', asy
 
 // @spec SCENE-031
 test('the camera stays above the floor and near it', async ({ page, isMobile }) => {
+  // a smaller picture is drawn faster where there is no graphics chip; the test measures only against its size
+  if (!isMobile) await page.setViewportSize({ width: 640, height: 400 });
   await open(page);
   await settled(page);
   const { width, height } = page.viewportSize()!;

@@ -26,46 +26,59 @@ const held = (page: Page) => page.evaluate(async () => {
 });
 const nothing = { local: [], session: [], cookies: '', databases: [], caches: [], files: [], workers: 0 };
 
-// @spec BOARD-051
-test('using the page saves nothing on the device', async ({ page, context, baseURL }) => {
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+// Controls are used with the keyboard: a click waits for several frames, which takes long where they are drawn slowly.
+const run = (page: Page) => page.locator('button[data-run="a"]');
+
+test.beforeEach(async ({ page, baseURL, isMobile }) => {
+  // a smaller picture is drawn faster where there is no graphics chip, and its size does not matter here
+  if (!isMobile) await page.setViewportSize({ width: 640, height: 400 });
   const runs = [reached('gate', { id: 'a', ticket: 'APP-1' }), shipped('b', 10), shipped('c', 30)];
   await page.route((url) => url.origin !== baseURL, (route) =>
     route.request().url().endsWith('/data/runs.json') ? route.fulfill({ json: { format: 1, sentAt: at(90), runs }, headers: { 'access-control-allow-origin': '*' } }) : route.abort());
-  const button = (name: string) => page.getByRole('button', { name, exact: true });
-  /** Everything there is to use, live and in a replay. */
-  const use = async () => {
-    await page.locator('button[data-run]').first().click();
-    await expect(page.locator('aside:visible')).toHaveCount(1);
-    await page.keyboard.press('Escape');
-    await button('How it works').click();
-    await button('Close the explanation').click();
-    await button('Replay').click();
-    await button('Pause').click();
-    await page.getByRole('slider').fill('5');
-    for (const speed of ['Half speed', '2 times speed', '4 times speed', '1 times speed']) await button(speed).click();
-    await button('Play').click();
-    await button('Live').click();
-  };
-
-  await page.goto('/');
-  await expect(page.locator('button[data-run="a"]')).toBeVisible();
-  await use();
-  await button('Busy day').click();
-  await expect(page.locator('button[data-run]').first()).toBeVisible();
-  await page.locator('button[data-run]').first().click();
-  await page.keyboard.press('Escape');
-  await button('Busy day').click();
-  await expect(page.locator('button[data-run="a"]')).toBeVisible();
-  expect(await held(page)).toEqual(nothing);
-
-  // leaving the page is a moment to save, too
-  await page.reload();
-  await expect(page.locator('button[data-run="a"]')).toBeVisible();
-  expect(await held(page)).toEqual(nothing);
-  expect(await context.cookies()).toEqual([]);
 });
 
-// What the test above does not do could still save something, so the code may not even name a means of storing.
+/** Looks now and after loading the page again, since leaving a page is a moment to save, too. */
+async function expectNothingSaved(page: Page) {
+  expect(await held(page)).toEqual(nothing);
+  await page.reload();
+  await expect(run(page)).toBeVisible();
+  expect(await held(page)).toEqual(nothing);
+  expect(await page.context().cookies()).toEqual([]);
+}
+
+// @spec BOARD-051
+test('a replay and its controls save nothing on the device', async ({ page }) => {
+  await page.goto('/');
+  await expect(run(page)).toBeVisible();
+  await button(page, 'Replay').press('Enter');
+  await button(page, 'Pause').press('Enter');
+  await page.getByRole('slider').fill('5');
+  for (const speed of ['Half speed', '2 times speed', '4 times speed', '1 times speed']) await button(page, speed).press('Enter');
+  await button(page, 'Play').press('Enter');
+  await button(page, 'Live').press('Enter');
+  await expectNothingSaved(page);
+});
+
+// @spec BOARD-051
+test('a chosen run, the explanation and the made-up day save nothing on the device', async ({ page }) => {
+  await page.goto('/');
+  await run(page).press('Enter');
+  await expect(page.locator('aside:visible')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await button(page, 'How it works').press('Enter');
+  await button(page, 'Close the explanation').press('Enter');
+  await button(page, 'Busy day').press('Enter');
+  await expect(run(page)).toHaveCount(0);
+  await page.locator('button[data-run]').first().press('Enter');
+  await expect(page.locator('aside:visible')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await button(page, 'Busy day').press('Enter');
+  await expect(run(page)).toBeVisible();
+  await expectNothingSaved(page);
+});
+
+// What the tests above do not do could still save something, so the code may not even name a means of storing.
 // @spec BOARD-051
 test("the page's code names no means of storing", () => {
   const root = fileURLToPath(new URL('..', import.meta.url));

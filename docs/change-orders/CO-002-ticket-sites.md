@@ -131,24 +131,26 @@ Written before the first deploy.
 ### Checks
 
 - Before the code was written, the unit tests of `HOST-004` (two) and `BOARD-006` failed, and those of `HOST-005` passed, as predicted. The browser tests were first run with the code in place.
-- The test of saved data was run against two deliberate faults in a copy outside the repository. A value written to local storage when the page opens, by code that hides the storage's name, fails the test that uses the page. One written when a place is explained, which that test never does, fails the search of the code.
+- The test of saved data was run against two deliberate faults in a copy outside the repository. A value written to local storage when the page opens, by code that hides the storage's name, fails the tests that use the page. One written when a place is explained, which the tests never do, fails the search of the code.
 - The live-site check passes on a build for `zzf-110` and on one for production, both served on the developer's machine.
 - The laptop browser tests also pass without a graphics chip.
 
 ### Surprises
 
+- **GitHub's machine was too slow for the first version of the new test.** It clicked through every control in one test and ran into the limit of 3 minutes twice, so nothing was deployed. It is now two tests, which use the keyboard, because a click waits for several drawn frames, and a smaller picture on the laptop size.
+- **The same machine is slower on some days.** The existing test "the camera stays above the floor and near it" also ran into its limit, even on the code that had passed the day before. It too now uses a smaller picture; what it checks is the same. This is a change to `e2e/floor.spec.ts` that its row above does not mention. ZZF-115 is about the speed of the tests as a whole.
 - None in the code: `sst.config.ts` already gave every stage an address and removed all but production.
 - `docs/change-orders/README.md` still said that a change is tried on dev. Two reviewers noticed; the sentence is corrected with this change order's row.
 
 ### Commits
 
-One commit on this branch besides the change order's own.
+Two commits on this branch besides the change order's own: the change, and the repair of its tests for GitHub's machine.
 
 ### Measurements
 
 | | |
 |---|---|
-| Tests before → after | unit 154 → 160, browser 36 → 40, live-site 3 → 3 |
-| Lines changed | +28 −9 (code), +134 −13 (workflow), +176 −17 (tests), +26 −18 (docs, without this file) |
+| Tests before → after | unit 154 → 160, browser 36 → 42, live-site 3 → 3 |
+| Lines changed | +28 −9 (code), +134 −13 (workflow), +191 −17 (tests), +26 −18 (docs, without this file) |
 | Agent time | not measured |
 | Deployed | the ticket's own site on push; production on merge |
