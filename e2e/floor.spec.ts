@@ -42,6 +42,18 @@ const settled = async (page: Page) => {
     return same;
   }, { intervals: [300], timeout: 60_000 }).toBe(true);
 };
+/**
+ * Stops the page's clock, which `page.clock.install()` has replaced, some time ahead of now. Without a graphics chip a
+ * picture takes longer to draw than a thumbs up stands, so by the real clock a test could miss it.
+ */
+const stopClock = async (page: Page) => page.clock.pauseAt(await page.evaluate(() => Date.now() + 30_000));
+/** Asks again and again, a second of the stopped clock later each time. */
+const bySeconds = async (page: Page, look: () => Promise<unknown>, expected: unknown) => {
+  await expect.poll(async () => {
+    await page.clock.fastForward(1000);
+    return look();
+  }, { timeout: 90_000, intervals: [100] }).toEqual(expected);
+};
 const apart = (a: { x: number; y: number; z: number }, b: typeof a) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const several = [reached('gate', { id: 'a', ticket: 'APP-1' }), reached('preview', { id: 'b', ticket: 'APP-2', status: 'waiting-approval' }), shipped('c', 30)];
 const wide = (page: Page) => page.viewportSize()!.width > page.viewportSize()!.height;
@@ -101,13 +113,14 @@ test('a person comes to a step that asks and goes when work goes on', async ({ p
 // @spec SCENE-019, SCENE-024, SCENE-025, PLAY-034, BOARD-016
 for (const [step, next, place] of [['change-order', 'build', 'intent-barrier'], ['preview', 'deploy-prod', 'behavior-barrier']] as const)
   test(`a thumbs up is in sight above ${place}`, async ({ page, factory }) => {
+    await page.clock.install();
     factory.send([reached(step, { id: 'a', ticket: 'APP-1', status: 'waiting-approval' })]);
     await open(page);
     await settled(page);
+    await stopClock(page);
     const after = reached(next, { id: 'a', ticket: 'APP-1' });
     const minute = step === 'preview' ? 50 : 10;
     factory.send([{ ...after, waits: [...after.waits.filter((w) => w.step !== step), looked(step, minute + 4, minute + 10, false)] }]);
-    // All in one look: a thumbs up is gone after four seconds, in which a slow machine draws a few times only.
     const look = () => page.evaluate((at) => {
       const thumb = window.floorView!().thumbs[at];
       if (!thumb || thumb.size < 0.9) return 'not yet';
@@ -124,8 +137,8 @@ for (const [step, next, place] of [['change-order', 'build', 'intent-barrier'], 
         }).map((e) => e.textContent),
       };
     }, place);
-    await expect.poll(look, { timeout: 30_000, intervals: [100] }).toEqual({ reviewed: false, inside: true, words: 'Approved without looking', inFront: [] });
-    await expect.poll(async () => Object.keys((await view(page)).thumbs), { timeout: 30_000 }).toEqual([]);
+    await bySeconds(page, look, { reviewed: false, inside: true, words: 'Approved without looking', inFront: [] });
+    await bySeconds(page, async () => Object.keys((await view(page)).thumbs), []);
   });
 
 // Pins board § The page: where a panel stands on a tall screen. The first phone has the browser's bars, the second has none.
@@ -134,12 +147,14 @@ for (const panel of ['a ticket', 'How it works'] as const)
   for (const size of [{ width: 390, height: 664 }, { width: 390, height: 844 }, { width: 820, height: 1180 }])
     test(`a thumbs up stays above the open panel of ${panel} on a screen of ${size.width} by ${size.height}, or only the words are there`, async ({ page, factory }) => {
       test.skip(wide(page), 'once is enough: the sizes are its own');
+      await page.clock.install();
       await page.setViewportSize(size);
       factory.send([reached('change-order', { id: 'a', ticket: 'APP-1', status: 'waiting-approval' })]);
       await open(page);
       await (panel === 'a ticket' ? entry(page, 'a') : page.getByRole('button', { name: panel })).click();
       await expect(page.locator('.sheet:visible')).toHaveCount(1);
       await settled(page);
+      await stopClock(page);
       factory.send([reached('build', { id: 'a', ticket: 'APP-1' })]);
       const look = () => page.evaluate(() => {
         if (document.querySelector('button[data-run="a"] small')!.textContent !== 'Approved') return 'not yet';
@@ -151,24 +166,25 @@ for (const panel of ['a ticket', 'How it works'] as const)
         return thumb.top >= top - 1 && thumb.bottom <= bottom + 1 && thumb.left >= -1 && thumb.right <= innerWidth + 1 ? 'inside' : 'covered';
       });
       const expected = panel === 'How it works' && size.height === 664 ? 'only the words' : 'inside';
-      await expect.poll(look, { timeout: 30_000, intervals: [100] }).toBe(expected);
+      await bySeconds(page, look, expected);
     });
 
 // @spec SCENE-025, SCENE-026, BOARD-016
 for (const size of [{ width: 844, height: 390 }, { width: 568, height: 320 }])
   test(`a phone held sideways, ${size.width} wide, shows a thumbs up inside the free part or only the words`, async ({ page, factory }) => {
+    await page.clock.install();
     await page.setViewportSize(size);
     factory.send([reached('change-order', { id: 'a', ticket: 'APP-1', status: 'waiting-approval' })]);
     await open(page);
     await settled(page);
+    await stopClock(page);
     factory.send([reached('build', { id: 'a', ticket: 'APP-1' })]);
-    await expect.poll(async () => page.evaluate(() => document.querySelector('button[data-run="a"] small')!.textContent), { timeout: 30_000, intervals: [100] }).toBe('Approved');
-    await expect.poll(async () => page.evaluate(() => {
+    await bySeconds(page, () => page.evaluate(() => {
       const [header, footer] = ['header', 'footer'].map((s) => document.querySelector(s)!.getBoundingClientRect());
       const thumb = window.floorView!().thumbs['intent-barrier'];
-      if (footer!.top - header!.bottom < 60) return thumb === undefined;
-      return !!thumb && thumb.size > 0.9 && thumb.top >= header!.bottom - 1 && thumb.bottom <= footer!.top + 1;
-    }), { timeout: 3_000, intervals: [100] }).toBe(true);
+      const inside = !!thumb && thumb.size > 0.9 && thumb.top >= header!.bottom - 1 && thumb.bottom <= footer!.top + 1;
+      return [document.querySelector('button[data-run="a"] small')!.textContent, footer!.top - header!.bottom < 60 ? thumb === undefined : inside];
+    }), ['Approved', true]);
   });
 
 // @spec SCENE-030
