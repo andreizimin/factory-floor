@@ -4,7 +4,7 @@ import { at, attempt, feed, ms, reached, run, shipped, wait } from '../testing/r
 import type { FeedView } from '../feed/feed';
 import type { Outcome, Run } from '../feed/format';
 import { Playback, type Where } from '../playback/playback';
-import { PLACES } from '../playback/stays';
+import { PLACES, type Place } from '../playback/stays';
 import { Board, type Actions } from './board';
 import { entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, whereabouts } from './words';
 
@@ -151,13 +151,18 @@ describe('the board', () => {
   let root: HTMLElement;
   let actions: { [K in keyof Actions]: ReturnType<typeof vi.fn> };
   let board: Board;
+  /** Whether the screen has no room for the list of steps beside a panel. */
+  let small = false;
   const make = (madeUpDay = false, stage: string | null = null) => {
     document.body.innerHTML = '<div id="page"></div>';
     root = document.querySelector('#page')!;
     actions = { choose: vi.fn(), pause: vi.fn(), resume: vi.fn(), seek: vi.fn(), speed: vi.fn(), seekRun: vi.fn(), madeUpDay: vi.fn() };
-    board = new Board(root, { actions: actions as unknown as Actions, madeUpDay, stage, color: () => 'rgb(1, 2, 3)' });
+    board = new Board(root, { actions: actions as unknown as Actions, madeUpDay, stage, small: () => small, color: () => 'rgb(1, 2, 3)' });
   };
-  beforeEach(() => make());
+  beforeEach(() => {
+    small = false;
+    make();
+  });
   const show = (runs: Run[], now = ms(95), act: (p: Playback) => void = () => {}) => {
     const { p, f } = live(runs, now);
     act(p);
@@ -237,8 +242,8 @@ describe('the board', () => {
     bar.dispatchEvent(new Event('input', { bubbles: true }));
     expect(actions.seek).toHaveBeenCalledWith(7);
   });
-  // @spec BOARD-003, BOARD-004
-  it('explains every place, and opens at the one asked for', () => {
+  // @spec BOARD-003
+  it('explains every place', () => {
     show(several);
     const how = () => [...root.querySelectorAll('[data-how]')].filter(visible).map((e) => e.getAttribute('data-how'));
     expect(how()).toEqual([]);
@@ -246,9 +251,144 @@ describe('the board', () => {
     expect(how()).toEqual(PLACES);
     button(/^Close/)!.click();
     expect(how()).toEqual([]);
-    board.explain('gate');
-    expect(how()).toEqual(PLACES);
-    expect(document.activeElement!.closest('[data-how]')!.getAttribute('data-how')).toBe('gate');
+  });
+
+  const steps = () => button(/^Steps$/)!;
+  const listed = () => [...root.querySelectorAll<HTMLElement>('button[data-step]')].filter(visible);
+  const step = (place: Place) => root.querySelector<HTMLElement>(`button[data-step="${place}"]`)!;
+  const marked = () => [...root.querySelectorAll('button[data-step][aria-current=true]')].map((e) => e.getAttribute('data-step'));
+  const stepPanel = () => [...root.querySelectorAll<HTMLElement>('aside.step')].find(visible);
+  const howIsOpen = () => [...root.querySelectorAll('[data-how]')].some(visible);
+  // Pins playback § Places: the list has playback's places in playback's order.
+  // @spec BOARD-060
+  it('lists the steps in their order, behind a button', () => {
+    show(several);
+    expect([steps().getAttribute('aria-expanded'), listed()]).toEqual(['false', []]);
+    steps().click();
+    expect(steps().getAttribute('aria-expanded')).toBe('true');
+    expect(listed().map((e) => [e.getAttribute('data-step'), e.textContent])).toEqual(PLACES.map((p) => [p, PLACE_NAMES[p]]));
+    steps().click();
+    expect([steps().getAttribute('aria-expanded'), listed()]).toEqual(['false', []]);
+  });
+  // @spec BOARD-061, BOARD-062, BOARD-020
+  it('has one step or one run chosen, never both', () => {
+    show(several);
+    entry('a').click();
+    steps().click();
+    step('gate').click();
+    expect([board.chosen, board.step, marked(), panel()]).toEqual([null, 'gate', ['gate'], stepPanel()]);
+    expect(stepPanel()!.querySelector('h2')!.textContent).toBe(PLACE_NAMES.gate);
+    expect(stepPanel()!.textContent).toContain(HOW.gate);
+    step('intent-barrier').click();
+    expect([board.step, marked()]).toEqual(['intent-barrier', ['intent-barrier']]);
+    expect(stepPanel()!.textContent).toContain(HOW['intent-barrier']);
+    expect(stepPanel()!.textContent).not.toContain(HOW.gate);
+    entry('b').click();
+    expect([board.chosen, board.step, marked(), stepPanel()]).toEqual(['b', null, [], undefined]);
+  });
+  // @spec BOARD-061
+  it('asks for a chosen step anew when it is chosen again', () => {
+    show(several);
+    board.chooseStep('gate');
+    const before = board.choice;
+    board.chooseStep('gate');
+    expect(board.step).toBe('gate');
+    expect(board.choice).not.toBe(before);
+    const asked = board.choice;
+    show(several, ms(96));
+    expect(board.choice).toBe(asked);
+  });
+  // @spec BOARD-004, BOARD-062
+  it('chooses the step whose name was clicked in the scene, in place of the long explanation', () => {
+    show(several);
+    button(/^How it works$/)!.click();
+    board.chooseStep('preview');
+    expect([board.step, howIsOpen(), !!stepPanel()]).toEqual(['preview', false, true]);
+  });
+  // @spec BOARD-061
+  it('keeps a chosen step through the made-up day', () => {
+    make(true);
+    show(several);
+    board.chooseStep('build');
+    button(/busy day/i)!.click();
+    button(/busy day/i)!.click();
+    expect([board.step, !!stepPanel()]).toEqual(['build', true]);
+  });
+  // @spec BOARD-063
+  it('lets a step go by its panel, and closes one thing at a time with Escape', () => {
+    show(several);
+    steps().click();
+    step('gate').click();
+    stepPanel()!.querySelector<HTMLElement>('button.close')!.click();
+    expect([board.step, stepPanel(), listed().length]).toEqual([null, undefined, 10]);
+    step('gate').click();
+    button(/^How it works$/)!.click();
+    const now = () => [howIsOpen(), board.step, listed().length];
+    const seen = [now()];
+    for (let i = 0; i < 3; i++) {
+      escape();
+      seen.push(now());
+    }
+    expect(seen).toEqual([[true, 'gate', 10], [false, 'gate', 10], [false, null, 10], [false, null, 0]]);
+  });
+  // @spec BOARD-063, BOARD-064
+  it('hides a list that lies over a panel before what is under it', () => {
+    small = true;
+    show(several);
+    entry('a').click();
+    steps().click();
+    expect([listed().length, board.chosen]).toEqual([10, 'a']);
+    escape();
+    expect([listed().length, board.chosen]).toEqual([0, 'a']);
+    escape();
+    expect(board.chosen).toBeNull();
+  });
+  // @spec BOARD-004, BOARD-064
+  it('hides the list on a small screen when anything is chosen, and keeps it on a wide one', () => {
+    const ways = [() => step('gate').click(), () => board.chooseStep('gate'), () => entry('a').click(), () => board.chooseRun('b'), () => button(/^How it works$/)!.click()];
+    for (small of [true, false]) {
+      for (const way of ways) {
+        make();
+        show(several);
+        steps().click();
+        way();
+        expect(listed()).toHaveLength(small ? 0 : 10);
+      }
+    }
+  });
+  // @spec BOARD-064
+  it('hides the list when the screen becomes small under something chosen', () => {
+    for (const [choose, left] of [[() => {}, 10], [() => step('gate').click(), 0], [() => entry('a').click(), 0], [() => button(/^How it works$/)!.click(), 0]] as const) {
+      small = false;
+      make();
+      show(several);
+      steps().click();
+      choose();
+      small = true;
+      board.reshaped();
+      expect(listed()).toHaveLength(left);
+    }
+  });
+  // @spec BOARD-066
+  it('never leaves the focus on something hidden', () => {
+    show(several);
+    steps().click();
+    step('gate').focus();
+    step('gate').click();
+    expect(document.activeElement).toBe(step('gate'));
+    stepPanel()!.querySelector<HTMLElement>('button.close')!.focus();
+    escape();
+    expect(document.activeElement).toBe(step('gate'));
+    escape();
+    expect(document.activeElement).toBe(steps());
+
+    small = true;
+    steps().click();
+    step('build').focus();
+    step('build').click();
+    expect(document.activeElement).toBe(stepPanel());
+    escape();
+    expect(document.activeElement).toBe(steps());
   });
   // @spec BOARD-005
   it('offers the made-up day only where it exists', () => {

@@ -33,6 +33,8 @@ Most of the time no run is open. The floor then replays recent runs from the sam
 
 A list beside the picture names each ticket and says in a few words where it is. Choosing a ticket follows its crate and shows its steps and how long each took. The list carries everything the picture says, so the page can also be used without seeing the picture or on a device that cannot draw it.
 
+A second list names the steps of the line in their order. Choosing one shows its machine from close by and says in a sentence what it does, so that nobody has to steer the camera to look around.
+
 ## Target Users
 
 - **Andrei.** Glances at the floor to see what is moving and what waits for him, on a phone or a desktop.
@@ -67,8 +69,8 @@ flowchart LR
     FE --> P[playback]
     P --> S[scene]
     P --> B[board]
-    B -->|chosen run| S
-    S -->|chosen crate| B
+    B -->|chosen run or step| S
+    S -->|chosen crate or step| B
 ```
 
 Five components, each a leaf design under `docs/intent/`:
@@ -78,7 +80,7 @@ Five components, each a leaf design under `docs/intent/`:
 | `feed` | FEED | Fetching the public file, checking that it can be used, and what the page does when it is late, missing or in a format it does not know. |
 | `playback` | PLAY | What the floor shows at any moment: where each run is, how it gets from one step to the next, and when and how past runs are replayed. |
 | `scene` | SCENE | The 3D picture: the line, the machines, the crates, the light and the camera. |
-| `board` | BOARD | The page around the picture: the list of tickets, a ticket's panel, the replay's controls and all wording. |
+| `board` | BOARD | The page around the picture: the list of tickets, a ticket's panel, the list of steps, a step's panel, the replay's controls and all wording. |
 | `hosting` | HOST | The AWS setup of the page, where the factory puts the file, and what the factory's access may do. |
 
 `playback` knows nothing of 3D. It turns runs and a moment into positions and states, which `scene` draws and `board` puts into words, so that the two cannot disagree.

@@ -7,6 +7,8 @@ import { AMBER, positionOf, RED, rocketLook, type PlaceLook } from './look';
 /** `work` goes from 0 (still) to 1 (at work); `rocket` is seconds since it left. */
 type Move = (time: number, work: number, scan: PlaceLook['scan'], rocket: number | null) => void;
 export interface Machine {
+  /** The room it takes on the floor, whichever way its arm stands. */
+  room: T.Box3;
   move: Move;
   /** Sets the lamp and, at a barrier, the arm; `pulse` goes from 0 to 1. */
   signal(look: PlaceLook, trouble: boolean, busy: boolean, pulse: number, soft: number): void;
@@ -211,6 +213,11 @@ const BUILDERS: Record<Exclude<Place, 'intent-barrier' | 'behavior-barrier'>, [n
   }],
 };
 
+function roomOf(g: T.Group): T.Box3 {
+  g.updateWorldMatrix(true, true);
+  return new T.Box3().setFromObject(g, true);
+}
+
 function barrier(scene: T.Scene, place: 'intent-barrier' | 'behavior-barrier'): Machine {
   const p = positionOf(place);
   const g = group(scene, p.x + (place === 'intent-barrier' ? 1.05 : -1.05), 0, p.z - 1.35);
@@ -223,7 +230,13 @@ function barrier(scene: T.Scene, place: 'intent-barrier' | 'behavior-barrier'): 
   light.position.set(0, 2.4, 0.8);
   g.add(light);
   let open = 1;
+  const room = new T.Box3();
+  for (const angle of [0, -1.3]) {
+    arm.rotation.x = angle;
+    room.union(roomOf(g));
+  }
   return {
+    room,
     move: () => {},
     signal: (look, _trouble, _busy, pulse, soft) => {
       open += ((look.barrierDown ? 0 : 1) - open) * soft;
@@ -239,5 +252,7 @@ export function buildMachine(scene: T.Scene, place: Place): Machine {
   if (place === 'intent-barrier' || place === 'behavior-barrier') return barrier(scene, place);
   const [width, build] = BUILDERS[place];
   const { g, signal } = base(scene, place, width);
-  return { move: build(g), signal };
+  const move = build(g);
+  move(0, 0, 'off', null);
+  return { room: roomOf(g), move, signal };
 }

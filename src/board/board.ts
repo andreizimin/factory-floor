@@ -40,6 +40,9 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.fl
 // @spec BOARD-001, BOARD-002, BOARD-005, BOARD-006, BOARD-040
 export class Board {
   private run: string | null = null;
+  private place: Place | null = null;
+  /** Counts what the viewer chooses and lets go, so that the same step chosen again is a new choice. */
+  private choices = 0;
   private last: { feed: FeedView; floor: Floor; now: number } | null = null;
   private readonly items = new Map<string, HTMLButtonElement>();
   /** Where the screen reader last heard each run to be; null when that has to be learned without speaking. */
@@ -62,14 +65,20 @@ export class Board {
   private readonly how = el('section', { class: 'sheet how', hidden: true, 'aria-label': 'How it works' },
     el('button', { class: 'close', text: '×', 'aria-label': 'Close the explanation', click: () => this.closeHow() }),
     el('h2', { text: 'How it works' }),
-    ...PLACES.map((p) => el('div', { 'data-how': p, tabindex: '-1' }, el('h3', { text: PLACE_NAMES[p] }), el('p', { text: HOW[p] }))));
+    ...PLACES.map((p) => el('div', { 'data-how': p }, el('h3', { text: PLACE_NAMES[p] }), el('p', { text: HOW[p] }))));
   private readonly howButton = el('button', { text: 'How it works', class: 'plain', click: () => this.openHow() });
+  private readonly stepItems = PLACES.map((p) => el('button', { text: PLACE_NAMES[p], 'data-step': p, click: () => this.chooseStep(p) }));
+  private readonly steps = el('nav', { id: 'steps', class: 'steps', hidden: true, 'aria-label': 'Steps' }, el('ol', {}, ...this.stepItems.map((b) => el('li', {}, b))));
+  private readonly stepsButton = el('button', { text: 'Steps', class: 'plain steps-button', 'aria-expanded': 'false', 'aria-controls': 'steps', click: () => (this.steps.hidden ? this.showSteps() : this.hideSteps()) });
+  private readonly stepName = el('h2', { id: 'step-name' });
+  private readonly stepText = el('p');
+  private readonly stepPanel = el('aside', { class: 'sheet step', hidden: true, tabindex: '-1', 'aria-labelledby': 'step-name' }, el('button', { class: 'close', text: '×', 'aria-label': 'Close the step', click: () => this.letGo() }), this.stepName, this.stepText);
   private readonly spoken = el('p', { class: 'spoken', 'aria-live': 'polite' });
   private readonly footer = el('footer');
   private readonly actions: Actions;
   private shownRun = '';
 
-  constructor(private readonly root: HTMLElement, private readonly o: { actions: Actions; madeUpDay: boolean; stage: string | null; color: (project: string) => string }) {
+  constructor(private readonly root: HTMLElement, private readonly o: { actions: Actions; madeUpDay: boolean; stage: string | null; small: () => boolean; color: (project: string) => string }) {
     this.actions = o.actions;
     this.bar.addEventListener('input', () => this.actions.seek(Number(this.bar.value)));
     const buttons = el('div', { class: 'buttons' }, this.howButton);
@@ -88,18 +97,18 @@ export class Board {
       this.footer.append(notice);
     }
     this.offerReplay([], 'waiting');
+    this.reshaped();
     buttons.append(el('div', {}, el('div', { class: 'choice', role: 'group', 'aria-label': 'What the floor shows' }, this.live, this.replay), this.noReplay));
     this.footer.append(this.list, this.controls);
     const name = el('div', { class: 'name' }, el('h1', { text: 'Factory floor' }));
     if (o.stage) name.append(el('span', { text: o.stage, 'data-stage': '' }));
     root.append(
       el('header', {}, el('div', { class: 'title' }, name, el('p', { text: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval." })), buttons),
-      this.how, this.panel, this.footer, this.spoken,
+      this.stepsButton, this.steps, this.how, this.panel, this.stepPanel, this.footer, this.spoken,
     );
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !root.isConnected) return;
-      if (!this.how.hidden) this.closeHow();
-      else this.letGo();
+      this.closeTop();
     });
   }
 
@@ -107,8 +116,15 @@ export class Board {
   get covered(): number {
     return this.footer.offsetHeight;
   }
-  get panelHeight(): number {
-    return this.panel.offsetHeight;
+  /** Where the panel of the chosen run or step stands, if there is one. */
+  get openPanel(): DOMRect | null {
+    const open = [this.panel, this.stepPanel].find((p) => !p.hidden);
+    return open?.getBoundingClientRect() ?? null;
+  }
+  /** How far the list of steps reaches into the picture; on a small screen it only lies over it for a moment. */
+  // @spec SCENE-038
+  get stepsReach(): number {
+    return this.steps.hidden || this.o.small() ? 0 : this.steps.getBoundingClientRect().right;
   }
 
   show(feed: FeedView, floor: Floor, now: number): void {
@@ -192,30 +208,97 @@ export class Board {
   get chosen(): string | null {
     return this.run;
   }
+  /** The step the viewer has chosen; never together with a run. */
+  get step(): Place | null {
+    return this.place;
+  }
+  get choice(): number {
+    return this.choices;
+  }
   // @spec BOARD-020, BOARD-021, BOARD-026
   chooseRun(id: string): void {
     if (this.run === id) return this.letGo();
-    this.run = id;
+    this.choose(id, null);
     if (this.last?.floor.mode === 'replay') this.actions.seekRun(id);
-    this.refresh();
   }
-  // @spec BOARD-021, BOARD-022
-  private letGo(): void {
-    if (!this.run) return;
-    const item = this.items.get(this.run);
-    const inPanel = this.panel.contains(document.activeElement);
-    this.run = null;
+  // @spec BOARD-004, BOARD-061, BOARD-062
+  chooseStep(place: Place): void {
+    this.closeHow();
+    this.choose(null, place);
+  }
+  private choose(run: string | null, place: Place | null): void {
+    [this.run, this.place] = [run, place];
+    this.choices++;
     this.refresh();
-    if (inPanel) item?.focus();
+    this.makeWay();
+  }
+  // @spec BOARD-021, BOARD-022, BOARD-063, BOARD-066
+  private letGo(): void {
+    if (!this.run && !this.place) return;
+    const { run, place } = this;
+    const inPanel = [this.panel, this.stepPanel].some((p) => p.contains(document.activeElement));
+    this.choose(null, null);
+    if (!inPanel) return;
+    if (run) this.items.get(run)?.focus();
+    else (this.steps.hidden ? this.stepsButton : this.stepItems[PLACES.indexOf(place!)]!).focus();
   }
   private refresh(): void {
     for (const [id, item] of this.items) press(item, id === this.run);
     this.showPanel();
+    this.showStep();
   }
-  /** Drops what it knows, as if the page had just been opened. */
+  /** Drops what it knows about the runs, as if the page had just been opened. */
   private forget(): void {
-    this.letGo();
+    if (this.run) this.letGo();
     this.heard = null;
+  }
+
+  private showStep(): void {
+    PLACES.forEach((p, i) => (p === this.place ? this.stepItems[i]!.setAttribute('aria-current', 'true') : this.stepItems[i]!.removeAttribute('aria-current')));
+    this.stepPanel.hidden = !this.place;
+    say(this.stepName, this.place ? PLACE_NAMES[this.place] : '');
+    say(this.stepText, this.place ? HOW[this.place] : '');
+    this.putStepsFirst();
+  }
+  /** On a low screen the styles leave out what the steps need the room of. */
+  // @spec BOARD-067
+  private putStepsFirst(): void {
+    this.root.classList.toggle('steps-first', !this.steps.hidden || !!this.place);
+    this.root.classList.toggle('steps-open', !this.steps.hidden);
+  }
+  // @spec BOARD-060
+  private showSteps(): void {
+    this.steps.hidden = false;
+    this.stepsButton.setAttribute('aria-expanded', 'true');
+    this.putStepsFirst();
+  }
+  // @spec BOARD-066
+  private hideSteps(): void {
+    const inside = this.steps.contains(document.activeElement);
+    this.steps.hidden = true;
+    this.stepsButton.setAttribute('aria-expanded', 'false');
+    this.putStepsFirst();
+    if (inside) (this.place ? this.stepPanel : this.stepsButton).focus();
+  }
+  /** The list of steps makes way where there is no room for it beside what the viewer looks at. */
+  // @spec BOARD-064
+  private makeWay(): void {
+    if (this.o.small() && !this.steps.hidden && (this.run || this.place || !this.how.hidden)) this.hideSteps();
+  }
+  /** To be called when `small` may have changed. */
+  // @spec BOARD-064
+  reshaped(): void {
+    this.root.classList.toggle('small', this.o.small());
+    this.makeWay();
+  }
+  /** Closes what lies on top. */
+  // @spec BOARD-063
+  private closeTop(): void {
+    const chosen = this.run || this.place;
+    if (!this.how.hidden) this.closeHow();
+    else if (chosen && !this.steps.hidden && this.o.small()) this.hideSteps();
+    else if (chosen) this.letGo();
+    else if (!this.steps.hidden) this.hideSteps();
   }
 
   // @spec BOARD-023, BOARD-024
@@ -245,18 +328,12 @@ export class Board {
   private openHow(): void {
     this.how.hidden = false;
     this.how.querySelector<HTMLElement>('button')!.focus();
+    this.makeWay();
   }
   private closeHow(): void {
     const inside = this.how.contains(document.activeElement);
     this.how.hidden = true;
     if (inside) this.howButton.focus();
-  }
-  // @spec BOARD-004
-  explain(place: Place): void {
-    this.how.hidden = false;
-    const part = this.how.querySelector<HTMLElement>(`[data-how="${place}"]`)!;
-    part.scrollIntoView?.({ block: 'center' });
-    part.focus();
   }
   // @spec BOARD-034
   cannotDraw(): void {

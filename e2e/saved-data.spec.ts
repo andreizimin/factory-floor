@@ -61,13 +61,17 @@ test('a replay and its controls save nothing on the device', async ({ page }) =>
 });
 
 // @spec BOARD-051
-test('a chosen run, the explanation and the made-up day save nothing on the device', async ({ page }) => {
+test('a chosen run or step, the explanation and the made-up day save nothing on the device', async ({ page }) => {
   await page.goto('/');
   await run(page).press('Enter');
   await expect(page.locator('aside:visible')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await button(page, 'How it works').press('Enter');
   await button(page, 'Close the explanation').press('Enter');
+  await button(page, 'Steps').press('Enter');
+  await page.locator('button[data-step="gate"]').press('Enter');
+  await expect(page.locator('aside.step')).toBeVisible();
+  await button(page, 'Close the step').press('Enter');
   await button(page, 'Busy day').press('Enter');
   await expect(run(page)).toHaveCount(0);
   await page.locator('button[data-run]').first().press('Enter');

@@ -7,7 +7,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 500 1rem/1.35 
 #view canvas { display: block; }
 h1, h2, h3, p { margin: 0; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; min-height: 2.75rem; min-width: 2.75rem; border-radius: 0.45rem; }
-:focus-visible, [data-how]:focus { outline: 3px solid var(--sun); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
 
 #names { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #names span { position: absolute; left: 0; top: 0; white-space: nowrap; border-radius: 0.3rem; visibility: hidden; }
@@ -54,8 +54,8 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
 .sheet h3 { font-size: 1.05rem; }
 .sheet p { color: #34565a; overflow-wrap: anywhere; }
 .sheet .must-stop { color: #a81f0c; font-weight: 600; margin-top: 0.4rem; }
-.sheet [data-how] { margin-top: 0.6rem; border-radius: 0.3rem; }
-.sheet :focus-visible, .sheet [data-how]:focus { outline-color: #c42410; }
+.sheet [data-how] { margin-top: 0.6rem; }
+.sheet:focus-visible, .sheet :focus-visible { outline-color: #c42410; }
 .close { position: absolute; right: 0.25rem; top: 0.25rem; font-size: 1.5rem; line-height: 1; }
 .sheet ol { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; grid-template-columns: 1fr auto auto; column-gap: 0.75rem; }
 .sheet li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: 0.2rem 0; border-top: 1px solid #0a323722; }
@@ -63,9 +63,26 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
 .sheet .now { font-weight: 700; }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+/* The list of steps: under its button, on a wide screen down to the footer, on a small one over whatever is there. */
+.steps-button { position: fixed; z-index: 2; left: var(--edge); top: calc(var(--top, 6rem) + 0.75rem); }
+.steps-button[aria-expanded='true'] { background: var(--ink); color: var(--deep); }
+.steps { position: fixed; z-index: 4; left: var(--edge); top: calc(var(--top, 6rem) + 4rem); width: min(15rem, calc(100% - 2 * var(--edge))); max-height: calc(100% - var(--top, 6rem) - var(--bottom, 10rem) - 4.75rem); overflow-y: auto; background: var(--deep); border-radius: 0.75rem; padding: 0.35rem; }
+.small .steps { max-height: calc(100% - var(--top, 6rem) - 4.75rem); }
+.steps ol { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+.steps button { width: 100%; padding: 0.35rem 0.7rem; text-align: left; font-weight: 600; display: flex; align-items: center; gap: 0.6rem; }
+.steps button::before { counter-increment: step; content: counter(step); min-width: 1.2rem; text-align: right; color: var(--soft); }
+.steps button:hover { background: var(--card); }
+.steps button[aria-current] { background: var(--sun); color: var(--deep); }
+.steps button[aria-current]::before { color: inherit; }
+.steps button:focus-visible { outline-offset: -3px; }
+.steps button[aria-current]:focus-visible { outline-color: var(--deep); }
+.step p { margin-top: 0.35rem; }
+
 /* Without the picture the board has the whole page. */
-.no-3d footer { position: static; max-height: none; min-height: 100%; padding-top: calc(var(--top, 6rem) + 0.75rem); }
+.no-3d footer { position: static; max-height: none; min-height: 100%; padding-top: calc(var(--top, 6rem) + 4rem); }
 .no-3d .list { flex-wrap: wrap; }
+.no-3d .steps { max-height: calc(100% - var(--top, 6rem) - 4.75rem); }
+.no-3d.steps-open:not(.small) footer { padding-left: calc(15rem + 2 * var(--edge)); }
 
 @media (max-width: 44rem) {
   h1 { font-size: 1.5rem; }
@@ -76,4 +93,12 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
 }
 @media (max-aspect-ratio: 1) {
   aside.sheet { top: auto; max-height: 36%; }
+}
+/* There the footer is the page itself, so the panel stands at the lower edge of the screen. */
+.no-3d .step.sheet { top: auto; bottom: 0.75rem; max-height: calc(100% - var(--top, 6rem) - 4.75rem); }
+/* A phone held sideways has room for the step or for the tickets, not for both. */
+@media (max-height: 29.99rem) {
+  .steps-first:not(.no-3d) :is(.title p, .list, .controls) { display: none; }
+  .steps-first:not(.no-3d) .title { flex-basis: auto; }
+  .step.sheet { max-height: calc(100% - var(--top, 6rem) - var(--bottom, 10rem) - 1.5rem); }
 }

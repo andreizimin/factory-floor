@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { feed, ms, reached, run } from '../testing/runs';
 import { Playback, type Crate, type Floor, type Where } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
-import { AMBER, Colors, crateLook, placeLook, positionOf, RED, rocketLook } from './look';
+import { AMBER, Colors, crateLook, distanceFor, placeLook, positionOf, RED, rocketLook } from './look';
 import { placeNames, type Name } from './names';
 import { EFFECTS, Smooth } from './smooth';
 
@@ -130,6 +130,30 @@ describe('colors', () => {
     for (let i = 0; i < 12; i++) colors.of(`more-${i}`);
     expect(projects.map((p) => colors.of(p))).toEqual(given);
     for (const c of given) for (const signal of [AMBER, RED]) expect(c !== signal && apart(hue(c), hue(signal)) > 10).toBe(true);
+  });
+});
+
+describe('the distance of the camera', () => {
+  const cube = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => ({ x, y, z }))));
+  const screen = { height: 800, fov: 32 };
+  /** Half of the width and height, in pixels, that the points take on the screen, seen along z from a distance. */
+  const taken = (points: typeof cube, distance: number) => {
+    const scale = screen.height / 2 / Math.tan((screen.fov * Math.PI) / 360);
+    return [Math.max(...points.map((p) => (Math.abs(p.x) * scale) / (distance - p.z))), Math.max(...points.map((p) => (Math.abs(p.y) * scale) / (distance - p.z)))];
+  };
+  // @spec SCENE-037, SCENE-038
+  it('is the smallest at which everything fits into the free part', () => {
+    for (const free of [{ width: 900, height: 500 }, { width: 200, height: 500 }, { width: 900, height: 90 }]) {
+      const d = distanceFor(cube, free, screen);
+      const [x, y] = taken(cube, d);
+      expect(x).toBeLessThanOrEqual(free.width / 2 + 0.01);
+      expect(y).toBeLessThanOrEqual(free.height / 2 + 0.01);
+      expect(Math.max(x! / (free.width / 2), y! / (free.height / 2))).toBeCloseTo(1, 3);
+    }
+  });
+  // @spec SCENE-037
+  it('stays a number when nothing is free', () => {
+    expect(Number.isFinite(distanceFor(cube, { width: 0, height: -20 }, screen))).toBe(true);
   });
 });
 

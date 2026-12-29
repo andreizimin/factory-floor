@@ -4,10 +4,10 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 
 ## The page
 
-- [x] **BOARD-001**: The page shall show the title "Factory floor", the design's sentence for visitors, a choice between Live and Replay, the list of tickets, and the line that says how things stand (BOARD-030).
-- [x] **BOARD-002**: While the floor replays, the page shall show controls for everything PLAY-044 lets the viewer do.
+- [x] **BOARD-001**: The page shall show the title "Factory floor", the design's sentence for visitors, a choice between Live and Replay, the list of tickets, and the line that says how things stand (BOARD-030), except for what BOARD-067 leaves out on a low screen.
+- [x] **BOARD-002**: While the floor replays, the page shall show controls for everything PLAY-044 lets the viewer do, except while BOARD-067 leaves them out on a low screen.
 - [x] **BOARD-003**: The page shall offer "How it works", which explains each of the ten places on the line in one sentence.
-- [x] **BOARD-004**: When the scene asks for a place to be explained, the board shall open "How it works" at that place.
+- [x] **BOARD-004**: When the scene reports that a place's name was clicked or tapped, the board shall choose that step as when the viewer chooses it in the list of steps (BOARD-061, BOARD-064).
 - [x] **BOARD-005**: Where the page is built for a stage other than `production`, the page shall offer a switch to the made-up day and shall say, while it is on, that everything shown is made up.
 - [x] **BOARD-006**: Where the page is built for a stage other than `production`, the page shall show the stage's name (HOST-004) in capitals as a marker beside its title; where it is built for `production`, it shall show no marker.
 - [x] **BOARD-007**: While none of the page's runs has ended, the page shall show Replay as unavailable, to screen readers too, and keep it reachable with the keyboard; and unless the feed's state is `waiting`, it shall show "Nothing to replay yet" under the choice between Live and Replay and give these words to screen readers as the button's description.
@@ -23,13 +23,24 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 
 ## Choosing a run
 
-- [x] **BOARD-020**: When the viewer chooses an entry of the list, or the scene reports a chosen crate, that one run shall be chosen, whichever other runs its ticket has, and any other shall be let go.
-- [x] **BOARD-021**: When the viewer chooses the chosen entry or crate again, closes the panel or presses Escape, the run shall be let go.
+- [x] **BOARD-020**: When the viewer chooses an entry of the list, or the scene reports a chosen crate, that one run shall be chosen, whichever other runs its ticket has, and any other run and any step shall be let go.
+- [x] **BOARD-021**: When the viewer chooses the chosen entry or crate again, closes the panel, or presses Escape and the order of BOARD-063 comes to the run, the run shall be let go.
 - [x] **BOARD-022**: When the chosen run is no longer in the runs the page has, it shall be let go.
 - [x] **BOARD-023**: While a run is chosen, the board shall show a panel with its ticket's title and identifier, its project, its size and its stays in order, each stay with its place, how it ended in the words of the design's table and how long it took, and the present stay with how long it has lasted; a time that is unknown (PLAY-016) shall be left out.
 - [x] **BOARD-024**: While the chosen run is a must-stop change, the panel shall say so with the design's sentence.
 - [x] **BOARD-025**: The panel shall give the real length of a stay, also in a replay.
 - [x] **BOARD-026**: When the viewer chooses a run that the replay will play or has played, the replay shall go to the start of that run; when the chosen run is not one of the replay's, its panel shall be shown and the replay shall go on.
+
+## Choosing a step
+
+- [x] **BOARD-060**: The page shall offer at its left edge a button "Steps" that shows and hides a list of the ten places of PLAY-001, in that order and by the names they have in the scene; the list shall be hidden when the page opens.
+- [x] **BOARD-061**: When the viewer chooses a step in the list of steps, that step shall be chosen and marked in the list, to screen readers too, and any other step and any run shall be let go; when it was already chosen, it shall stay so and the board shall ask the scene to show it anew (SCENE-037). A chosen step shall stay chosen when the made-up day is switched on or off.
+- [x] **BOARD-062**: While a step is chosen, the board shall show a panel with the step's name and its sentence from "How it works" (BOARD-003); when a step is chosen while "How it works" is open, "How it works" shall close.
+- [x] **BOARD-063**: When the viewer closes the panel of a chosen step, the step shall be let go; and when the viewer presses Escape, the board shall do the first of these that applies: close "How it works", hide the list of steps where it lies over a panel (BOARD-064), let the chosen step or run go, hide the list of steps.
+- [x] **BOARD-064**: While the screen is taller than wide or narrower than 64 rem, the list of steps shall be hidden when a step or a run is chosen in any way or "How it works" is opened, and also when the screen takes this shape while a step or a run is chosen or "How it works" is open; while it is shown it shall lie over any panel and over the footer; on any other screen it shall stay as the viewer left it and stand between the header and the footer without covering them or a panel.
+- [x] **BOARD-065**: The list of steps and a step's panel shall lie within the screen and be scrollable where they do not fit, also while the scene cannot draw (SCENE-043), and the list shall never cover the button "Steps".
+- [x] **BOARD-066**: When the list of steps is hidden while the keyboard's focus is in it, the focus shall go to the step's panel if a step was chosen, and to the button "Steps" otherwise; when a step is let go while the focus is in its panel, the focus shall go to that step in the list, or to the button "Steps" while the list is hidden.
+- [x] **BOARD-067**: While the scene can draw, the screen is less than 30 rem high and the list of steps is shown or a step is chosen, the page shall leave out the sentence for visitors, the list of tickets and the controls of a replay, so that with text at its usual size the header and the footer leave at least two fifths of the height free on every screen at least 640 CSS pixels wide and 340 high, live or in a replay, with the made-up day on or off, and whatever the line of BOARD-030 and the words of BOARD-007 say; and on such a screen the step's panel shall show its name and its whole sentence without scrolling.
 
 ## How things stand
 

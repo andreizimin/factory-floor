@@ -8,6 +8,8 @@ export interface View {
   crates: Record<string, { x: number; y: number; texts: string[] }>;
   camera: Point;
   target: Point;
+  /** What the chosen step's machine or barrier takes of the screen. */
+  chosenStep: { left: number; right: number; top: number; bottom: number } | null;
   frames: number;
 }
 declare global {

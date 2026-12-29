@@ -24,4 +24,4 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | [CO-001](CO-001-factory-contract.md) | Follow the software factory's contract | Minor fix | Done | ~1 | ~1 |
 | [CO-002](CO-002-ticket-sites.md) | A site per ticket, and a test that nothing is saved | Minor fix | Done | +3 ~1 | +3 ~1 |
 | [CO-003](CO-003-nothing-to-replay.md) | Say when there is nothing to replay | Bug | Done | +1 ~1 | +1 ~1 |
-| [CO-005](CO-005-steps-list.md) | A list of the steps that takes the camera to the one picked | Feature | Proposed | +10 ~9 | |
+| [CO-005](CO-005-steps-list.md) | A list of the steps that takes the camera to the one picked | Feature | In progress | +10 ~9 | |

@@ -14,6 +14,9 @@ import './style.css';
 const WORDS = 125;
 const byId = (id: string) => document.getElementById(id)!;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
+/** Where the list of steps has no room beside a panel. */
+// @spec BOARD-064
+const small = matchMedia('(max-aspect-ratio: 1), (max-width: 63.99rem)');
 const colors = new Colors();
 // The production build has neither this file nor a way to choose it.
 // @spec FEED-033
@@ -43,6 +46,7 @@ const board = new Board(byId('page'), {
   color: (project) => colors.of(project),
   madeUpDay: import.meta.env.VITE_STAGE !== 'production',
   stage: stageName(import.meta.env.VITE_STAGE),
+  small: () => small.matches,
   actions: {
     choose: (mode) => act(() => playback.choose(mode, Date.now())),
     pause: () => act(() => playback.pause(Date.now())),
@@ -55,6 +59,7 @@ const board = new Board(byId('page'), {
     },
   },
 });
+small.addEventListener('change', () => board.reshaped());
 const showWords = () => board.show(view, playback.floor(Date.now()), Date.now());
 /** The words follow at once what the viewer does. */
 function act(what: () => void): void {
@@ -69,10 +74,20 @@ const scene = Scene.start(byId('view'), byId('names'), {
   colors,
   reducedMotion: () => motion.matches,
   chooseRun: (id) => board.chooseRun(id),
-  explain: (place) => board.explain(place),
+  chooseStep: (place) => board.chooseStep(place),
   cannotDraw: () => board.cannotDraw(),
-  // On a tall screen the panel stands under the chosen crate, not beside it.
-  covered: () => ({ top: header.offsetHeight, bottom: board.covered + (innerWidth <= innerHeight ? board.panelHeight : 0) }),
+  // On a tall screen the panel stands under what is chosen, not beside it.
+  // @spec SCENE-038
+  covered: () => {
+    const panel = board.openPanel;
+    const under = innerWidth <= innerHeight;
+    return {
+      top: header.offsetHeight,
+      bottom: panel && under ? innerHeight - panel.top : board.covered,
+      left: board.stepsReach,
+      right: panel && !under ? innerWidth - panel.left : 0,
+    };
+  },
 });
 if (import.meta.env.VITE_STAGE !== 'production' && scene) window.floorView = () => scene.view();
 
@@ -92,7 +107,7 @@ function draw(now: number): void {
     worded = now;
     showWords();
   }
-  scene?.draw(playback.floor(Date.now()), board.chosen, now);
+  scene?.draw(playback.floor(Date.now()), { run: board.chosen, step: board.step, choice: board.choice }, now);
 }
 // @spec SCENE-042, FEED-003, FEED-004
 document.addEventListener('visibilitychange', () => {

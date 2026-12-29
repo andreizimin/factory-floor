@@ -32,13 +32,15 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 
 ## The camera
 
-- [x] **SCENE-030**: While no run is chosen and the viewer has not moved the camera, the camera shall show the whole line on a screen at least as wide as it is high, and on any other screen the part of the line around the crate whose run changed last by the times in its record, or in a replay the run being replayed.
+- [x] **SCENE-030**: While no run and no step is chosen and the viewer has not moved the camera, the camera shall show the whole line on a screen at least as wide as it is high, and on any other screen the part of the line around the crate whose run changed last by the times in its record, or in a replay the run being replayed.
 - [x] **SCENE-031**: The viewer shall be able to turn the camera, move it closer and move it away, by mouse and by touch, and shall not be able to move it below the floor or so far that the floor is out of view.
 - [x] **SCENE-032**: While a run is chosen and its crate is on the line or the shelf, the camera shall follow that crate, and shall keep the angle and the distance the viewer gives it.
-- [x] **SCENE-033**: When a chosen run is let go or its crate is not shown, the camera shall go back to what SCENE-030 describes.
-- [x] **SCENE-034**: When the viewer has moved the camera while no run is chosen, the camera shall stay as the viewer left it until a run is chosen or let go.
-- [x] **SCENE-035**: When the viewer clicks or taps a crate, the scene shall report its run as chosen (BOARD-020), and when the viewer clicks or taps a place's name, it shall ask the board to explain that place (BOARD-004); a press that moves more than six pixels shall do neither.
+- [x] **SCENE-033**: When a chosen run or step is let go and nothing else is chosen, or a chosen run's crate is not shown, the camera shall go back to what SCENE-030 describes.
+- [x] **SCENE-034**: When the viewer has moved the camera while no run and no step is chosen, the camera shall stay as the viewer left it until a run or a step is chosen or let go.
+- [x] **SCENE-035**: When the viewer clicks or taps a crate, the scene shall report its run as chosen (BOARD-020), and when the viewer clicks or taps a place's name, it shall report that place to the board (BOARD-004); a press that moves more than six pixels shall do neither.
 - [x] **SCENE-036**: While the viewer's system asks for reduced motion, the camera shall change place without moving there, and lamps shall glow without pulsing.
+- [x] **SCENE-037**: When a step is chosen, also when it was chosen already, the camera shall go to it and show its machine or barrier from the front, whole and with its name, as close as the free part of the screen (SCENE-038) allows within the limits of SCENE-031, and shall keep it so when the free part changes; once the viewer turns the camera or moves it closer or away, also while it is on its way, it shall still arrive at the step but keep the angle or distance the viewer gives it, until a step or run is chosen or let go.
+- [x] **SCENE-038**: The middle of the picture shall be the middle of the part of the screen that the page's header and footer, the open list of steps and an open panel of a step or run leave free, except that on a screen where BOARD-064 hides the list, the list shall not count; and the whole line of SCENE-030, the shelf included, shall lie within that part as far as the limits of SCENE-031 allow.
 
 ## Staying smooth
 

@@ -11,13 +11,15 @@ The board is everything on the page that is text or a control. It says in words 
 
 ## The page
 
-The scene fills the page. Above it stand the title, "Factory floor", one sentence that says what this is, and the choice between Live and Replay. Below it are the tickets, and in a replay its controls.
+The scene fills the page. Above it stand the title, "Factory floor", one sentence that says what this is, and the choice between Live and Replay. Below it are the tickets, and in a replay its controls. At the left, under the title, is the button "Steps", which opens the list of steps.
 
 While no run has ended there is nothing to replay. Replay then looks unavailable, in a softer color and without the pointer of a button, and "Nothing to replay yet" stands under it. The button can still be reached with a keyboard, so that a screen reader comes to it and gives these words as its description. Both end as soon as a run has ended. Before the feed's first answer the button is unavailable without the words, which would otherwise flash each time the page opens. When that answer never comes or cannot be understood, the words are there: the page has nothing to replay, and the line that says how things stand gives the cause.
 
 The sentence for visitors: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval."
 
-A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name in the scene opens it there.
+A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name in the scene chooses that step, which shows its sentence alone.
+
+A low screen, such as a phone held sideways, has almost no room between what stands above the scene and what stands below it. While the list of steps is open or a step is chosen there, the sentence for visitors, the tickets and a replay's controls make way, and they come back afterwards. Without 3D they stay, because no picture needs the room.
 
 On every address other than production, a marker beside the title names the stage, such as "ZZF-110", so that several tickets open side by side can be told apart. There is also a switch to the made-up day there. While it is on, the page says that everything shown is made up.
 
@@ -44,7 +46,7 @@ Tags in square brackets at the start of a title, such as "[folding-app] [Bug]", 
 
 ## Choosing a run
 
-Choosing an entry, or its crate in the scene, opens the run's panel. A ticket with several runs has an entry for each, and each has a panel of its own. Choosing it again, closing the panel or pressing Escape lets it go. At most one run is chosen. If it leaves the page's data, it is let go. A chosen run that is not part of the replay keeps its panel while the replay goes on.
+Choosing an entry, or its crate in the scene, opens the run's panel. A ticket with several runs has an entry for each, and each has a panel of its own. Choosing it again, closing the panel or pressing Escape lets it go. At most one run is chosen, and choosing one lets a chosen step go. If it leaves the page's data, it is let go. A chosen run that is not part of the replay keeps its panel while the replay goes on.
 
 The panel has the title, the identifier, the project, the size, whether it is a must-stop change, and the run's stays in order. Each stay says how it ended and how long it took, and the present one how long it has lasted so far. Where the record does not hold a time, none is given.
 
@@ -59,6 +61,22 @@ The panel has the title, the identifier, the project, the size, whether it is a 
 | The present one | "Now" |
 
 A must-stop change is explained in a sentence: "This change touches something sensitive, so Andrei reviews it in full."
+
+## Choosing a step
+
+The list of steps has the ten places on the line in their order, Andrei's two approvals included, by the names they have in the scene. It is hidden when the page opens, and the button "Steps" shows and hides it.
+
+Choosing a step in the list, or its name in the scene, takes the camera to it, marks it in the list and opens the step's panel, which has its name and its sentence from "How it works". A step and a run are never chosen together, because there is one camera. A step does not depend on the runs, so it stays chosen when the made-up day is switched on or off.
+
+Closing the panel or pressing Escape lets the step go. Choosing it again does not: it brings the camera back to it, for a viewer who has turned away.
+
+A wide screen has room for the list, the picture and a panel side by side, so the list stays open until the viewer hides it. On a screen that is taller than wide or narrower than 64 rem there is no such room. There the list lies over whatever is on the screen and makes way as soon as anything is chosen or "How it works" opens. The page has one rule for which screens these are, and the board, the styles and the camera all go by it. A step's panel stands where a ticket's does.
+
+Escape closes one thing at a time, from the top: "How it works", a list that lies over a panel, the chosen step or run, the list.
+
+The keyboard's focus never stays on something that is hidden. When the list makes way for a step, the focus goes to the step's panel; from a panel that closes, it goes back to the step in the list, or to the button "Steps" while the list is hidden.
+
+Without 3D the list and the panel work in the same way, and only the camera is missing. The tickets then move aside for the button and, on a wide screen, for the open list.
 
 ## How things stand
 
@@ -94,6 +112,10 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 |---|---|---|---|
 | Names of the approvals | "The plan" and "the result" | The factory's "intent" and "behavior" | A visitor understands the first pair without explanation, and Andrei still knows which is which. |
 | Explaining the steps | On request | Always on the page | The picture explains most of it, and Andrei does not need it. |
+| The list of steps when the page opens | Hidden | Open | The first thing to see is the whole floor. An open list covers its left end, where the shelf stands. |
+| What a chosen step opens | A small panel for that step | "How it works" at that step | The long explanation covers more of the floor than the one sentence that was asked for. |
+| A click on a step's name in the scene | The same as choosing it in the list | Open "How it works" there | Two ways to pick a step that do different things have to be learned. |
+| Choosing the chosen step again | Show it anew | Let it go, as with a run | On a phone the list closes after a choice, and someone who has turned the camera away picks the step to get back to it. |
 | A held back title | Say that it is not public yet | Leave it empty | An empty place looks like a fault. |
 | Nothing to replay | An unavailable button with its reason always in sight | Hide the button; a message after it is pressed; a hint under the mouse | A hidden button leaves a visitor not knowing that there are replays. A message comes only after a press that seemed to fail, and a phone has no mouse to show a hint. |
 | How old the information is | Always shown | A warning after some time without news | A run can wait a day for an approval without news. A warning would mostly be wrong. |
@@ -105,6 +127,8 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 - How current the runs are (`feed` § What it says). Pinned in `src/board/board.test.ts`.
 - The name of the stage, and that production has none (`hosting` § Addresses, HOST-004). Pinned in `e2e/live.spec.ts`.
 - When a title is missing from the file (`andreizimin/software-factory-andrei`, `floor` § When a title is public, FLOOR-010, FLOOR-011). Pinned in `src/board/board.test.ts`.
+- The places of the line and their order (`playback` § Places, PLAY-001). Pinned in `src/board/board.test.ts`.
+- That a click on a place's name chooses the step, and that the camera goes to a chosen step (`scene` § The camera, SCENE-035, SCENE-037). Pinned in `e2e/floor.spec.ts`.
 - Each project's color, that a crate can be clicked, and that the scene says when it cannot draw (`scene` § Crates, § The camera, § Staying smooth). Pinned in `e2e/floor.spec.ts`.
 
 ## References
