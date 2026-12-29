@@ -10,7 +10,9 @@ export default $config({
       providers: { aws: { region: 'us-east-1' } },
     };
   },
-  // @spec HOST-010, HOST-011, HOST-012, HOST-013, HOST-014, HOST-015, HOST-017, HOST-020, HOST-021, HOST-022
+  // `production` and `dev` have addresses of their own. A ticket's stage, such as `zzf-110`, gets the one AWS
+  // gives it, which the workflow reads from `url` below, and is removed with the ticket's branch.
+  // @spec HOST-005, HOST-010, HOST-011, HOST-012, HOST-013, HOST-014, HOST-015, HOST-017, HOST-020, HOST-021, HOST-022
   async run() {
     const { cacheRules, domainFor, hasRunData, SENDER, senderPolicy, senderTrust } = await import('./deploy/hosting');
     const domain = domainFor($app.stage);
@@ -24,7 +26,7 @@ export default $config({
         },
       },
     });
-    // The stage is baked into the build; it decides about the made-up day and the counting of visits.
+    // The stage is baked into the build; it decides about the page's name, the made-up day and the counting of visits.
     new sst.aws.StaticSite('Page', {
       build: { command: 'npm run build', output: 'dist' },
       environment: { VITE_STAGE: $app.stage },

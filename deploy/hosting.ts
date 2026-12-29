@@ -14,6 +14,9 @@ export const cacheRules: { files: string[]; cacheControl: string }[] = [
 export const cacheControlFor = (path: string): string | undefined => cacheRules.findLast(({ files }) => files.some((f) => path.startsWith(f.slice(0, -2))))?.cacheControl;
 // @spec HOST-001
 export const domainFor = (stage: string): string | undefined => ({ production: DOMAIN, dev: DEV_DOMAIN })[stage];
+/** A stage's name as the page shows it, in its title and in the marker; production has none. */
+// @spec HOST-004
+export const stageName = (stage: string | undefined): string | null => (stage === 'production' ? null : (stage || 'local').toUpperCase());
 // @spec HOST-010
 export const hasRunData = (stage: string): boolean => stage === 'production';
 const policy = (statement: object) => ({ Version: '2012-10-17', Statement: [{ Effect: 'Allow', ...statement }] });

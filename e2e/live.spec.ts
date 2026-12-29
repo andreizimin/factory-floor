@@ -1,7 +1,7 @@
 // The live-site check: opens the address in LIVE_URL after a deploy. Passes whatever the factory is doing.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { RUN_DATA } from '../deploy/hosting';
+import { RUN_DATA, stageName } from '../deploy/hosting';
 import { accept } from '../src/feed/format';
 
 const production = process.env['LIVE_STAGE'] === 'production';
@@ -31,10 +31,12 @@ test('the run data is there in a form the page accepts, or not there yet', async
   expect(answer.headers()['access-control-allow-origin']).toBe('*');
 });
 
-// Pins feed § The made-up day.
-// @spec FEED-033, HOST-043
-test('the made-up day is on dev and not on production', async ({ page }) => {
+// Pins feed § The made-up day and board § The page.
+// @spec FEED-033, BOARD-006, HOST-043
+test('the made-up day and the name of the stage are everywhere but on production', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Factory floor' })).toBeVisible();
   await expect(page.getByRole('button', { name: /busy day/i })).toHaveCount(production ? 0 : 1);
+  if (production) await expect(page.locator('[data-stage]')).toHaveCount(0);
+  else await expect(page.locator('[data-stage]')).toHaveText(stageName(process.env['LIVE_STAGE'])!);
 });

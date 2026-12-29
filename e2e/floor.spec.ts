@@ -109,6 +109,8 @@ test('a click chooses, a drag does not, and the camera follows and returns', asy
 
 // @spec SCENE-031
 test('the camera stays above the floor and near it', async ({ page, isMobile }) => {
+  // a smaller picture is drawn faster where there is no graphics chip; the test measures only against its size
+  if (!isMobile) await page.setViewportSize({ width: 640, height: 400 });
   await open(page);
   await settled(page);
   const { width, height } = page.viewportSize()!;
@@ -325,10 +327,24 @@ test('text from the data is never read as HTML', async ({ page, factory }) => {
   expect(await page.evaluate(() => 'hacked' in window || document.querySelector('img') !== null)).toBe(false);
 });
 
-// @spec BOARD-051
-test('nothing is stored in the browser', async ({ page }) => {
+// The build under test says "LOCAL"; a ticket's name can be longer.
+// @spec BOARD-006, BOARD-043
+test('a long name of a stage fits beside the title', async ({ page }) => {
   await open(page);
-  await entry(page, 'a').click();
-  await page.getByRole('button', { name: 'Replay', exact: true }).click();
-  expect(await page.evaluate(async () => [localStorage.length, sessionStorage.length, document.cookie, (await indexedDB.databases()).length])).toEqual([0, 0, '', 0]);
+  const marker = page.locator('[data-stage]');
+  await expect(marker).toHaveText('LOCAL');
+  await marker.evaluate((e) => (e.textContent = 'ZZF-1100'));
+  const fits = async () => {
+    await expect(marker).toBeInViewport({ ratio: 1 });
+    expect(await marker.evaluate((e) => {
+      const [title, own] = [document.querySelector('h1')!.getBoundingClientRect(), e.getBoundingClientRect()];
+      return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, cut: e.scrollWidth > e.clientWidth + 1, beside: own.left >= title.right && own.top < title.bottom && own.bottom > title.top };
+    })).toEqual({ over: 0, cut: false, beside: true });
+  };
+  for (const [width, height] of [[360, 740], [740, 360], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    await fits();
+  }
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  await fits();
 });

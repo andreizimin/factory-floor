@@ -37,7 +37,7 @@ const press = (e: HTMLElement, on: boolean) => {
 };
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-// @spec BOARD-001, BOARD-002, BOARD-005, BOARD-040
+// @spec BOARD-001, BOARD-002, BOARD-005, BOARD-006, BOARD-040
 export class Board {
   private run: string | null = null;
   private last: { feed: FeedView; floor: Floor; now: number } | null = null;
@@ -68,7 +68,7 @@ export class Board {
   private readonly actions: Actions;
   private shownRun = '';
 
-  constructor(private readonly root: HTMLElement, private readonly o: { actions: Actions; madeUpDay: boolean; color: (project: string) => string }) {
+  constructor(private readonly root: HTMLElement, private readonly o: { actions: Actions; madeUpDay: boolean; stage: string | null; color: (project: string) => string }) {
     this.actions = o.actions;
     this.bar.addEventListener('input', () => this.actions.seek(Number(this.bar.value)));
     const buttons = el('div', { class: 'buttons' }, this.howButton);
@@ -88,8 +88,10 @@ export class Board {
     }
     buttons.append(el('div', { class: 'choice', role: 'group', 'aria-label': 'What the floor shows' }, this.live, this.replay));
     this.footer.append(this.list, this.controls);
+    const name = el('div', { class: 'name' }, el('h1', { text: 'Factory floor' }));
+    if (o.stage) name.append(el('span', { text: o.stage, 'data-stage': '' }));
     root.append(
-      el('header', {}, el('div', { class: 'title' }, el('h1', { text: 'Factory floor' }), el('p', { text: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval." })), buttons),
+      el('header', {}, el('div', { class: 'title' }, name, el('p', { text: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval." })), buttons),
       this.how, this.panel, this.footer, this.spoken,
     );
     document.addEventListener('keydown', (e) => {
