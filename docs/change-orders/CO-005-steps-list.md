@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | In progress |
+| Status | Done |
 | Requested | 2026-12-28 |
 | Approved | 2026-12-29 |
-| Completed | |
+| Completed | 2026-12-29 |
 | Ticket | ZZF-142 |
 
 ## Request
@@ -137,4 +137,43 @@ None.
 
 ## Outcome
 
-Filled in after the change is complete.
+Written before the first deploy.
+
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | 2 changes | 2 changes | |
+| LLDs | 8 sections | 8 sections | |
+| Specs | +10 ~9 −0 | +10 ~9 −0 | Worded as in the table above |
+| Tests | 4 files | 4 files | |
+| Code | 7 files | 7 files | |
+
+### Surprises
+
+- **Names.** On a small screen the name of the chosen step could lose its room to a neighbor's. SCENE-037 shows a step with its name, so that name now comes before all others; SCENE-022 orders the rest. The two lines do not say this of each other.
+- **How close a phone gets.** On an upright phone the header, the footer and the panel leave about a third of the height or less. The step is whole and in the middle there, but on a short phone hardly larger than the machines were before it was picked. Centering the machine together with its name gained about a quarter.
+- **A press that stays in place** counted as moving the camera. It no longer does, so a tap while the camera is on its way does not freeze its angle.
+
+### Checks
+
+- The twelve new unit tests failed before the code was written. The browser tests were first run with the code in place.
+- The heaviest browser tests also passed with software drawing, as on the test server.
+- Seen in a browser at 1280×800, 390×740, 390×664, 740×340 and 640×340, and without 3D at the first two.
+
+### Commits
+
+| Hash | Message |
+|---|---|
+| `5f54503` | CO-005: A list of the steps that takes the camera to the one picked |
+
+This Outcome is in a commit of its own after it.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 163 → 175, browser 44 → 62 (5 of them skipped on the phone) |
+| Lines changed | +280 −61 (code), +455 −20 (tests), +62 −17 (docs, without this file and its row) |
+| Agent time | not measured |
+| Deployed | the ticket's own site on push; production on merge |
