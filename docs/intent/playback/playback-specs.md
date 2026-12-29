@@ -51,7 +51,7 @@ Prefix `PLAY`. Design: [playback-design.md](playback-design.md).
 - [x] **PLAY-045**: When a run is open and the viewer has not chosen the replay, the floor shall be live.
 - [x] **PLAY-046**: When the viewer chooses live or replay, or pauses a replay, goes on with it, goes to a moment of it or changes its speed, the floor shall stay with live or the replay until the viewer chooses the other or loads the page again.
 - [x] **PLAY-047**: While the viewer's system asks for reduced motion, a replay shall start paused, a crate shall be shown at each stay it would travel through but change place without a way in between, and no rocket shall be launched.
-- [x] **PLAY-048**: While there are no runs, the line and the shelf shall be empty, and there shall be no replay.
+- [x] **PLAY-048**: While no run has ended, there shall be no replay, and the viewer's choice of it shall change nothing; while there are no runs, the line and the shelf shall be empty.
 - [x] **PLAY-049**: While the made-up day is chosen, its files shall count as sent at the moment they are shown, and the floor shall change to the replay only when the viewer chooses it.
 
 ## Truth

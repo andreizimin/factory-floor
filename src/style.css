@@ -27,6 +27,8 @@ h1 { font-size: 1.75rem; line-height: 1.05; font-weight: 700; }
 .plain[aria-pressed='true'] { background: var(--sun); color: var(--deep); }
 .choice { display: flex; background: var(--card); border-radius: 0.6rem; padding: 0.2rem; }
 .choice button { padding: 0 0.9rem; font-weight: 600; }
+.choice [aria-disabled='true'] { color: #8fb3b1; cursor: default; }
+.no-replay { color: var(--soft); font-size: 0.95rem; line-height: 1.25; text-align: center; padding-top: 0.15rem; }
 .choice [aria-pressed='true'] { background: var(--ink); color: var(--deep); }
 
 footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5rem var(--edge) 0.7rem; max-height: 60%; overflow-y: auto; }

@@ -13,6 +13,8 @@ The board is everything on the page that is text or a control. It says in words 
 
 The scene fills the page. Above it stand the title, "Factory floor", one sentence that says what this is, and the choice between Live and Replay. Below it are the tickets, and in a replay its controls.
 
+While no run has ended there is nothing to replay. Replay then looks unavailable, in a softer color and without the pointer of a button, and "Nothing to replay yet" stands under it. The button can still be reached with a keyboard, so that a screen reader comes to it and gives these words as its description. Both end as soon as a run has ended. Before the feed's first answer the button is unavailable without the words, which would otherwise flash each time the page opens. When that answer never comes or cannot be understood, the words are there: the page has nothing to replay, and the line that says how things stand gives the cause.
+
 The sentence for visitors: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval."
 
 A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name in the scene opens it there.
@@ -93,10 +95,12 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 | Names of the approvals | "The plan" and "the result" | The factory's "intent" and "behavior" | A visitor understands the first pair without explanation, and Andrei still knows which is which. |
 | Explaining the steps | On request | Always on the page | The picture explains most of it, and Andrei does not need it. |
 | A held back title | Say that it is not public yet | Leave it empty | An empty place looks like a fault. |
+| Nothing to replay | An unavailable button with its reason always in sight | Hide the button; a message after it is pressed; a hint under the mouse | A hidden button leaves a visitor not knowing that there are replays. A message comes only after a press that seemed to fail, and a phone has no mouse to show a hint. |
 | How old the information is | Always shown | A warning after some time without news | A run can wait a day for an approval without news. A warning would mostly be wrong. |
 
 ## Relies on
 
+- That there is something to replay once a run has ended, and not before (`playback` § Replay, PLAY-048). Pinned in `src/board/board.test.ts`.
 - What is shown at each moment, whether it is live or a replay, and a run's stays (`playback` § Places, § The past of a run, § Live, § Replay). Pinned in `src/board/board.test.ts`.
 - How current the runs are (`feed` § What it says). Pinned in `src/board/board.test.ts`.
 - The name of the stage, and that production has none (`hosting` § Addresses, HOST-004). Pinned in `e2e/live.spec.ts`.

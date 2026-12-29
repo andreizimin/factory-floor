@@ -283,38 +283,79 @@ test('nothing scrolls sideways', async ({ page }) => {
 });
 
 // The picture behind a text can be dark or bright, so a text needs enough behind it for both.
+const weakTexts = (page: Page) => page.evaluate(() => {
+  type C = [number, number, number, number];
+  const parse = (s: string): C => {
+    const n = s.match(/[\d.]+/g)!.map(Number);
+    return [n[0]!, n[1]!, n[2]!, n[3] ?? 1];
+  };
+  const over = (a: C, b: C): C => [0, 1, 2].map((i) => a[i]! * a[3] + b[i]! * (1 - a[3])).concat(1) as C;
+  const light = (c: C) => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => sum + k * ((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))(c[i]! / 255), 0);
+  const out: string[] = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const e = walk.currentNode.parentElement!;
+    if (!walk.currentNode.textContent!.trim() || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.getBoundingClientRect().width < 2) continue;
+    const layers: C[] = [];
+    for (let p: Element | null = e; p; p = p.parentElement) layers.push(parse(getComputedStyle(p).backgroundColor));
+    const solid = layers.findIndex((l) => l[3] === 1);
+    const inPage = solid >= 0 && ![document.body, document.documentElement].includes([...(function* () { for (let p: Element | null = e; p; p = p.parentElement) yield p; })()][solid] as HTMLElement);
+    for (const base of inPage ? [layers[solid]!] : ([[0, 0, 0, 1], [255, 255, 255, 1]] as C[])) {
+      const behind = (inPage ? layers.slice(0, solid) : layers.filter((l) => l[3] < 1)).reduceRight<C>((b, l) => over(l, b), base);
+      const [a, b] = [light(over(parse(getComputedStyle(e).color), behind)), light(behind)];
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (ratio < 4.5) out.push(`${walk.currentNode.textContent!.trim().slice(0, 40)}: ${ratio.toFixed(1)}`);
+    }
+  }
+  return out;
+});
+
 // @spec BOARD-045
 test('text stands out from what is behind it', async ({ page }) => {
   await open(page);
   await entry(page, 'a').click();
   await settled(page);
-  const weak = await page.evaluate(() => {
-    type C = [number, number, number, number];
-    const parse = (s: string): C => {
-      const n = s.match(/[\d.]+/g)!.map(Number);
-      return [n[0]!, n[1]!, n[2]!, n[3] ?? 1];
-    };
-    const over = (a: C, b: C): C => [0, 1, 2].map((i) => a[i]! * a[3] + b[i]! * (1 - a[3])).concat(1) as C;
-    const light = (c: C) => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => sum + k * ((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))(c[i]! / 255), 0);
-    const out: string[] = [];
-    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    while (walk.nextNode()) {
-      const e = walk.currentNode.parentElement!;
-      if (!walk.currentNode.textContent!.trim() || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.getBoundingClientRect().width < 2) continue;
-      const layers: C[] = [];
-      for (let p: Element | null = e; p; p = p.parentElement) layers.push(parse(getComputedStyle(p).backgroundColor));
-      const solid = layers.findIndex((l) => l[3] === 1);
-      const inPage = solid >= 0 && ![document.body, document.documentElement].includes([...(function* () { for (let p: Element | null = e; p; p = p.parentElement) yield p; })()][solid] as HTMLElement);
-      for (const base of inPage ? [layers[solid]!] : ([[0, 0, 0, 1], [255, 255, 255, 1]] as C[])) {
-        const behind = (inPage ? layers.slice(0, solid) : layers.filter((l) => l[3] < 1)).reduceRight<C>((b, l) => over(l, b), base);
-        const [a, b] = [light(over(parse(getComputedStyle(e).color), behind)), light(behind)];
-        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-        if (ratio < 4.5) out.push(`${walk.currentNode.textContent!.trim().slice(0, 40)}: ${ratio.toFixed(1)}`);
-      }
-    }
-    return out;
-  });
-  expect(weak).toEqual([]);
+  expect(await weakTexts(page)).toEqual([]);
+});
+
+// @spec BOARD-007, BOARD-040, BOARD-043, BOARD-045
+test('before a run has ended the page says that there is nothing to replay', async ({ page, factory, isMobile }) => {
+  factory.send(several.slice(0, 2));
+  await open(page);
+  const replay = page.getByRole('button', { name: 'Replay', exact: true });
+  const reason = page.getByText('Nothing to replay yet', { exact: true });
+  await expect(replay).toHaveAttribute('aria-disabled', 'true');
+  await expect(replay).toHaveAccessibleDescription('Nothing to replay yet');
+  const color = (name: string) => page.getByRole('button', { name, exact: true }).evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e).cursor]);
+  const [[soft, cursor], [usual]] = [await color('Replay'), await color('How it works')];
+  expect(soft).not.toBe(usual);
+  expect(cursor).not.toBe('pointer');
+  if (!isMobile) {
+    await page.getByRole('button', { name: 'Live', exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(replay).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(replay).toHaveAttribute('aria-pressed', 'false');
+  }
+  expect(await weakTexts(page)).toEqual([]);
+  const fits = async () => {
+    await expect(reason).toBeInViewport({ ratio: 1 });
+    expect(await reason.evaluate((e) => {
+      const [own, choice] = [e.getBoundingClientRect(), document.querySelector('[aria-label="What the floor shows"]')!.getBoundingClientRect()];
+      return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, cut: e.scrollWidth > e.clientWidth + 1, under: own.top >= choice.bottom && own.left < choice.right && own.right > choice.left };
+    })).toEqual({ over: 0, cut: false, under: true });
+  };
+  await fits();
+  for (const [width, height] of [[360, 740], [740, 360], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    await fits();
+  }
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  await fits();
+  factory.send(several);
+  await expect(reason).toBeHidden({ timeout: 30_000 });
+  await expect(replay).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(replay).toHaveAccessibleDescription('');
 });
 
 // @spec BOARD-044

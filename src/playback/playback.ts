@@ -56,6 +56,9 @@ const ROCKET = 10;
 const GAP = 0.8;
 
 const isOpen = (r: Run) => r.status !== 'ended';
+/** Whether there is anything to replay: only runs that have ended are. */
+// @spec PLAY-048
+export const canReplay = (runs: Run[]): boolean => !runs.every(isOpen);
 const endOf = (r: Run) => (r.endedAt ? Date.parse(r.endedAt) : changedAt(r));
 const byEnd = (a: Run, b: Run) => endOf(a) - endOf(b);
 const exit = (r: Run) => (isOpen(r) ? null : r.outcome === 'shipped' ? 'to-shelf' : 'leaving');
@@ -150,9 +153,9 @@ export class Playback {
 
   // @spec PLAY-040, PLAY-045, PLAY-048, PLAY-049
   private mode(now: number): 'live' | 'replay' {
-    const ended = this.runs.filter((r) => !isOpen(r));
-    if (ended.length === 0 || this.chosen === 'live') return 'live';
+    if (!canReplay(this.runs) || this.chosen === 'live') return 'live';
     if (this.chosen === 'replay') return 'replay';
+    const ended = this.runs.filter((r) => !isOpen(r));
     return !this.o.madeUp && ended.length === this.runs.length && now - Math.max(...ended.map(endOf)) >= QUIET ? 'replay' : 'live';
   }
 
@@ -250,9 +253,9 @@ export class Playback {
     this.hiddenAt = null;
   }
 
-  // @spec PLAY-046
+  // @spec PLAY-046, PLAY-048
   choose(mode: 'live' | 'replay', now: number): void {
-    if (mode === 'replay' && this.runs.every(isOpen)) return;
+    if (mode === 'replay' && !canReplay(this.runs)) return;
     const was = this.mode(now);
     if (was === 'replay') this.replaying(now);
     this.chosen = mode;

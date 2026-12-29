@@ -1,7 +1,7 @@
 // The page around the picture.
 import type { FeedView } from '../feed/feed';
 import type { Run } from '../feed/format';
-import type { Floor, Speed } from '../playback/playback';
+import { canReplay, type Floor, type Speed } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
 import { entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, type Entry } from './words';
 
@@ -18,7 +18,7 @@ const SPEEDS: Speed[] = [0.5, 1, 2, 4];
 
 /** Makes an element. Text goes in as text, never as HTML. */
 // @spec BOARD-044
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: { text?: string; class?: string; hidden?: boolean; click?: () => void } & Record<`aria-${string}` | `data-${string}` | 'type' | 'tabindex' | 'role', string> | object = {}, ...children: Node[]): HTMLElementTagNameMap[K] {
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: { text?: string; class?: string; hidden?: boolean; click?: () => void } & Record<`aria-${string}` | `data-${string}` | 'type' | 'tabindex' | 'role' | 'id', string> | object = {}, ...children: Node[]): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   for (const [name, value] of Object.entries(props)) {
     if (name === 'text') e.textContent = value;
@@ -48,6 +48,7 @@ export class Board {
 
   private readonly live = el('button', { text: 'Live', click: () => this.actions.choose('live') });
   private readonly replay = el('button', { text: 'Replay', click: () => this.actions.choose('replay') });
+  private readonly noReplay = el('p', { id: 'no-replay', class: 'no-replay', hidden: true, text: 'Nothing to replay yet' });
   private readonly standing = el('span');
   private readonly toLive = el('button', { text: 'Go to live', class: 'link', hidden: true, click: () => this.actions.choose('live') });
   private readonly noPicture = el('p', { class: 'no-picture', hidden: true, text: 'This browser cannot draw the floor. The list has the same information.' });
@@ -86,7 +87,8 @@ export class Board {
       buttons.append(day);
       this.footer.append(notice);
     }
-    buttons.append(el('div', { class: 'choice', role: 'group', 'aria-label': 'What the floor shows' }, this.live, this.replay));
+    this.offerReplay([], 'waiting');
+    buttons.append(el('div', {}, el('div', { class: 'choice', role: 'group', 'aria-label': 'What the floor shows' }, this.live, this.replay), this.noReplay));
     this.footer.append(this.list, this.controls);
     const name = el('div', { class: 'name' }, el('h1', { text: 'Factory floor' }));
     if (o.stage) name.append(el('span', { text: o.stage, 'data-stage': '' }));
@@ -114,6 +116,7 @@ export class Board {
     const replay = floor.replay;
     press(this.live, floor.mode === 'live');
     press(this.replay, floor.mode === 'replay');
+    this.offerReplay(feed.runs, feed.state);
     const stands = standing(feed, floor, now);
     say(this.standing, stands.text);
     this.toLive.hidden = !stands.toLive;
@@ -130,6 +133,18 @@ export class Board {
     this.showList(list);
     this.announce(list, floor);
     this.showPanel();
+  }
+
+  /** The button stays in the keyboard's reach, where `disabled` would take its reason from a screen reader. Pressing it does nothing (PLAY-048). */
+  // @spec BOARD-007
+  private offerReplay(runs: Run[], state: FeedView['state']): void {
+    const can = canReplay(runs);
+    const explained = !can && state !== 'waiting';
+    if (this.replay.getAttribute('aria-disabled') !== String(!can)) this.replay.setAttribute('aria-disabled', String(!can));
+    if (this.replay.hasAttribute('aria-describedby') === explained) return;
+    if (explained) this.replay.setAttribute('aria-describedby', this.noReplay.id);
+    else this.replay.removeAttribute('aria-describedby');
+    this.noReplay.hidden = !explained;
   }
 
   // @spec BOARD-012
