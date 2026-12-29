@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-28 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-29 |
+| Completed | 2026-12-29 |
 | Ticket | ZZF-148 |
 
 ## Request
@@ -152,4 +152,46 @@ None.
 
 ## Outcome
 
-Filled in before the work is handed over.
+Written before the first deploy.
+
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | 3 edits | 3 edits | The record table, where the human steps come from, and what is relied on |
+| LLDs | 4 designs | 4 designs | In the sections named above |
+| Specs | +13 ~3 −0 | +13 ~3 −0 | Worded as in the table above |
+| Tests | 5 files | 5 files | And the test helper listed under Code |
+| Code | 16 files | 16 files | One of them new |
+
+### Checks
+
+- The new unit tests failed before the code was written. The new browser tests were first run with the code in place.
+- Typecheck, all unit tests, the spec check, the build and all browser tests pass on this machine. One browser test, of the keyboard, is skipped on the phone, as before.
+- Seen in screenshots of "Busy day" on a laptop and a phone: the figures, the robots, the marked names, and the thumbs up with an open eye, with a closed eye and without one.
+
+### Surprises
+
+- **How large the thumbs up is depends on the screen.** At one fixed size it was small on a laptop, with its eye behind a crate's name, and on the phone it reached under the header. It is now about a quarter as high as the picture and stops below the header.
+- **While a thumbs up is there, it covers the figure below it** in part, and the names of places it would run into are hidden. The identifier of a crate can still cover its lower edge.
+- **The sign made "Approve the plan" wider**, so that it lost its room to "Change order" on a laptop. "Change order" now stands a little further left, and where two places' names have an equal claim to the room, the one of a place with a person stays.
+- **An approval can be given before its question was recorded as shown.** This has happened in two real runs. The attempt still gets its thumbs up, but the ticket's panel has no line for such an approval.
+- **A thumbs up is easily missed by the one who gave it.** If the page was in a hidden tab for more than a minute while Andrei approved, he does not see it live. The replay and the panel show it.
+
+### Commits
+
+| Hash | Message |
+|---|---|
+| `9ec4eb0` | CO-004: Show where a human is involved |
+
+This Outcome is in a commit of its own after it.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 163 → 196, browser 44 → 52 |
+| Lines changed | +351 −46 (code), +308 −14 (tests), +71 −14 (docs, without this file and its row) |
+| Size of the page's main script | 160 → 163 kB compressed |
+| Agent time | not measured |
+| Deployed | the ticket's own site on push; production on merge |

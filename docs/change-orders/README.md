@@ -24,4 +24,4 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | [CO-001](CO-001-factory-contract.md) | Follow the software factory's contract | Minor fix | Done | ~1 | ~1 |
 | [CO-002](CO-002-ticket-sites.md) | A site per ticket, and a test that nothing is saved | Minor fix | Done | +3 ~1 | +3 ~1 |
 | [CO-003](CO-003-nothing-to-replay.md) | Say when there is nothing to replay | Bug | Done | +1 ~1 | +1 ~1 |
-| [CO-004](CO-004-where-a-human-is-involved.md) | Make it obvious where a human is involved | Feature | Proposed | +13 ~3 | |
+| [CO-004](CO-004-where-a-human-is-involved.md) | Make it obvious where a human is involved | Feature | Done | +13 ~3 | +13 ~3 |
