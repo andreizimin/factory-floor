@@ -207,7 +207,7 @@ Written before the ticket's site had this version.
 - **How large the thumbs up is depends on the screen.** At one fixed size it was small on a laptop, with its eye behind a crate's name, and on the phone it reached under the header.
 - **"How it works" leaves little room on a phone.** With the browser's bars in view 46 pixels are free on an iPhone 14, so no thumbs up is shown there, only the words (SCENE-026). Without the bars there is room.
 - **On an upright tablet "How it works" stood at the top.** It now stands on the footer, like a ticket's panel.
-- **A browser test passed here and failed in the pipeline.** Without a graphics chip the page draws so slowly that the four seconds were over between two of the test's looks. It now checks everything in one look.
+- **A browser test passed here and failed in the pipeline.** GitHub's machine has no graphics chip and needs three to five seconds for one picture on the laptop's screen, so a thumbs up could fall between two pictures. The tests of the thumbs up now stop the page's clock and move it on by a second at a time. The figures are not the cause: without a graphics chip a picture took 118 milliseconds here, and 109 before this change.
 - **While a thumbs up is there, it covers the figure below it** in part.
 - **The sign made "Approve the plan" wider**, so that it lost its room to "Change order" on a laptop. "Change order" now stands a little further left, and where two places' names have an equal claim to the room, the one of a place with a person stays.
 
@@ -220,6 +220,7 @@ Written before the ticket's site had this version.
 | `aee6007` | CO-004: Say "Did not go on" of an approval after which the step did not pass |
 | `db6366d` | CO-004: Show the approvals a page missed while it had lost the factory |
 | `70954f0` | CO-004: Check a thumbs up in one look, for machines that draw slowly |
+| `84c0e7e` | CO-004: Test a thumbs up by the page's own clock |
 
 This Outcome is in a commit of its own after them.
 
@@ -228,7 +229,7 @@ This Outcome is in a commit of its own after them.
 | | |
 |---|---|
 | Tests before → after | unit 163 → 213, browser 44 → 68 |
-| Lines changed | +458 −63 (code), +617 −16 (tests), +103 −23 (docs, without this file and its row) |
+| Lines changed | +458 −63 (code), +633 −16 (tests), +103 −23 (docs, without this file and its row) |
 | Size of the page's main script | 160 → 163 kB compressed |
 | Agent time | not measured |
 | Deployed | the ticket's own site on push; production on merge |
