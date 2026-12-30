@@ -13,6 +13,7 @@ Prefix `PLAY`. Design: [playback-design.md](playback-design.md).
 - [x] **PLAY-007**: If a run's status is `waiting-approval` and its step is neither `change-order` nor `preview`, then its place shall be the machine of its step and its state `waiting`.
 - [x] **PLAY-008**: For each step the feed names as having an approval (FEED-015), a person shall always be at one place: the intent barrier for `change-order`, the behavior barrier for `preview`, and the machine of the step for any other.
 - [x] **PLAY-009**: While a crate is at a place in the state `waiting`, `asking` or `stopped`, a person shall be needed at that place, whether or not PLAY-008 names it.
+- [x] **PLAY-053**: Playback shall say of each place whether it is free. It is free unless a crate is at it, first or later in its queue; a crate is third or later in the queue of the next place on the line; a crate is on a way that begins or ends there or leads past it, on the belt, on the return rail or through the air; a crate leaves the line from it; a thumbs up stands above it (PLAY-034); or it is `deploy-prod` and the rocket was launched less than ten seconds ago (PLAY-027), in a replay by the replay's own time.
 
 ## The past of a run
 

@@ -1,8 +1,9 @@
 // The page around the picture.
 import type { FeedView } from '../feed/feed';
 import type { Run } from '../feed/format';
-import { canReplay, type Floor, type Speed } from '../playback/playback';
+import { canReplay, isFree, type Floor, type Speed } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
+import { drawingOf } from './drawings';
 import { approvedAs, DECIDES, entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, type Entry } from './words';
 
 export interface Actions {
@@ -14,6 +15,8 @@ export interface Actions {
   seekRun(id: string): void;
   madeUpDay(on: boolean): void;
 }
+/** Milliseconds after which a drawing that was set going stands still again; the styles let none move for longer. */
+const DRAWN = 2900;
 const SPEEDS: Speed[] = [0.5, 1, 2, 4];
 
 /** Makes an element. Text goes in as text, never as HTML. */
@@ -76,6 +79,8 @@ export class Board {
   private readonly stepName = el('h2', { id: 'step-name' });
   private readonly stepText = el('p');
   private readonly stepPanel = el('aside', { class: 'sheet step', hidden: true, tabindex: '-1', 'aria-labelledby': 'step-name' }, el('button', { class: 'close', text: '×', 'aria-label': 'Close the step', click: () => this.letGo() }), this.stepName, this.stepText);
+  /** The chosen step's machine, while the scene cannot draw it; `since` is when it was first seen going. */
+  private drawing: { element: SVGElement; goes: boolean; since: number | null } | null = null;
   private readonly spoken = el('p', { class: 'spoken', 'aria-live': 'polite' });
   private readonly footer = el('footer');
   private readonly actions: Actions;
@@ -158,6 +163,7 @@ export class Board {
     this.showList(list);
     this.announce(list, floor);
     this.showPanel();
+    this.restDrawing(floor, now);
     // @spec BOARD-008
     for (const [place, mark] of this.decides) mark.hidden = !floor.people.includes(place);
   }
@@ -242,6 +248,7 @@ export class Board {
     [this.run, this.place] = [run, place];
     this.choices++;
     this.refresh();
+    this.draw(true);
     this.makeWay();
   }
   // @spec BOARD-021, BOARD-022, BOARD-063, BOARD-066
@@ -280,6 +287,26 @@ export class Board {
     say(this.stepName, this.place ? PLACE_NAMES[this.place] : '');
     say(this.stepText, this.place ? HOW[this.place] : '');
     this.putStepsFirst();
+  }
+  /** Puts the chosen step's drawing into its panel while there is no picture, and sets it going if it was just chosen and nothing is at its place. */
+  // @spec BOARD-068
+  private draw(chosen: boolean): void {
+    this.drawing?.element.remove();
+    this.drawing = null;
+    if (!this.place || !this.root.classList.contains('no-3d')) return;
+    const goes = chosen && !!this.last && isFree(this.place, this.last.floor);
+    const element = drawingOf(this.place);
+    element.classList.toggle('acts', goes);
+    this.drawing = { element, goes, since: null };
+    this.stepPanel.append(element);
+  }
+  // @spec BOARD-068
+  private restDrawing(floor: Floor, now: number): void {
+    if (!this.drawing?.goes) return;
+    this.drawing.since ??= now;
+    if (isFree(this.place!, floor) && now - this.drawing.since < DRAWN) return;
+    this.drawing.goes = false;
+    this.drawing.element.classList.remove('acts');
   }
   /** On a low screen the styles leave out what the steps need the room of. */
   // @spec BOARD-067
@@ -360,5 +387,6 @@ export class Board {
   cannotDraw(): void {
     this.noPicture.hidden = false;
     this.root.classList.add('no-3d');
+    this.draw(false);
   }
 }

@@ -61,6 +61,8 @@ const bySeconds = async (page: Page, look: () => Promise<unknown>, expected: unk
     return look();
   }, { timeout: 90_000, intervals: [100] }).toEqual(expected);
 };
+/** Milliseconds from one of the page's requests to the next. */
+const ASKS = 5000;
 const apart = (a: { x: number; y: number; z: number }, b: typeof a) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 /** The camera is where it goes at once. For tests that look only at where it ends up: gliding there takes long where there is no graphics chip. */
 const jump = (page: Page) => page.emulateMedia({ reducedMotion: 'reduce' });
@@ -584,6 +586,146 @@ test('on a phone held upright a step has room', async ({ page, factory, isMobile
   await page.setViewportSize({ width: 768, height: 1024 });
   await pick(page, 'gate');
   await expect(page.getByRole('slider')).toBeVisible();
+});
+
+/** The place whose show is on, a moment later by the stopped clock. */
+const showAfter = async (page: Page, milliseconds: number) => {
+  await page.clock.fastForward(milliseconds);
+  return (await view(page)).show;
+};
+/** Lets the camera arrive by the stopped clock, whose frames count for a quarter of a second at most. */
+const arrive = async (page: Page) => {
+  for (let i = 0; i < 16; i++) await page.clock.fastForward(250);
+};
+
+// @spec SCENE-050, SCENE-051
+test('a picked step puts on its show, from the list, from its name and again, but not where a crate is', async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  await stopClock(page);
+  await pick(page, 'build');
+  expect(await showAfter(page, 100)).toBe('build');
+  expect(await showAfter(page, 1700)).toBe('build');
+  await pick(page, 'build');
+  expect(await showAfter(page, 100)).toBe('build');
+  expect(await showAfter(page, 1700)).toBe('build');
+  expect(await showAfter(page, 1200)).toBeNull();
+  // a crate is at work at the gate, and one waits at the second barrier
+  for (const place of ['gate', 'behavior-barrier'] as const) {
+    await pick(page, place);
+    expect(await showAfter(page, 100)).toBeNull();
+    expect(await showAfter(page, 700)).toBeNull();
+  }
+  await pick(page, 'intake');
+  expect(await showAfter(page, 100)).toBe('intake');
+  await page.keyboard.press('Escape');
+  await expect(stepPanel(page)).toBeHidden();
+  expect(await showAfter(page, 100)).toBeNull();
+  await page.locator('[data-place="change-order"]').dispatchEvent('click');
+  await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES['change-order']);
+  expect(await showAfter(page, 100)).toBe('change-order');
+});
+
+// @spec SCENE-051
+test('a crate that comes ends the show of its place', async ({ page, factory }) => {
+  await page.clock.install();
+  await open(page);
+  await stopClock(page);
+  // to just after the page has asked, so that it asks next in the middle of the show
+  let asked = factory.asked;
+  while (factory.asked === asked) await page.clock.fastForward(100);
+  await page.clock.fastForward(ASKS - 1000);
+  asked = factory.asked;
+  // a new ticket comes in through Intake
+  factory.send([...several, reached('build', { id: 'd', ticket: 'APP-4' })]);
+  await pick(page, 'intake');
+  expect(await showAfter(page, 100)).toBe('intake');
+  let shown = 100;
+  while ((await showAfter(page, 50)) && shown < 2300) shown += 50;
+  expect(factory.asked).toBe(asked + 1);
+  // it would have gone on for more than two seconds
+  expect(shown).toBeLessThan(2000);
+  expect(Object.keys((await view(page)).crates)).toContain('d');
+});
+
+// @spec SCENE-054
+test('a show takes the same time in a paused replay and leaves the camera alone', async ({ page, factory }) => {
+  factory.send([shipped('c', 30)]);
+  await page.clock.install();
+  await open(page, 'c');
+  await stopClock(page);
+  await bySeconds(page, () => page.getByRole('button', { name: 'Pause' }).count(), 1);
+  await page.getByRole('button', { name: 'Pause' }).dispatchEvent('click');
+  await pick(page, 'check-and-record');
+  await arrive(page);
+  const { camera, target } = await view(page);
+  const names = () => page.locator('[data-name]:visible').allTextContents();
+  const [named, panel] = [await names(), await stepPanel(page).boundingBox()];
+  await pick(page, 'check-and-record');
+  for (const [after, show] of [[100, 'check-and-record'], [900, 'check-and-record'], [900, 'check-and-record'], [1000, null]] as const) {
+    expect(await showAfter(page, after)).toBe(show);
+    const now = await view(page);
+    expect([now.camera, now.target]).toEqual([camera, target]);
+    expect(await names()).toEqual(named);
+    expect(await stepPanel(page).boundingBox()).toEqual(panel);
+  }
+});
+
+// @spec SCENE-036
+test('with less motion a picked step puts on no show', async ({ page }) => {
+  await jump(page);
+  await page.clock.install();
+  await open(page);
+  await stopClock(page);
+  await pick(page, 'build');
+  expect(await showAfter(page, 100)).toBeNull();
+  expect(await showAfter(page, 700)).toBeNull();
+});
+
+/** The drawing in the step's panel: its room, and how long what moves in it goes on. */
+const drawing = (page: Page) => stepPanel(page).locator('svg').evaluate((svg) => {
+  const box = (e: Element) => (({ left, right, top, bottom }) => ({ left, right, top, bottom }))(e.getBoundingClientRect());
+  const panel = svg.closest('aside')!;
+  const range = document.createRange();
+  // the lines of text, not the boxes they stand in
+  const texts = [...panel.querySelectorAll('h2, p')].flatMap((e) => (range.selectNodeContents(e), [...range.getClientRects()].map(({ left, right, top, bottom }) => ({ left, right, top, bottom }))));
+  const moving = svg.getAnimations({ subtree: true });
+  return { room: box(svg), panel: box(panel), covered: [...texts, box(panel.querySelector('button')!)], overflow: getComputedStyle(svg).overflow, moving: moving.length, ends: Math.max(0, ...moving.map((a) => Number(a.effect!.getComputedTiming().endTime))) };
+});
+// @spec BOARD-068, BOARD-069
+test('without 3D a picked step has a drawing that moves once', async ({ page }) => {
+  await no3d(page);
+  await page.goto('/');
+  await expect(entry(page, 'a')).toBeVisible();
+  for (const place of PLACES) {
+    await pick(page, place);
+    const d = await drawing(page);
+    expect([place, d.moving > 0]).toEqual([place, place !== 'gate' && place !== 'behavior-barrier']);
+    if (d.moving) {
+      expect(d.ends).toBeGreaterThanOrEqual(2000);
+      expect(d.ends).toBeLessThan(3000);
+    }
+    expect(d.overflow).toBe('hidden');
+    expect(d.room.right - d.room.left).toBeGreaterThan(60);
+    expect(d.room.left >= d.panel.left && d.room.right <= d.panel.right).toBe(true);
+    for (const c of d.covered) expect([place, d.room.right <= c.left + 0.5 || c.right <= d.room.left + 0.5 || d.room.bottom <= c.top + 0.5 || c.bottom <= d.room.top + 0.5]).toEqual([place, true]);
+  }
+  await pick(page, 'build');
+  const { room } = await drawing(page);
+  await expect.poll(async () => (await drawing(page)).moving).toBe(0);
+  expect((await drawing(page)).room).toEqual(room);
+});
+
+// @spec BOARD-068
+test('without 3D and with less motion the drawing stands still', async ({ page }) => {
+  await no3d(page);
+  await jump(page);
+  await page.goto('/');
+  await expect(entry(page, 'a')).toBeVisible();
+  for (const place of ['build', 'intake'] as const) {
+    await pick(page, place);
+    expect((await drawing(page)).moving).toBe(0);
+  }
 });
 
 // @spec SCENE-036, PLAY-047

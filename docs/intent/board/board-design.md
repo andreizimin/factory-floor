@@ -80,7 +80,9 @@ Escape closes one thing at a time, from the top: "How it works", a list that lie
 
 The keyboard's focus never stays on something that is hidden. When the list makes way for a step, the focus goes to the step's panel; from a panel that closes, it goes back to the step in the list, or to the button "Steps" while the list is hidden.
 
-Without 3D the list and the panel work in the same way, and only the camera is missing. The tickets then move aside for the button and, on a wide screen, for the open list.
+Without 3D there is no machine to look at, so the step's panel has a small flat drawing of it beside the sentence. When the step is chosen, the drawing goes once through the same action as the machine in the scene's table of shows, for between two and three seconds, and then stands as it did before. It keeps to the rules of the scene's shows: it moves only when the place is free, goes back to rest at once when the place no longer is, and does not move again until the step is chosen again. It shows no sign that says something about a run: no lowered barrier, no lit lamp, no raised hand, no crate, no launch or flame, no amber and no red, and it does not flash. While the viewer's system asks for less motion it stands still. When 3D is lost while a step is chosen, the drawing appears at rest. Screen readers pass over it, because the sentence says the same.
+
+Otherwise the list and the panel work without 3D as they do with it, and only the camera is missing. The tickets then move aside for the button and, on a wide screen, for the open list.
 
 ## How things stand
 
@@ -120,6 +122,7 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 | What a chosen step opens | A small panel for that step | "How it works" at that step | The long explanation covers more of the floor than the one sentence that was asked for. |
 | A click on a step's name in the scene | The same as choosing it in the list | Open "How it works" there | Two ways to pick a step that do different things have to be learned. |
 | Choosing the chosen step again | Show it anew | Let it go, as with a run | On a phone the list closes after a choice, and someone who has turned the camera away picks the step to get back to it. |
+| The drawing in a step's panel | Only without 3D | Always | With 3D the machine itself is in view beside the panel, and a second one would draw the eye from it and from the sentence. |
 | A held back title | Say that it is not public yet | Leave it empty | An empty place looks like a fault. |
 | Nothing to replay | An unavailable button with its reason always in sight | Hide the button; a message after it is pressed; a hint under the mouse | A hidden button leaves a visitor not knowing that there are replays. A message comes only after a press that seemed to fail, and a phone has no mouse to show a hint. |
 | An approval after which the step did not pass | "Did not go on" | "Sent back" | Andrei may have approved it and something else failed. The public file does not say which it was. |
@@ -138,6 +141,8 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 - When a title is missing from the file (`andreizimin/software-factory-andrei`, `floor` § When a title is public, FLOOR-010, FLOOR-011). Pinned in `src/board/board.test.ts`.
 - The places of the line and their order (`playback` § Places, PLAY-001). Pinned in `src/board/board.test.ts`.
 - That a click on a place's name chooses the step, and that the camera goes to a chosen step (`scene` § The camera, SCENE-035, SCENE-037). Pinned in `e2e/floor.spec.ts`.
+- What the show of each step is and which signs it leaves out (`scene` § Shows, SCENE-050, SCENE-053), and the colors that are signals (`scene` § Crates, SCENE-013). The signal colors are pinned in `src/board/board.test.ts`; what the drawings show is unpinned.
+- When a place is free for a show (`playback` § Places, PLAY-053). Pinned in `src/board/board.test.ts`.
 - Each project's color, that a crate can be clicked, and that the scene says when it cannot draw (`scene` § Crates, § The camera, § Staying smooth). Pinned in `e2e/floor.spec.ts`.
 
 ## References

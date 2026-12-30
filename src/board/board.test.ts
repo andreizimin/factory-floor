@@ -4,6 +4,7 @@ import { at, attempt, feed, looked, ms, reached, run, shipped, wait } from '../t
 import type { FeedView } from '../feed/feed';
 import type { Outcome, Run } from '../feed/format';
 import { Playback, type Where } from '../playback/playback';
+import { AMBER, RED } from '../scene/look';
 import { PLACES, type Place } from '../playback/stays';
 import { Board, type Actions } from './board';
 import { entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, whereabouts } from './words';
@@ -551,6 +552,59 @@ describe('the board', () => {
     expect(root.textContent).toContain('This browser cannot draw the floor. The list has the same information.');
     entry('a').click();
     expect(panel()).toBeDefined();
+  });
+  const drawing = () => stepPanel()?.querySelector('svg') ?? null;
+  const acts = () => drawing()!.classList.contains('acts');
+  // Pins playback § Places: which place is free is playback's own word.
+  // @spec BOARD-068
+  it('has a drawing in the panel of a step without 3D, which moves once when the step is chosen and free', () => {
+    show(several);
+    board.chooseStep('preview');
+    expect(drawing()).toBeNull();
+    board.cannotDraw();
+    // it appears at rest in a panel that is open already
+    expect(acts()).toBe(false);
+    board.chooseStep('preview');
+    const first = drawing();
+    expect([acts(), first!.getAttribute('aria-hidden')]).toEqual([true, 'true']);
+    board.chooseStep('preview');
+    expect(drawing()).not.toBe(first);
+    expect(acts()).toBe(true);
+    board.chooseStep('gate');
+    expect(acts()).toBe(false);
+    board.chooseRun('a');
+    expect(drawing()).toBeNull();
+  });
+  // @spec BOARD-068
+  it('stops the drawing at once when a crate comes, and does not start it again by itself', () => {
+    board.cannotDraw();
+    show(several);
+    board.chooseStep('preview');
+    show(several, ms(95) + 1000);
+    expect(acts()).toBe(true);
+    show([reached('preview')], ms(95) + 1100);
+    expect(acts()).toBe(false);
+    show(several, ms(95) + 1200);
+    expect(acts()).toBe(false);
+    board.chooseStep('preview');
+    show(several, ms(95) + 1300);
+    show(several, ms(95) + 4300);
+    expect(acts()).toBe(false);
+  });
+  // Pins scene § Crates: the colors here are the scene's own signals.
+  // @spec BOARD-068, BOARD-069
+  it('has a drawing of its own for each step, with a part that moves and none of the signal colors', () => {
+    show([]);
+    board.cannotDraw();
+    const all = PLACES.map((p) => {
+      board.chooseStep(p);
+      expect([p, drawing()!.querySelectorAll('[class]').length > 0, acts()]).toEqual([p, true, true]);
+      const look = drawing()!.outerHTML.toLowerCase();
+      for (const signal of [AMBER, RED, '--sun', 'amber']) expect(look).not.toContain(signal);
+      return look;
+    });
+    // the two approvals have the same barrier and the same stamp
+    expect(new Set(all).size).toBe(9);
   });
   // @spec BOARD-041, BOARD-042
   it('announces an arrival once, nothing on the way, and nothing in a replay', () => {
