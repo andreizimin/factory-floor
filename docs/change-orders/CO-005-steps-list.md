@@ -160,7 +160,7 @@ The change was built twice. The review of the first build, on the ticket's own s
 - **Names.** On a small screen the name of the chosen step could lose its room to a neighbor's, and names of other steps stood on the chosen machine as if they were its own. The first was found while building, the second by the review. SCENE-022 now settles both.
 - **How close a phone gets.** The first build gave the step room only on a phone held sideways. On an upright one a replay left so little that picking a step moved the camera away from it. The review found that, and BOARD-067 now covers both.
 - **A test that measured too early.** The test for a phone held sideways could look at the page before it had measured itself after a change of size. It now waits for that.
-- **Time on the test server.** The first run of the new browser tests went over the server's limit of 25 minutes, because it draws without a graphics chip. The tests that look only at where the camera ends up now run with reduced motion, and two use a smaller window. That was not enough for every run, so the tests of the longest file now share the server's two workers, and on the laptop fourteen tests that never look at the picture leave out its painting. With software drawing on a Mac the suite went from 9m19s to 2m53s, and takes 3m48s with the tests of CO-004.
+- **Time on the test server.** The first run of the new browser tests went over the server's limit of 25 minutes, because it draws without a graphics chip. The tests that look only at where the camera ends up now run with reduced motion, and two use a smaller window. That was not enough for every run. Sharing the longest file between the server's two workers was not either: two tests that painted at once could take longer than 30 seconds to open the page, and one failed. Now, on the laptop, only the three tests about the drawing itself paint the picture; on the phone every test does. With software drawing on a Mac the suite takes 2m19s with the tests of CO-004, where it took 9m19s without them.
 - **A press that stays in place** counted as moving the camera. It no longer does, so a tap while the camera is on its way does not freeze its angle.
 
 ### Checks
@@ -181,6 +181,7 @@ The change was built twice. The review of the first build, on the ticket's own s
 | `21d3c37` | The second Outcome |
 | `49eb3ba` | Merge main, with CO-004 |
 | `fa46426` | CO-005: Browser tests share the workers and paint only where it matters |
+| `882d37b` | CO-005: On the laptop only tests about the drawing paint the picture |
 
 This Outcome is in a commit of its own after it.
 
@@ -189,6 +190,6 @@ This Outcome is in a commit of its own after it.
 | | |
 |---|---|
 | Tests before → after | unit 213 → 225, browser 68 → 88 (6 of the 20 new ones skipped on the phone), counted with CO-004 |
-| Lines changed | +301 −62 (code), +543 −23 (tests), +64 −22 (docs, without the change orders) |
+| Lines changed | +301 −62 (code), +535 −24 (tests), +64 −22 (docs, without the change orders) |
 | Agent time | not measured |
 | Deployed | the ticket's own site on push; production on merge |
