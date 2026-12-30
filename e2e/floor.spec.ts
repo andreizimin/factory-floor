@@ -7,7 +7,12 @@ import { at, describedWith, looked, reached, shipped } from '../src/testing/runs
 
 /** The page with the runs a test gives it; nothing else is reachable. */
 const test = base.extend<{ factory: { send: (runs: Run[], ...approvals: string[]) => void; asked: number; elsewhere: string[] } }>({
-  factory: async ({ page, baseURL }, use) => {
+  factory: async ({ page, baseURL, isMobile }, use, { tags }) => {
+    // Painting takes most of the time where there is no graphics chip, and few tests look at the picture. So on the
+    // laptop everything runs but the painting, except in tests tagged @painted; on the phone every test paints.
+    if (!isMobile && !tags.includes('@painted')) await page.addInitScript(() => {
+      for (const draw of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements'] as const) WebGL2RenderingContext.prototype[draw] = () => undefined;
+    });
     let sent = 0;
     let file: PublicFile = { format: 1, sentAt: at(90), runs: [] };
     const factory = { send: (runs: Run[], ...approvals: string[]) => void (file = { format: 1, sentAt: at(90 + ++sent), runs, factory: describedWith(...approvals) }), asked: 0, elsewhere: [] as string[] };
@@ -59,10 +64,6 @@ const bySeconds = async (page: Page, look: () => Promise<unknown>, expected: unk
 const apart = (a: { x: number; y: number; z: number }, b: typeof a) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 /** The camera is where it goes at once. For tests that look only at where it ends up: gliding there takes long where there is no graphics chip. */
 const jump = (page: Page) => page.emulateMedia({ reducedMotion: 'reduce' });
-/** On the laptop, everything runs but the painting of the picture, which takes most of the time where there is no graphics chip. For tests that ask where things are and never look at the picture; on the phone they paint it. */
-const unpainted = (page: Page, isMobile: boolean) => isMobile ? Promise.resolve() : page.addInitScript(() => {
-  for (const draw of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements'] as const) WebGL2RenderingContext.prototype[draw] = () => undefined;
-});
 const stepsButton = (page: Page) => page.getByRole('button', { name: 'Steps', exact: true });
 const stepList = (page: Page) => page.getByRole('navigation', { name: 'Steps' });
 const stepItem = (page: Page, place: Place) => page.locator(`button[data-step="${place}"]`);
@@ -110,7 +111,7 @@ test.describe.configure({ mode: 'parallel' });
 test.beforeEach(({ factory }) => factory.send(several));
 
 // @spec SCENE-002, SCENE-010, SCENE-020
-test('every place and crate is in the picture, with its name', async ({ page, factory }) => {
+test('every place and crate is in the picture, with its name', { tag: '@painted' }, async ({ page, factory }) => {
   await open(page);
   const v = await view(page);
   expect(Object.keys(v.places)).toHaveLength(10);
@@ -278,7 +279,6 @@ test('a click chooses, a drag does not, and the camera follows and returns', asy
 
 // @spec SCENE-031
 test('the camera stays above the floor and near it', async ({ page, isMobile }) => {
-  await unpainted(page, isMobile);
   // a smaller picture is drawn faster where there is no graphics chip; the test measures only against its size
   if (!isMobile) await page.setViewportSize({ width: 640, height: 400 });
   await open(page);
@@ -324,7 +324,6 @@ test("a click on a place's name chooses that step", async ({ page }) => {
 // @spec BOARD-060, BOARD-061, BOARD-064, SCENE-022, SCENE-033, SCENE-037, SCENE-038
 for (const half of [PLACES.slice(0, 5), PLACES.slice(5)]) {
   test(`each step picked from the list is shown whole, and letting go shows the line again: ${half[0]} to ${half[4]}`, async ({ page, isMobile }) => {
-    await unpainted(page, isMobile);
     // still wide enough for the list beside a panel, and drawn faster where there is no graphics chip
     if (!isMobile) await page.setViewportSize({ width: 1030, height: 600 });
     await jump(page);
@@ -359,7 +358,6 @@ for (const half of [PLACES.slice(0, 5), PLACES.slice(5)]) {
 
 // @spec SCENE-034, SCENE-037
 test('a step can be looked at from elsewhere, and picked again to see it anew', async ({ page, isMobile }) => {
-  await unpainted(page, isMobile);
   // a smaller picture is drawn faster where there is no graphics chip
   if (!isMobile) await page.setViewportSize({ width: 800, height: 500 });
   await open(page);
@@ -401,7 +399,6 @@ test('a step can be looked at from elsewhere, and picked again to see it anew', 
 // @spec SCENE-037, SCENE-038, BOARD-064
 test('a chosen step stays whole when the window changes', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the sizes are the same on both');
-  await unpainted(page, isMobile);
   await jump(page);
   await open(page);
   await pick(page, 'deploy-prod');
@@ -416,7 +413,6 @@ test('a chosen step stays whole when the window changes', async ({ page, isMobil
 // @spec SCENE-037
 test('the distance the viewer chose for a step stays', async ({ page, isMobile }) => {
   test.skip(isMobile, 'no wheel there');
-  await unpainted(page, isMobile);
   await jump(page);
   await open(page);
   await pick(page, 'build');
@@ -435,7 +431,6 @@ test('the distance the viewer chose for a step stays', async ({ page, isMobile }
 // @spec SCENE-030, SCENE-032, SCENE-038
 test('the whole line and a followed crate stand beside the open list', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the list lies over the picture there');
-  await unpainted(page, isMobile);
   await jump(page);
   await open(page, 'c');
   await stepsButton(page).click();
@@ -469,8 +464,7 @@ const expectListFits = (page: Page, offFooter: boolean) => expect(async () => {
   expect(lies).toEqual({ inside: true, offButton: true, offHeader: true, lastInReach: true, offFooter: offFooter || lies.offFooter });
 }).toPass({ timeout: 10_000 });
 // @spec BOARD-064, BOARD-065
-test('the list of steps fits on every screen', async ({ page, isMobile }) => {
-  await unpainted(page, isMobile);
+test('the list of steps fits on every screen', async ({ page }) => {
   await jump(page);
   await open(page);
   for (const [width, height] of [[1280, 800], [1100, 500], [900, 700], [390, 740], [360, 640], [740, 340]] as const) {
@@ -500,7 +494,6 @@ test('without 3D the list of steps and a step are within the screen', async ({ p
 // @spec BOARD-067
 test('on a phone held sideways a step has room', async ({ page, factory, isMobile }) => {
   test.skip(isMobile, 'the sizes are the same on both');
-  await unpainted(page, isMobile);
   await jump(page);
   factory.send(several.slice(0, 2)); // nothing to replay, which takes a line of its own
   await open(page);
@@ -544,7 +537,6 @@ test('on a phone held sideways a step has room', async ({ page, factory, isMobil
 // @spec BOARD-001, BOARD-002, BOARD-067
 test('on a phone held upright a step has room', async ({ page, factory, isMobile }) => {
   test.skip(isMobile, 'the sizes are the same on both');
-  await unpainted(page, isMobile);
   await jump(page);
   factory.send(several.slice(0, 2)); // nothing to replay, which takes a line of its own
   await open(page);
@@ -637,7 +629,7 @@ test('without 3D the list stands in', async ({ page }) => {
   await expect(page.locator('aside:visible')).toHaveCount(1);
 });
 // @spec SCENE-043, BOARD-034
-test('when 3D is lost the list stands in', async ({ page }) => {
+test('when 3D is lost the list stands in', { tag: '@painted' }, async ({ page }) => {
   await open(page);
   await page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
   await expect(page.getByText(cannotDraw)).toBeVisible();
@@ -647,7 +639,7 @@ test('when 3D is lost the list stands in', async ({ page }) => {
 
 // The browser says that 3D is lost only after a frame may have been drawn without it.
 // @spec SCENE-043
-test('losing 3D just before a frame is drawn raises no error', async ({ page }) => {
+test('losing 3D just before a frame is drawn raises no error', { tag: '@painted' }, async ({ page }) => {
   await page.addInitScript(() => {
     const next = window.requestAnimationFrame.bind(window);
     let lost = false;
@@ -691,7 +683,6 @@ test('a run that moves is followed by its crate and its words', async ({ page, f
 // @spec BOARD-040
 test('everything can be reached and used with a keyboard', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a phone has no Tab key');
-  await unpainted(page, isMobile);
   await open(page);
   await stepsButton(page).focus();
   await page.keyboard.press('Enter');
@@ -727,8 +718,7 @@ test('everything can be reached and used with a keyboard', async ({ page, isMobi
 });
 
 // @spec BOARD-043
-test('nothing scrolls sideways', async ({ page, isMobile }) => {
-  await unpainted(page, isMobile);
+test('nothing scrolls sideways', async ({ page }) => {
   const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await page.setViewportSize({ width: 360, height: 740 });
   await open(page);
@@ -776,8 +766,7 @@ const weakTexts = (page: Page) => page.evaluate(() => {
 });
 
 // @spec BOARD-045
-test('text stands out from what is behind it', async ({ page, isMobile }) => {
-  await unpainted(page, isMobile);
+test('text stands out from what is behind it', async ({ page }) => {
   await open(page);
   await entry(page, 'a').click();
   await settled(page);
@@ -790,7 +779,6 @@ test('text stands out from what is behind it', async ({ page, isMobile }) => {
 
 // @spec BOARD-007, BOARD-040, BOARD-043, BOARD-045
 test('before a run has ended the page says that there is nothing to replay', async ({ page, factory, isMobile }) => {
-  await unpainted(page, isMobile);
   factory.send(several.slice(0, 2));
   await open(page);
   const replay = page.getByRole('button', { name: 'Replay', exact: true });
@@ -841,8 +829,7 @@ test('text from the data is never read as HTML', async ({ page, factory }) => {
 
 // The build under test says "LOCAL"; a ticket's name can be longer.
 // @spec BOARD-006, BOARD-043
-test('a long name of a stage fits beside the title', async ({ page, isMobile }) => {
-  await unpainted(page, isMobile);
+test('a long name of a stage fits beside the title', async ({ page }) => {
   await open(page);
   const marker = page.locator('[data-stage]');
   await expect(marker).toHaveText('LOCAL');
