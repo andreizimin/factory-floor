@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | In progress |
+| Status | Done |
 | Requested | 2026-12-28 |
 | Approved | 2026-12-29 |
-| Completed | |
+| Completed | 2026-12-29 |
 | Ticket | ZZF-142 |
 
 ## Request
@@ -142,4 +142,49 @@ None.
 
 ## Outcome
 
-Filled in after the change is complete.
+The change was built twice. The review of the first build, on the ticket's own site, led to the amended change order; both builds are described here.
+
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | 2 changes | 2 changes | |
+| LLDs | 10 rows | 10 rows | |
+| Specs | +10 ~10 −0 | +10 ~10 −0 | Worded as in the table above |
+| Tests | 4 files | 4 files | |
+| Code | 7 files | 7 files | |
+
+### Surprises
+
+- **Names.** On a small screen the name of the chosen step could lose its room to a neighbor's, and names of other steps stood on the chosen machine as if they were its own. The first was found while building, the second by the review. SCENE-022 now settles both.
+- **How close a phone gets.** The first build gave the step room only on a phone held sideways. On an upright one a replay left so little that picking a step moved the camera away from it. The review found that, and BOARD-067 now covers both.
+- **A test that measured too early.** The test for a phone held sideways could look at the page before it had measured itself after a change of size. It now waits for that.
+- **Time on the test server.** The first run of the new browser tests went over the server's limit of 25 minutes, because it draws without a graphics chip. The tests that look only at where the camera ends up now run with reduced motion, and two use a smaller window.
+- **A press that stays in place** counted as moving the camera. It no longer does, so a tap while the camera is on its way does not freeze its angle.
+
+### Checks
+
+- The twelve new unit tests failed before the code was written. The browser tests of the first build were first run with its code in place; those of the second failed before its code was written.
+- The heaviest browser tests also passed with software drawing, as on the test server.
+- Measured with each of the ten steps chosen, in a replay of the made-up day: the camera stands at 18 to 27 on a screen of 390×664, 19 to 28 at 360×640, 23 to 36 at 375×553 and 29 to 54 at 320×568. No other place's name stood on a machine.
+- The first build was seen in a browser at 1280×800, 390×740, 390×664, 740×340 and 640×340, and without 3D at the first two; the second at 390×664.
+
+### Commits
+
+| Hash | Message |
+|---|---|
+| `5f54503` | CO-005: A list of the steps that takes the camera to the one picked |
+| `815e28c`, `e6216c0` | The first Outcome, and faster browser tests |
+| `9adc88e` | The amended change order |
+| `4ab31ae` | CO-005: A phone gives the picked step its room, and no other name on it |
+
+This Outcome is in a commit of its own after it.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 163 → 175, browser 44 → 64 (6 of them skipped on the phone) |
+| Lines changed | +298 −62 (code), +520 −20 (tests), +64 −19 (docs, without the change orders) |
+| Agent time | not measured |
+| Deployed | the ticket's own site on push; production on merge |
