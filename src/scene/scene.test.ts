@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { feed, ms, reached, run, shipped } from '../testing/runs';
-import { Playback, type Crate, type Floor, type Where } from '../playback/playback';
+import { isFree, Playback, type Crate, type Floor, type Where } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
-import { AMBER, Colors, crateLook, distanceFor, paceOf, personLook, placeLook, positionOf, RED, rocketLook, thumbHeight, thumbLook } from './look';
+import { AMBER, Colors, crateLook, distanceFor, paceOf, personLook, placeLook, positionOf, RED, rocketLook, Shows, STILL, thumbHeight, thumbLook, type ShowLook } from './look';
 import { buildMachine } from './machines';
 import { PersonModel, ThumbModel } from './people';
+import * as T from 'three';
 import { Scene as Stage } from 'three';
 import { placeNames, type Name } from './names';
 import { EFFECTS, Smooth } from './smooth';
@@ -274,5 +275,269 @@ describe('staying smooth', () => {
   it('forgives a single slow frame', () => {
     const s = new Smooth();
     expect([...run2s(s, 16), s.frame(300), ...run2s(s, 16)].filter(Boolean)).toEqual([]);
+  });
+});
+
+describe('a show', () => {
+  const FREE = floor([]);
+  const pick = (step: Place | null, choice: number) => ({ step, choice });
+  const start = (place: Place, now = 0, f = FREE) => {
+    const shows = new Shows();
+    shows.update(pick(null, 0), f, now, false);
+    shows.update(pick(place, 1), f, now, false);
+    return shows;
+  };
+
+  // @spec SCENE-050, SCENE-054
+  it.each([16, 100, 250])('lasts between two and three seconds with a frame every %i ms', (frame) => {
+    const shows = start('build');
+    const on: number[] = [];
+    const moves: number[] = [];
+    for (let now = 0; now < 4000; now += frame) {
+      shows.update(pick('build', 1), FREE, now, false);
+      if (shows.at) on.push(now);
+      if (shows.of('build').amount > 0) moves.push(now);
+    }
+    expect(on[0]).toBe(0);
+    expect(on.at(-1)! + frame).toBeGreaterThanOrEqual(2000);
+    expect(on.at(-1)! + frame).toBeLessThan(3000);
+    expect(moves[0]).toBeGreaterThanOrEqual(400);
+    expect(moves[0]).toBeLessThanOrEqual(800);
+    expect(shows.of('build')).toEqual(STILL);
+  });
+  // @spec SCENE-050
+  it('starts anew when the same step is chosen again, and only then', () => {
+    const shows = start('gate');
+    shows.update(pick('gate', 1), FREE, 1500, false);
+    expect(shows.of('gate').seconds).toBeGreaterThan(0.5);
+    shows.update(pick('gate', 2), FREE, 1500, false);
+    shows.update(pick('gate', 2), FREE, 3900, false);
+    expect(shows.at).toBe('gate');
+    shows.update(pick('gate', 2), FREE, 4500, false);
+    shows.update(pick('gate', 2), FREE, 5000, false);
+    expect([shows.at, shows.of('gate')]).toEqual([null, STILL]);
+  });
+  // Pins playback § Places: whether the place is free is playback's own word.
+  // @spec SCENE-050, SCENE-051
+  it('plays only at a free place, and not when the place becomes free later', () => {
+    const busy = floor([crate(at('build', 'asking'))]);
+    expect(isFree('build', busy)).toBe(false);
+    const shows = start('build', 0, busy);
+    expect(shows.at).toBeNull();
+    shows.update(pick('build', 1), FREE, 100, false);
+    expect([shows.at, shows.of('build')]).toEqual([null, STILL]);
+    shows.update(pick('build', 2), FREE, 200, false);
+    expect(shows.at).toBe('build');
+  });
+  // @spec SCENE-051
+  it('is over at once when the step is let go, something else is chosen or a crate comes, and does not come back', () => {
+    const ends: [string, (s: Shows, now: number) => void, Place | null][] = [
+      ['let go', (s, now) => s.update(pick(null, 2), FREE, now, false), null],
+      ['another step', (s, now) => s.update(pick('gate', 2), FREE, now, false), 'gate'],
+      ['a crate', (s, now) => s.update(pick('build', 1), floor([crate(way('intent-barrier', 'build', 0.1))]), now, false), null],
+    ];
+    for (const [what, end, next] of ends) {
+      const shows = start('build');
+      shows.update(pick('build', 1), FREE, 1200, false);
+      end(shows, 1210);
+      expect([what, shows.at, shows.of('build').on]).toEqual([what, next, false]);
+      if (what === 'a crate') {
+        shows.update(pick('build', 1), FREE, 1300, false);
+        expect(shows.at).toBeNull();
+      }
+      end(shows, 1710);
+      expect([what, shows.of('build')]).toEqual([what, STILL]);
+    }
+  });
+  // @spec SCENE-036
+  it('is not there with less motion, and ends at once when the viewer asks for that', () => {
+    const shows = new Shows();
+    shows.update(pick('build', 1), FREE, 0, true);
+    expect(shows.at).toBeNull();
+    shows.update(pick('build', 2), FREE, 0, false);
+    shows.update(pick('build', 2), FREE, 1500, false);
+    shows.update(pick('build', 2), FREE, 1510, true);
+    expect([shows.at, shows.of('build')]).toEqual([null, STILL]);
+  });
+
+  /** A place with its machine, and its show at any moment of it. The floor's own time stands still, as in a paused replay. */
+  const staged = (place: Place) => {
+    const stage = new Stage();
+    const machine = buildMachine(stage, place);
+    const set = (show: ShowLook) => {
+      machine.move(0, 0, 'off', null, show);
+      machine.signal(placeLook(place, FREE), false, false, 0, 1);
+      stage.updateMatrixWorld(true);
+    };
+    const visible = (): T.Object3D[] => {
+      const found: T.Object3D[] = [];
+      stage.traverseVisible((o) => found.push(o));
+      return found;
+    };
+    const named = (name: string) => visible().filter((o) => o.name === name);
+    /** Every frame of a show and the second after it, with `look` called in each. */
+    const play = (look: (seconds: number, on: boolean) => void) => {
+      const shows = start(place);
+      for (let now = 0; now <= 3600; now += 20) {
+        shows.update(pick(place, 1), FREE, now, false);
+        set(shows.of(place));
+        look(now / 1000, shows.at !== null);
+      }
+    };
+    set(STILL);
+    return { machine, stage, set, visible, named, play };
+  };
+  type Lit = T.Object3D & { material?: T.Material & { opacity: number; color?: T.Color; emissive?: T.Color; emissiveIntensity?: number }; intensity?: number };
+  const seen = (o: Lit) => !(o instanceof T.Mesh || o instanceof T.Points) || o.material!.opacity > 0.001;
+  /** All that can be seen of the objects, to compare one moment with another. */
+  const state = (objects: T.Object3D[]) =>
+    new Map((objects as Lit[]).filter((o) => o.name !== 'cone' && seen(o)).map((o) => [o.uuid, JSON.stringify([o.matrixWorld.elements.map((n) => Math.round(n * 1e4) / 1e4 + 0), o.material?.opacity, o.material?.color?.getHex(), o.material?.emissive?.getHex(), o.material?.emissiveIntensity, o.intensity])]));
+
+  // @spec SCENE-050, SCENE-052, SCENE-054
+  it.each(PLACES)('at %s moves after the camera has come, under a white cone, and leaves everything as it was', (place) => {
+    const { visible, named, play, machine } = staged(place);
+    const before = state(visible());
+    const room = machine.room.clone();
+    expect(named('cone')).toHaveLength(0);
+    let first: Map<string, string> | undefined;
+    let moved = Infinity;
+    play((seconds, on) => {
+      const now = state(visible());
+      expect([seconds, named('cone').length > 0]).toEqual([seconds, on]);
+      if (!on) expect(named('brought')).toHaveLength(0);
+      first ??= now;
+      if (JSON.stringify([...now]) !== JSON.stringify([...first])) moved = Math.min(moved, seconds);
+      if (seconds >= 3.2) expect(now).toEqual(before);
+    });
+    expect(moved).toBeGreaterThanOrEqual(0.4);
+    expect(moved).toBeLessThanOrEqual(0.8);
+    expect(machine.room).toEqual(room);
+  });
+  // @spec SCENE-052
+  it.each(PLACES)('at %s that is cut short takes away at once what it brought, and comes to rest', (place) => {
+    const { visible, named, set } = staged(place);
+    const before = state(visible());
+    for (const cut of [700, 1100, 1500, 1900, 2300]) {
+      const shows = start(place);
+      shows.update(pick(place, 1), FREE, cut, false);
+      set(shows.of(place));
+      shows.update(pick(null, 2), FREE, cut + 10, false);
+      set(shows.of(place));
+      expect([...named('cone'), ...named('brought'), ...named('sparks')]).toEqual([]);
+      shows.update(pick(null, 2), FREE, cut + 510, false);
+      set(shows.of(place));
+      expect(state(visible())).toEqual(before);
+    }
+  });
+  // @spec SCENE-053
+  it.each(PLACES)('at %s uses no sign that says something about a run', (place) => {
+    const { visible, named, play } = staged(place);
+    const signs = () => JSON.stringify([...state([...named('lamp'), ...named('barrier-arm')]).values()]);
+    const before = signs();
+    const rest = state(visible());
+    const pad = named('rocket')[0]?.position.y;
+    const lit = new Set<string>();
+    play(() => {
+      expect(signs()).toBe(before);
+      expect(named('flame')).toHaveLength(0);
+      expect(named('rocket')[0]?.position.y).toBe(pad);
+      for (const o of visible() as Lit[]) {
+        const glows = o.material instanceof T.MeshBasicMaterial || (o.material?.emissiveIntensity ?? 0) > 0 || o instanceof T.Light;
+        if (!glows || !seen(o) || o.intensity === 0) continue;
+        if (state([o]).get(o.uuid) === rest.get(o.uuid)) continue;
+        const { r, g, b } = o instanceof T.Light ? o.color : o.material!.emissive && o.material!.emissiveIntensity ? o.material!.emissive : o.material!.color!;
+        const most = Math.max(r, g, b);
+        // red and amber are strong colors with much red and little blue
+        if (r === most && (most - b) / most > 0.7) lit.add(o.name);
+      }
+    });
+    expect([...lit].filter((n) => place !== 'build' || (n !== 'sparks' && n !== 'welding'))).toEqual([]);
+  });
+  // @spec SCENE-053
+  it('does not flash when the arms weld', () => {
+    const { named, play } = staged('build');
+    const light: number[] = [];
+    play(() => light.push((named('welding')[0] as T.PointLight).intensity));
+    expect(Math.max(...light)).toBeGreaterThan(5);
+    const peaks = light.flatMap((v, i) => (i && v > light[i - 1]! && v >= (light[i + 1] ?? 0) ? [i * 0.02] : []));
+    for (const p of peaks) expect(peaks.filter((q) => q >= p && q < p + 1).length).toBeLessThanOrEqual(3);
+  });
+  // @spec SCENE-054
+  it.each(PLACES)('at %s stays within half a crate of its room', (place) => {
+    const { machine, visible, play } = staged(place);
+    const near = machine.room.clone().expandByScalar(1.12 / 2 + 1e-6);
+    // the floor is no part of a machine's room, and nothing goes under it
+    near.min.y = -0.001;
+    const out = new Set<string>();
+    play(() => {
+      for (const o of visible() as Lit[]) {
+        if (!(o instanceof T.Mesh || o instanceof T.Points) || o.name === 'cone' || !seen(o)) continue;
+        const box = new T.Box3().setFromObject(o, true);
+        if (!near.containsBox(box)) out.add(`${o.name} ${JSON.stringify([box.min, box.max].map((v) => v.toArray().map((n) => +n.toFixed(2))))} beyond ${JSON.stringify([near.min, near.max].map((v) => v.toArray().map((n) => +n.toFixed(2))))}`);
+      }
+    });
+    expect([...out].join('\n')).toBe('');
+  });
+
+  /** What a part did over a show: its place in each frame in which it could be seen. */
+  const course = (place: Place, name: string, i = 0) => {
+    const { named, play } = staged(place);
+    const all: { seconds: number; x: number; y: number; z: number; turn: number; width: number }[] = [];
+    play((seconds) => {
+      const o = named(name)[i];
+      if (o) all.push({ seconds, ...o.getWorldPosition(new T.Vector3()), turn: o.rotation.y, width: o.scale.x });
+    });
+    return all;
+  };
+  /** How often a value goes down to its lowest and up again. */
+  const dips = (values: number[]) => {
+    const middle = (Math.max(...values) + Math.min(...values)) / 2;
+    return values.filter((v, i) => i && v < middle && values[i - 1]! >= middle).length;
+  };
+  const reach = (values: number[]) => Math.max(...values) - Math.min(...values);
+  // @spec SCENE-050
+  it('does at each place what the step does', () => {
+    const door = course('intake', 'door').map((p) => p.y);
+    expect(dips(door.map((y) => -y))).toBe(1);
+    const paper = course('intake', 'paper').map((p) => p.z);
+    expect(reach(paper)).toBeGreaterThan(0.6);
+    expect(paper.at(-1)).toBeCloseTo(paper[0]!, 1);
+
+    const last = course('change-order', 'line', 5).filter((p) => p.width < 0.5);
+    const top = course('change-order', 'line', 0).filter((p) => p.width < 0.5);
+    expect(Math.max(...top.map((p) => p.seconds))).toBeLessThan(Math.max(...last.map((p) => p.seconds)));
+
+    for (const barrier of ['intent-barrier', 'behavior-barrier'] as const) {
+      const stamp = course(barrier, 'stamp');
+      expect(dips(stamp.map((p) => p.y))).toBe(1);
+      const down = stamp.reduce((a, b) => (b.y < a.y ? b : a)).seconds;
+      const mark = course(barrier, 'mark');
+      expect(Math.abs(mark[0]!.seconds - down)).toBeLessThan(0.15);
+      expect(mark.at(-1)!.seconds).toBeGreaterThan(down + 0.4);
+    }
+
+    expect(reach(course('build', 'tip', 0).map((p) => p.y))).toBeGreaterThan(0.1);
+    expect(reach(course('build', 'tip', 1).map((p) => p.y))).toBeGreaterThan(0.1);
+    expect(course('build', 'sparks').length).toBeGreaterThan(50);
+    expect(reach(course('gate', 'sheet').map((p) => p.x))).toBeGreaterThan(1.5);
+    expect(reach(course('deploy-dev', 'model').map((p) => p.y))).toBeGreaterThan(0.1);
+    expect(reach(course('deploy-dev', 'model').map((p) => p.turn))).toBeGreaterThan(3);
+    expect(reach(course('deploy-dev', 'ring').map((p) => p.width))).toBeGreaterThan(0.8);
+    for (const i of [0, 1, 2]) {
+      expect(reach(course('preview', 'robot', i).map((p) => p.y))).toBeGreaterThan(0.1);
+      expect(reach(course('preview', 'head', i).map((p) => p.turn))).toBeGreaterThan(0.5);
+    }
+    expect(reach(course('preview', 'part').map((p) => p.z))).toBeGreaterThan(0.2);
+    expect(reach(course('deploy-prod', 'rocket').map((p) => p.x))).toBeGreaterThan(0.02);
+    expect(course('deploy-prod', 'puff').length).toBeGreaterThan(50);
+    expect(dips(course('check-and-record', 'stamp').map((p) => p.y))).toBe(2);
+  });
+  // @spec SCENE-003, SCENE-051
+  it('gives way to work: a machine with a crate at work moves by the floor, whatever was left of a show', () => {
+    const { named, machine } = staged('check-and-record');
+    machine.move(0.37, 1, 'pass', null, { on: false, seconds: 1, amount: 0.2 });
+    const mixed = named('stamp')[0]!.position.y;
+    machine.move(0.37, 1, 'pass', null);
+    expect(named('stamp')[0]!.position.y).toBe(mixed);
   });
 });

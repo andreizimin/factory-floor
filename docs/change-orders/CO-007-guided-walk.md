@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | In progress |
+| Status | Done |
 | Requested | 2026-12-28 |
 | Approved | 2026-12-30 |
-| Completed | |
+| Completed | 2026-12-30 |
 | Ticket | ZZF-143 |
 
 ## Request
@@ -198,24 +198,42 @@ Filled in after the change is complete. This section is the record of how intent
 
 | Level | Predicted | Actual | Notes |
 |---|---|---|---|
-| HLD | 2 changes | | |
-| LLDs | 10 rows | | |
-| Specs | +17 ~20 −0 | | |
-| Tests | 6 files | | |
-| Code | 8 files | | |
+| HLD | 2 changes | 2 changes | |
+| LLDs | 10 rows | 10 rows | Two half-sentences in `playback` §§ Live and Replay also point to the walk, so that the prose agrees with the revised specs |
+| Specs | +17 ~20 −0 | +17 ~20 −0 | Worded as in the table above |
+| Tests | 6 files | 6 files | |
+| Code | 8 files | 8 files | |
 
 ### Surprises
+
+- **The change order had to be amended.** What the first build showed is under Other in the Predicted Impact.
+- **ZZF-146 was released meanwhile.** Seven files conflicted. A stop of the walk starts no show, because the scene's shows follow what the board says is chosen, and the walk chooses nothing.
+- **A sideways phone was a few pixels short** for the whole panel once "Everything shown is made up." took a line. The panel stands closer to the header and the footer there.
+- **"Not now" wrapped to a line of its own** on screens about 700 pixels wide and made the header too high. The two buttons now stay together and the text wraps instead.
+- **The first test for covered names proved nothing:** it passed without the fix as well. It now uses steps and screen sizes at which a name does come under the buttons, and fails without the fix.
+
+### Checks
+
+- The new unit tests failed before the code was written (30 failures). The browser tests were first run with the code in place.
+- All unit tests, the spec check, the typecheck, the build and the whole browser suite pass after the merge with ZZF-146.
+- The walk was taken once in real time with "Busy day" on, at 1280×800 and at 390×664: 73 seconds to its end. The hand, the thumbs up, the rocket and the end were looked at in pictures.
+- On the shelf the walk's crate can stand behind an earlier one, as in a replay.
+- Not tried: a real phone, a real screen reader, and the walk of a real ticket, which only the live site has.
 
 ### Commits
 
 | Hash | Message |
 |---|---|
+| `0815089` | A guided walk that follows one ticket from start to finish |
+| `4ca7e09` | CO-007 is approved as amended |
+
+The merge with `main`, with the amended specs and this Outcome, is a commit of its own after them.
 
 ### Measurements
 
 | | |
 |---|---|
-| Tests before → after | |
-| Lines changed | |
-| Agent time | |
-| Deployed | |
+| Tests before → after | unit 295 → 325, browser 100 → 128 (22 skipped) |
+| Lines changed | +352 −27 (code), +844 −7 (tests) |
+| Agent time | not measured |
+| Deployed | the ticket's own site on push; production on merge |

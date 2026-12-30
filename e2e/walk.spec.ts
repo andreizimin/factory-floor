@@ -252,6 +252,60 @@ test('the thumbs up of an approval is in sight above the panel', { tag: '@painte
   expect([thumb!.top >= top - 1, thumb!.bottom <= bottom + 1, thumb!.left >= 0]).toEqual([true, true, true]);
 });
 
+// @spec SCENE-034, SCENE-039
+test('the next stop takes back a camera that the viewer has turned', async ({ page, isMobile, send }) => {
+  test.skip(isMobile, 'the mouse turns it');
+  send(runs);
+  await page.setViewportSize({ width: 900, height: 600 });
+  await open(page);
+  await start(page);
+  const angle = async () => {
+    const { camera: c, target: t } = await view(page);
+    return Math.atan2(c.x - t.x, c.z - t.z);
+  };
+  const front = await angle();
+  await page.mouse.move(300, 300);
+  await page.mouse.down();
+  await page.mouse.move(420, 300, { steps: 4 });
+  await page.mouse.up();
+  await page.clock.runFor(400);
+  expect(Math.abs((await angle()) - front)).toBeGreaterThan(0.1);
+  await toNext(page);
+  await expect(heading(page)).toHaveText(PLACE_NAMES['change-order']);
+  expect(Math.abs((await angle()) - front)).toBeLessThan(0.01);
+});
+
+// @spec SCENE-022
+test('no name stands under the buttons at the left edge', async ({ page, isMobile, send }) => {
+  test.skip(isMobile, 'the sizes are its own');
+  await open(page);
+  // The camera shows the crate that changed last, and with these steps and sizes the names of the back row come under the buttons.
+  for (const step of ['deploy-prod', 'check-and-record'] as const) {
+    send([reached(step, { id: `at-${step}`, ticket: 'APP-1' }), shipped('c', 5)]);
+    await expect(async () => {
+      await page.clock.fastForward(5000);
+      await page.clock.runFor(200);
+      expect(Object.keys((await view(page)).crates)).toContain(`at-${step}`);
+    }).toPass({ timeout: 20_000 });
+    await wait(page, 5);
+    for (const [width, height] of [[390, 640], [390, 664], [414, 664], [414, 740]] as const) {
+      await page.setViewportSize({ width, height });
+      // the page learns of its new size a moment after it has it, by the real clock
+      await expect.poll(async () => {
+        await page.clock.runFor(100);
+        return page.evaluate(() => [innerWidth, document.querySelector('canvas')!.clientWidth, getComputedStyle(document.documentElement).getPropertyValue('--top')]);
+      }).toEqual([width, width, `${await page.evaluate(() => document.querySelector('header')!.offsetHeight)}px`]);
+      await page.clock.runFor(300);
+      const covered = await page.evaluate(() => {
+        const b = document.querySelector('.corner')!.getBoundingClientRect();
+        const names = [...document.querySelectorAll<HTMLElement>('[data-name]')].filter((e) => getComputedStyle(e).visibility === 'visible');
+        return { some: names.length > 0, under: names.filter((e) => ((r) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top)(e.getBoundingClientRect())).map((e) => e.textContent) };
+      });
+      expect.soft([step, width, height, covered]).toEqual([step, width, height, { some: true, under: [] }]);
+    }
+  }
+});
+
 // @spec BOARD-074, BOARD-076, BOARD-040, SCENE-039
 test('the walk is used with the keyboard alone', async ({ page, isMobile, send }) => {
   test.skip(isMobile, 'a phone has no Tab key');

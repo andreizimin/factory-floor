@@ -419,6 +419,31 @@ export class Playback {
     if (turn) this.seek(turn.from, now);
   }
 }
+/** From which crate on a queue takes the room of the place before. */
+const CROWDS = 2;
+/** Whether nothing on the floor is at a place, passes it or has just happened there, so that a show can play. */
+// @spec PLAY-053
+export function isFree(place: Place, floor: Floor): boolean {
+  const here = PLACES.indexOf(place);
+  const takes = ({ where: w }: Crate): boolean => {
+    switch (w.kind) {
+      case 'at':
+        return w.place === place || (w.queue >= CROWDS && PLACES.indexOf(w.place) === here + 1);
+      case 'way': {
+        // the entrance comes before the first place, as -1 does before 0
+        const ends = [w.from, w.to].map((p) => PLACES.indexOf(p as Place));
+        return here >= Math.min(...ends) && here <= Math.max(...ends);
+      }
+      case 'to-shelf':
+        return here >= PLACES.indexOf(w.from);
+      case 'leaving':
+        return w.from === place;
+      case 'shelf':
+        return false;
+    }
+  };
+  return !floor.crates.some(takes) && !floor.thumbs.some((t) => t.place === place) && !(place === 'deploy-prod' && floor.rocket !== null);
+}
 /** The latest time in a run's record. */
 export function changedAt(run: Run): number {
   const times = [run.startedAt, run.stepStartedAt, run.endedAt, ...run.steps.map((s) => s.endedAt), ...run.waits.map((w) => w.dealtAt)];

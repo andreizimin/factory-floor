@@ -25,7 +25,33 @@ The belt runs from left to right along the back, turns at the right end and come
 | Deploy to prod | A rocket on its pad | It steams, and leaves when the deploy has passed |
 | Check and record | A stamp | It stamps |
 
-A machine moves only while a crate at it is being worked on, and stands still when the page has lost the factory and cannot know. A crate that goes back from the gate to the build rides the coral rail that joins them. From anywhere else it is carried back in an arc above the line.
+A machine moves only while a crate at it is being worked on, or in a show (§ Shows). It stands still when the page has lost the factory and cannot know whether work goes on. A crate that goes back from the gate to the build rides the coral rail that joins them. From anywhere else it is carried back in an arc above the line.
+
+The places stand far enough apart that the first two crates of a queue are clear of the machine or barrier before; the third may not be.
+
+## Shows
+
+When a step is chosen, its machine or barrier shows once what the step does. It is a show and not work, and looks like one: a cone of white light stands over the place for as long as it lasts.
+
+| Place | The show |
+|---|---|
+| Intake | The roller door goes up, a sheet of paper slides out and back in, and the door comes down |
+| Change order | The pen writes the sheet from the first line to the last |
+| Approve the plan, Approve the result | A stamp comes down on a blank sheet in front of the barrier's post, leaves a round mark and goes up again |
+| Build | The two arms weld, with sparks |
+| Gate | A sheet of light sweeps the empty arch |
+| Deploy to dev | The model under the dome rises and turns, and white rings leave the mast |
+| Preview | The three robots look about and hop, and the parts of the screen come forward |
+| Deploy to prod | The rocket trembles in its steam, without a flame, and stays on the pad |
+| Check and record | The stamp comes down twice |
+
+The light is there at once. The movement begins half a second later, when the camera has nearly arrived, and the whole show is over in under three seconds. It runs by the viewer's clock, so it is the same while a replay is paused or the page has lost the factory.
+
+A show plays only where playback says that the place is free. It ends early when the step is let go, when something else is chosen, or when the place is no longer free, so that work and show are never mixed. A place that becomes free later gets no show until its step is chosen again. Choosing the same step again starts the show anew.
+
+When a show is over, its light, its sparks and everything it brought, such as the paper and the approvals' stamp, are gone at once. Parts of the machine that are still out of place come to rest within half a second, and then all is as it was before.
+
+A show never uses a sign that says something about a run. The lamp stays as it is, the barrier stays up, the rocket keeps its place and has no flame, the figure keeps its hands down, and there is no crate. Nothing that a show lights up is amber or red, except the welding, which is what the build looks like. Its light changes slowly enough not to flash more than three times in a second, because the camera is close. A show does not move the camera and stays near enough to the room of its machine to be in view.
 
 ## People
 
@@ -45,7 +71,7 @@ A crate shows its ticket's identifier on its top and front. Its color stands for
 
 Two colors are signals and belong to no project: amber means that a person is needed, and red that something failed or stopped. A crate that waits or asks glows amber, one that stopped or failed glows red. A must-stop crate has red bands and a small flag. No state is shown by color alone: a barrier is down, a stopped crate shakes, a crate that asks has a question mark above it, a flag stands up.
 
-Each place has its name under it, and each crate on the line has its identifier above it. Names never cover each other. When there is no room for all, the name of a chosen step comes first, then crates, then the places where something is happening. While a step is chosen, no other place's name stands on its machine or just above it, where it would seem to be that machine's name.
+Each place has its name under it, and each crate on the line has its identifier above it. Names never cover each other. When there is no room for all, the name of a chosen step comes first, then crates, then the places where something is happening. While a step is chosen, no other place's name stands on its machine or just above it, where it would seem to be that machine's name. The board's buttons at the left edge lie over the picture, and a name they would cover is left out, unless it is that of the chosen step.
 
 ## The camera
 
@@ -69,7 +95,7 @@ Nothing is drawn while the page is hidden.
 
 If the browser cannot draw in 3D, or loses the ability while the page is open, the scene says so once and draws nothing. The board then takes the whole page.
 
-When the viewer's system asks for less motion, the camera goes to its places at once, lamps glow without pulsing, a raised hand is held still, and a thumbs up is there and gone without rising.
+When the viewer's system asks for less motion, the camera goes to its places at once, lamps glow without pulsing, a raised hand is held still, a thumbs up is there and gone without rising, and there are no shows.
 
 ## Decisions & Alternatives
 
@@ -81,12 +107,15 @@ When the viewer's system asks for less motion, the camera goes to its places at 
 | The two kinds of approval | One hand, with an open or a closed eye | Two different hands; two colors | Both are approvals, so the hand is the same. The eye says what differs, without color. |
 | Phones | Show the part where something changed last | Shrink the whole line | On a narrow screen the whole line is a few millimeters high. |
 | The view of a chosen step | From the front each time | From the angle the viewer had | From behind or from the side a machine hides behind itself or another one. From the front each step is found in the same way. |
+| What marks a show | A white spotlight over the place | A word on the picture; no mark | A word has to be read while the panel is being read too, and covers something. Without a mark a show looks like work on a ticket that is not there. |
+| A chosen step with a crate | No show | A show beside the crate | The crate would seem to be what the machine moves for. A machine that works on a crate moves anyway. |
 | Losing quality | Step down once, never up | Adjust all the time | Going up again brings the slowness back and starts over. |
 
 ## Relies on
 
 - Where every crate is, its state, which machines work, when the rocket leaves and what is on the shelf (`playback` § Places, § Live, § Replay). Pinned in `src/scene/scene.test.ts`.
 - Where a person always is, where one is needed, and when a thumbs up of which kind is shown (`playback` § Places, § Live, § Replay, PLAY-008, PLAY-009, PLAY-034, PLAY-036). Pinned in `src/scene/scene.test.ts`.
+- When a place is free for a show (`playback` § Places, PLAY-053). Pinned in `src/scene/scene.test.ts`.
 - Where the guided walk is and whether it is paused (`playback` § The guided walk, PLAY-061, PLAY-063). Pinned in `src/scene/scene.test.ts`.
 - How much room the guided walk's panel takes (`board` § The guided walk, BOARD-078). Pinned in `e2e/walk.spec.ts`.
 - Which run is chosen, and that a crate's click chooses one (`board` § Choosing a run). Pinned in `e2e/floor.spec.ts`.

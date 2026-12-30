@@ -1,8 +1,9 @@
 // The page around the picture.
 import type { FeedView } from '../feed/feed';
 import type { Run } from '../feed/format';
-import { canReplay, canWalk, type Floor, type Speed, type Walk } from '../playback/playback';
+import { canReplay, canWalk, isFree, type Floor, type Speed, type Walk } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
+import { drawingOf } from './drawings';
 import { approvedAs, DECIDES, entries, happened, HOW, panelStays, PLACE_NAMES, standing, titleOf, WALK, walked, type Entry } from './words';
 
 export interface Actions {
@@ -18,6 +19,8 @@ export interface Actions {
   resumeWalk(): void;
   leaveWalk(): void;
 }
+/** Milliseconds after which a drawing that was set going stands still again; the styles let none move for longer. */
+const DRAWN = 2900;
 const SPEEDS: Speed[] = [0.5, 1, 2, 4];
 
 /** Makes an element. Text goes in as text, never as HTML. */
@@ -80,6 +83,8 @@ export class Board {
   private readonly stepName = el('h2', { id: 'step-name' });
   private readonly stepText = el('p');
   private readonly stepPanel = el('aside', { class: 'sheet step', hidden: true, tabindex: '-1', 'aria-labelledby': 'step-name' }, el('button', { class: 'close', text: '×', 'aria-label': 'Close the step', click: () => this.letGo() }), this.stepName, this.stepText);
+  /** The chosen step's machine, while the scene cannot draw it; `since` is when it was first seen going. */
+  private drawing: { element: SVGElement; goes: boolean; since: number | null } | null = null;
   private readonly sentence = el('p', { text: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval." });
   private readonly invitation = el('div', { class: 'invitation', hidden: true },
     el('span', { text: "New here? Follow one request for Andrei's projects through the factory, in about a minute." }),
@@ -95,7 +100,7 @@ export class Board {
     else this.actions.pauseWalk();
   } });
   private readonly walkWords = el('div');
-  private readonly walkPanel = el('aside', { class: 'sheet walk', hidden: true, 'aria-label': 'Guided walk' }, this.walkWords, el('div', { class: 'acts' }, this.walkPlay, el('button', { text: 'Leave the walk', class: 'plain', click: () => this.actions.leaveWalk() })));
+  private readonly walkPanel = el('aside', { class: 'sheet walk', hidden: true, 'aria-label': 'Guided walk' }, this.walkWords, el('div', { class: 'keys' }, this.walkPlay, el('button', { text: 'Leave the walk', class: 'plain', click: () => this.actions.leaveWalk() })));
   private readonly corner = el('div', { class: 'corner' }, this.stepsButton, this.walkButton);
   /** What the guided walk leaves out besides what has its own reason to be there. */
   private readonly besides: HTMLElement[] = [];
@@ -191,6 +196,7 @@ export class Board {
       this.announce(list, floor);
     }
     this.showPanel();
+    this.restDrawing(floor, now);
     this.showWalk(floor.walk, canWalk(feed.runs));
     // @spec BOARD-008
     for (const [place, mark] of this.decides) mark.hidden = !floor.people.includes(place);
@@ -350,6 +356,7 @@ export class Board {
     [this.run, this.place] = [run, place];
     this.choices++;
     this.refresh();
+    this.draw(true);
     this.makeWay();
   }
   // @spec BOARD-021, BOARD-022, BOARD-063, BOARD-066
@@ -388,6 +395,26 @@ export class Board {
     say(this.stepName, this.place ? PLACE_NAMES[this.place] : '');
     say(this.stepText, this.place ? HOW[this.place] : '');
     this.putStepsFirst();
+  }
+  /** Puts the chosen step's drawing into its panel while there is no picture, and sets it going if it was just chosen and nothing is at its place. */
+  // @spec BOARD-068
+  private draw(chosen: boolean): void {
+    this.drawing?.element.remove();
+    this.drawing = null;
+    if (!this.place || !this.root.classList.contains('no-3d')) return;
+    const goes = chosen && !!this.last && isFree(this.place, this.last.floor);
+    const element = drawingOf(this.place);
+    element.classList.toggle('acts', goes);
+    this.drawing = { element, goes, since: null };
+    this.stepPanel.append(element);
+  }
+  // @spec BOARD-068
+  private restDrawing(floor: Floor, now: number): void {
+    if (!this.drawing?.goes) return;
+    this.drawing.since ??= now;
+    if (isFree(this.place!, floor) && now - this.drawing.since < DRAWN) return;
+    this.drawing.goes = false;
+    this.drawing.element.classList.remove('acts');
   }
   /** On a low screen the styles leave out what the steps need the room of. */
   // @spec BOARD-067
@@ -469,5 +496,6 @@ export class Board {
   cannotDraw(): void {
     this.noPicture.hidden = false;
     this.root.classList.add('no-3d');
+    this.draw(false);
   }
 }

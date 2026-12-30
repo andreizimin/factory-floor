@@ -3,8 +3,11 @@ import { accept, type Outcome, type Run, type Step } from '../feed/format';
 import { fileAt, LENGTH } from '../feed/made-up-day';
 import sample from '../feed/sample.json';
 import { at, attempt, feed, looked, ms, reached, run, shipped, wait } from '../testing/runs';
-import { changedAt, Playback, type Crate } from './playback';
-import { PLACES, staysOf } from './stays';
+import { crateLook } from '../scene/look';
+import { buildMachine } from '../scene/machines';
+import { Scene as Stage } from 'three';
+import { changedAt, isFree, Playback, type Crate, type Floor, type Where } from './playback';
+import { PLACES, staysOf, type Place } from './stays';
 
 const S = 1000;
 const brief = (r: Run) => staysOf(r).map((s) => [s.place, s.state, s.start && (Date.parse(s.start) - ms(0)) / 60_000, s.end && (Date.parse(s.end) - ms(0)) / 60_000, ...(s.failed ? ['failed'] : []), ...(s.present ? ['now'] : [])]);
@@ -875,5 +878,71 @@ describe('truth', () => {
   it('knows when a run changed last', () => {
     expect(changedAt(reached('gate'))).toBe(ms(30));
     expect(changedAt(shipped('x', 90))).toBe(ms(90));
+  });
+});
+
+describe('a place that is free for a show', () => {
+  const crate = (where: Where): Crate => ({ run: run(), where, arrived: true });
+  const floor = (wheres: Where[], over: Partial<Floor> = {}): Floor => ({ mode: 'live', chosenByViewer: false, current: true, until: 0, openRuns: 0, crates: wheres.map(crate), rocket: null, people: [], needed: [], thumbs: [], replay: null, walk: null, ...over });
+  const at = (place: Place, queue = 0, state: 'working' | 'waiting' | 'asking' | 'stopped' | 'failed' = 'working'): Where => ({ kind: 'at', place, state, queue });
+  const way = (from: Place | 'entrance', to: Place, back = false): Where => ({ kind: 'way', from, to, progress: 0.5, back, afterFailure: false });
+  const taken = (wheres: Where[], over?: Partial<Floor>) => PLACES.filter((p) => !isFree(p, floor(wheres, over)));
+
+  // @spec PLAY-053
+  it.each<[string, Where[], Place[]]>([
+    ['no crate', [], []],
+    ['a crate on the shelf', [{ kind: 'shelf', slot: 3 }], []],
+    ['a crate at a place, whatever its state', [at('build'), at('gate', 0, 'asking'), at('preview', 0, 'stopped'), at('behavior-barrier', 0, 'waiting')], ['build', 'gate', 'preview', 'behavior-barrier']],
+    ['two in a queue', [at('build'), at('build', 1)], ['build']],
+    ['three in a queue', [at('build'), at('build', 1), at('build', 2)], ['intent-barrier', 'build']],
+    ['a longer queue', [at('build', 4)], ['intent-barrier', 'build']],
+    ['a queue at the first place', [at('intake', 2)], ['intake']],
+    ['a way to the next place', [way('build', 'gate')], ['build', 'gate']],
+    ['a way past places a project leaves out', [way('change-order', 'gate')], ['change-order', 'intent-barrier', 'build', 'gate']],
+    ['a way from the entrance', [way('entrance', 'change-order')], ['intake', 'change-order']],
+    ['the return rail', [way('gate', 'build', true)], ['build', 'gate']],
+    ['a way back through the air', [way('preview', 'change-order', true)], ['change-order', 'intent-barrier', 'build', 'gate', 'deploy-dev', 'preview']],
+    ['a way to the shelf', [{ kind: 'to-shelf', from: 'deploy-prod', progress: 0.5 }], ['deploy-prod', 'check-and-record']],
+    ['a crate that leaves the line', [{ kind: 'leaving', from: 'preview', progress: 0.5 }], ['preview']],
+  ])('%s', (_what, wheres, places) => {
+    expect(taken(wheres)).toEqual(places);
+  });
+  // @spec PLAY-053
+  it('is not one with a thumbs up above it, nor the pad after a launch', () => {
+    expect(taken([], { rocket: 9.9 })).toEqual(['deploy-prod']);
+    expect(taken([], { thumbs: [{ place: 'preview', reviewed: null, seconds: 1, run: 'a', given: '2026-12-01T12:00:00.000Z', waited: true }] })).toEqual(['preview']);
+  });
+  // @spec PLAY-053
+  it('is found so on a floor of playback itself, live and in a replay', () => {
+    const p = new Playback({ reducedMotion: false });
+    p.update(feed([reached('gate', { id: 'a' })], ms(99)), ms(99));
+    expect(PLACES.filter((x) => !isFree(x, p.floor(ms(99))))).toEqual(['gate']);
+    p.update(feed([reached('gate', { id: 'a' }), shipped('b', 98)], ms(99.1)), ms(99.1));
+    p.choose('replay', ms(99.1));
+    const { length } = p.floor(ms(99.1)).replay!;
+    const pad = (moment: number) => {
+      p.seek(moment, ms(99.1));
+      const f = p.floor(ms(99.1));
+      return { rocket: f.rocket, free: isFree('deploy-prod', f) };
+    };
+    const moments = Array.from({ length: 400 }, (_, i) => pad((i / 400) * length));
+    expect(moments.some((m) => m.rocket !== null)).toBe(true);
+    for (const m of moments) if (m.rocket !== null) expect(m.free).toBe(false);
+    expect(moments[0]!.free).toBe(true);
+  });
+  // Pins scene § The line: the first two crates of a queue are drawn clear of the machine or barrier before.
+  // @spec PLAY-053
+  it('has room beside the first two crates of the next queue', () => {
+    const half = 1.12 / 2;
+    PLACES.slice(1).forEach((next, i) => {
+      const before = PLACES[i]!;
+      const { room } = buildMachine(new Stage(), before);
+      const where = at(next, 1);
+      expect(isFree(before, floor([where]))).toBe(true);
+      const { x, z } = crateLook(crate(where), { color: '', reducedMotion: false }).at;
+      // the next place is on the other row only after the gate, where the belt's bend lies in between
+      const clear = x - half > room.max.x || x + half < room.min.x || Math.abs(z - room.getCenter(room.min.clone()).z) > 3;
+      expect([before, clear]).toEqual([before, true]);
+    });
   });
 });

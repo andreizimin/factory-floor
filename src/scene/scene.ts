@@ -11,7 +11,7 @@ import { changedAt, type Floor } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
 import { CrateModel } from './crate';
 import { buildLine } from './line';
-import { crateLook, distanceFor, paceOf, personAt, personLook, placeLook, positionOf, thumbHeight, thumbLook, type Colors, type CrateLook } from './look';
+import { crateLook, distanceFor, paceOf, personAt, personLook, placeLook, positionOf, Shows, thumbHeight, thumbLook, type Colors, type CrateLook } from './look';
 import { buildMachine, type Machine } from './machines';
 import { placeNames, type Name } from './names';
 import { EYE, PersonModel, THUMB, ThumbModel } from './people';
@@ -41,10 +41,12 @@ export interface Hooks {
   buttons(): { top: number; bottom: number; left: number; right: number };
 }
 /** What the viewer has chosen: a run, a step or nothing. `choice` changes with each choice, also when it is the same again. */
-export interface Chosen { run: string | null; step: Place | null; choice: number | string }
+export interface Chosen { run: string | null; step: Place | null; choice: number }
+/** What the camera shows. */
+type Shown = Omit<Chosen, 'choice'> & { choice: number | string };
 /** During the guided walk the camera goes to each stop as to a step chosen when it begins. */
 // @spec SCENE-039
-const shownIn = (floor: Floor, chosen: Chosen): Chosen => (floor.walk ? { run: null, step: floor.walk.stop?.place ?? null, choice: `stop ${floor.walk.stop?.number ?? 'none'}` } : chosen);
+const shownIn = (floor: Floor, chosen: Chosen): Shown => (floor.walk ? { run: null, step: floor.walk.stop?.place ?? null, choice: `stop ${floor.walk.stop?.number ?? 'none'}` } : chosen);
 interface Free { width: number; height: number }
 interface Label { element: HTMLElement; width: number; height: number }
 
@@ -64,6 +66,7 @@ export class Scene {
   private readonly fog = new T.Fog(BACKGROUND, 55, 110);
   private readonly machines = new Map<Place, Machine>();
   private readonly work = new Map<Place, number>();
+  private readonly shows = new Shows();
   private readonly crates = new Map<string, CrateModel>();
   private readonly people = new Map<Place, PersonModel>();
   private readonly thumbs = new Map<Place, ThumbModel>();
@@ -80,7 +83,7 @@ export class Scene {
   /** Whether the viewer has turned the camera since the last choice; and whether they chose its distance. */
   private turned = false;
   private ownDistance = false;
-  private chosen: Chosen = { run: null, step: null, choice: 0 };
+  private chosen: Shown = { run: null, step: null, choice: 0 };
   private placed = false;
   /** How far the middle of the picture is from the middle of the screen, in pixels. */
   private readonly shift = new T.Vector2();
@@ -198,11 +201,12 @@ export class Scene {
     const pulse = calm ? 0.6 : 0.5 + 0.5 * Math.sin(this.pulse * 4.5);
 
     const looks = this.showCrates(floor, pulse, calm ? 1 : 1 - Math.exp(-seconds * 14));
+    this.shows.update(chosen, floor, now, calm);
     for (const [place, machine] of this.machines) {
       const look = placeLook(place, floor);
       const work = (this.work.get(place) ?? 0) + ((look.moving ? 1 : 0) - (this.work.get(place) ?? 0)) * soft;
       this.work.set(place, work);
-      machine.move(this.time, work, look.scan, floor.rocket);
+      machine.move(this.time, work, look.scan, floor.rocket, this.shows.of(place));
       const here = floor.crates.flatMap((c) => (c.where.kind === 'at' && c.where.place === place ? [c.where.state] : []));
       machine.signal(look, here.includes('stopped') || here.includes('failed'), here.length > 0, pulse, calm ? 1 : soft);
     }
@@ -321,7 +325,7 @@ export class Scene {
   }
 
   // @spec SCENE-030, SCENE-032, SCENE-033, SCENE-034, SCENE-036, SCENE-037, SCENE-038
-  private moveCamera(floor: Floor, chosen: Chosen, soft: number, seconds: number): void {
+  private moveCamera(floor: Floor, chosen: Shown, soft: number, seconds: number): void {
     if (chosen.choice !== this.chosen.choice) this.turned = this.ownDistance = false;
     this.chosen = chosen;
     const { width, height } = this.size;
@@ -454,8 +458,10 @@ export class Scene {
     // @spec SCENE-024
     const thumbs = [...this.thumbs.values()].filter((t) => t.thumb);
     const [hands, eyes] = [thumbs.map((t) => this.roomOf(t)), thumbs.map((t) => this.roomOf(t, EYE))];
+    // Nor does any name but the chosen step's stand under a button.
+    // @spec SCENE-022
     const buttons = this.hooks.buttons();
-    const free = names.filter((n) => [buttons, ...(this.crates.has(n.id) ? eyes : hands)].every((t) => n.x >= t.right || n.x + n.width <= t.left || n.y + top >= t.bottom || n.y + top + n.height <= t.top));
+    const free = names.filter((n) => [...(n.id === step ? [] : [buttons]), ...(this.crates.has(n.id) ? eyes : hands)].every((t) => n.x >= t.right || n.x + n.width <= t.left || n.y + top >= t.bottom || n.y + top + n.height <= t.top));
     const placed = placeNames(free, { width: this.size.width, height: this.size.height - top - bottom });
     const at = new Map(names.map((n) => [n.id, n]));
     for (const [id, { element }] of this.labels) {
@@ -510,6 +516,7 @@ export class Scene {
     };
     const thumbs = [...this.thumbs].flatMap(([place, model]) => (model.thumb ? [[place, { reviewed: model.thumb.reviewed, size: model.grown, ...this.roomOf(model), eye: this.roomOf(model, EYE) }] as const] : []));
     return {
+      show: this.shows.at,
       chosenStep: this.chosen.step && this.boxOf(this.chosen.step),
       people: Object.fromEntries([...this.people].flatMap(([p, { look }]) => (look === 'none' ? [] : [[p, look] as const]))),
       thumbs: Object.fromEntries(thumbs),

@@ -34,6 +34,12 @@ Only people look like people on the floor; everything else is plainly a machine.
 
 Most of the time no run is open. The floor then replays recent runs from the same file, with long waits shortened, and says that it is a replay. When a run opens, the floor goes back to showing what is happening now.
 
+### A show for a picked step
+
+When a viewer picks a step, its machine shows for a moment what the step does: the arms weld, the rocket trembles in its steam, a stamp comes down for an approval. This is the one thing on the floor that did not happen in the factory, so it must not be taken for work on a ticket. A white spotlight marks it, it is over in under three seconds, and it plays only at a place that no crate is at or passes. It shows none of the signs that say something about a run: no lowered barrier, no lit lamp, no raised hand, no launch.
+
+A browser that cannot draw in 3D shows a small flat drawing of the machine in the step's panel instead, which moves once by the same rules.
+
 ### A walk for a first-time visitor
 
 A visitor can take a guided walk of a little over a minute. It follows the real ticket that shipped last from one end of the line to the other. At each of the ten places the camera stops, and a panel says in a line what happens there and why, where a person decides, and what happened to this ticket there.
@@ -69,7 +75,7 @@ A second list names the steps of the line in their order. Choosing one shows its
 
 ## Tenets
 
-- **True over lively.** When the picture could be livelier by showing something that did not happen, it stays still.
+- **True over lively.** When the picture could be livelier by showing something that did not happen, it stays still. The one exception is a show that the viewer asked for by picking a step, if it is marked as a show, is over in under three seconds, plays only where no crate is and uses none of the signs that say something about a run.
 - **Understood at a glance over complete.** When a detail makes the floor harder to read, it moves to the ticket's own panel or is left out.
 - **Smooth over rich.** When an effect costs smoothness on a phone, the effect goes.
 
@@ -125,7 +131,7 @@ Alternatives considered:
 
 ### Every page but production can show every situation
 
-A preview is worth little if the factory happens to be idle. Every address other than production, such as the temporary site a ticket is tried on, shows the factory's real public file and can be switched to a made-up busy day that contains every situation in the table above. The production page has no such switch, because it shows nothing that did not happen.
+A preview is worth little if the factory happens to be idle. Every address other than production, such as the temporary site a ticket is tried on, shows the factory's real public file and can be switched to a made-up busy day that contains every situation in the table above. The production page has no such switch, because it shows no run and no event that did not happen.
 
 ## Relies on
 
