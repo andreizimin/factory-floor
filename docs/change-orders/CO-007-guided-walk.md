@@ -72,6 +72,7 @@ No tenet, goal or key decision changes.
 | `board` | Decisions & Alternatives | Rows: offered each time the page opens; the walk has lines of its own instead of the sentences of "How it works"; the page leaves out its other controls during the walk |
 | `board` | Relies on | The walk's stops and what happened at each come from `playback` |
 | `scene` | The camera | During the walk the camera goes to each stop as to a chosen step, and shows the whole line at the end |
+| `scene` | Crates | No name of a place or a crate stands under the buttons at the left edge, now that there are two |
 | `scene` | Relies on | The walk's present stop comes from `playback`, and the room its panel takes from `board` |
 
 ### Specs
@@ -105,12 +106,16 @@ No tenet, goal or key decision changes.
 | `BOARD-002` | Revise | While the floor replays, the page shall show controls for everything PLAY-044 lets the viewer do, except while BOARD-067 or BOARD-072 leaves them out. |
 | `BOARD-033` | Revise | While the viewer has chosen the replay, a run is open and no guided walk is on, the line of BOARD-030 shall say that a run is in progress and offer to go to live. |
 | `BOARD-034` | Revise | When the scene reports that it cannot draw (SCENE-043), the page shall say so in the design's words, and the list and the panel shall take the scene's place, except for the list during the guided walk (BOARD-072). |
-| `SCENE-003` | Revise | While a crate in the state `working` is at a machine and the floor is known to be current (PLAY-032), that machine shall move unless the guided walk is paused (SCENE-039), and no other machine shall. |
+| `SCENE-003` | Revise | While a crate in the state `working` is at a machine and the floor is known to be current (PLAY-032), that machine shall move unless the guided walk is paused (SCENE-039), and no other machine shall, except in a show (SCENE-050). |
 | `BOARD-003` | Revise | The page shall offer "How it works", which explains each of the ten places on the line in one sentence, except for what BOARD-072 leaves out. |
 | `BOARD-005` | Revise | Where the page is built for a stage other than `production`, the page shall offer a switch to the made-up day and shall say, while it is on, that everything shown is made up, except for what BOARD-072 leaves out. |
 | `BOARD-007` | Revise | While none of the page's runs has ended, the page shall show Replay as unavailable, to screen readers too, and keep it reachable with the keyboard; and unless the feed's state is `waiting`, it shall show "Nothing to replay yet" under the choice between Live and Replay and give these words to screen readers as the button's description, except for what BOARD-072 leaves out. |
 | `BOARD-060` | Revise | The page shall offer at its left edge a button "Steps" that shows and hides a list of the ten places of PLAY-001, in that order and by the names they have in the scene; the list shall be hidden when the page opens. BOARD-072 leaves both out during the guided walk. |
 | `SCENE-039` | Add | While the guided walk is at a stop (PLAY-061), the scene shall give its place the camera and the room for its name that a step chosen when the stop began would have (SCENE-022, SCENE-037), and no step shall count as chosen; at the walk's end and when it is left with nothing chosen, the camera shall go to what SCENE-030 describes, on a screen taller than wide around the walk's crate at its end. While the walk is paused, no machine shall move. |
+| `SCENE-022` | Revise | If there is no room for every name, then the scene shall show that of the chosen step first, then those of crates, then those of places where a crate is, then the others; and while a step is chosen, the scene shall not show another place's name where it would stand on that step's machine or barrier or within 48 pixels above it. Of the names that one of the board's buttons lying over the picture would cover, even in part, the scene shall show only that of a chosen step. |
+| `SCENE-030` | Revise | While no run and no step is chosen, the viewer has not moved the camera and the guided walk is not at a stop (SCENE-039), the camera shall show the whole line on a screen at least as wide as it is high, and on any other screen the part of the line around the crate whose run changed last by the times in its record, or in a replay the run being replayed. |
+| `SCENE-034` | Revise | When the viewer has moved the camera while no run and no step is chosen, the camera shall stay as the viewer left it until a run or a step is chosen or let go, or the guided walk comes to a stop or its end or is left (SCENE-039). |
+| `PLAY-034` | Revise | When a crate travels on from an approved attempt (PLAY-018), or in the guided walk when PLAY-062 says, playback shall show a thumbs up for four seconds, in a replay by the replay's own time, at the place a crate has while it waits for an approval in that step (PLAY-003, PLAY-007), marked as reviewed, not reviewed or unknown, also while the viewer's system asks for reduced motion; a later thumbs up at the same place shall take the place of an earlier one. |
 
 ### Tests
 
@@ -119,8 +124,9 @@ No tenet, goal or key decision changes.
 | `src/playback/playback.test.ts` | Change | `PLAY-060` to `PLAY-066`: a plain run, one sent back several times, one approved before it was shown, also after an earlier wait at the same barrier, one with no approval recorded, one without a step, a run that a later file changes or drops, new files and a new run during the walk, pausing, a hidden page, the end, leaving to live and to a replay |
 | `src/board/board.test.ts` | Change | `BOARD-030`, `BOARD-031`, `BOARD-033`, `BOARD-070` to `BOARD-077`: also that no line is longer than 22 words |
 | `src/scene/scene.test.ts` | Change | `SCENE-039`: the picture's time stands still while the walk is paused, as in a paused replay |
-| `e2e/walk.spec.ts` | Add | `BOARD-070` (also the header's height), `BOARD-074`, `BOARD-076`, `BOARD-078`, `SCENE-025`, `SCENE-038`, `SCENE-039`, on the laptop and the phone and without 3D; and `BOARD-040`, `BOARD-043`, `BOARD-045` with the invitation and the walk's panel shown |
+| `e2e/walk.spec.ts` | Add | `BOARD-070` (also the header's height), `BOARD-074`, `BOARD-076`, `BOARD-078`, `SCENE-025`, `SCENE-038`, `SCENE-039`, on the laptop and the phone and without 3D; and `BOARD-040`, `BOARD-043`, `BOARD-045` with the invitation and the walk's panel shown; `SCENE-022`: no name is covered by the buttons at the left edge; `SCENE-034`: the next stop takes back a camera the viewer turned |
 | `e2e/saved-data.spec.ts` | Change | `BOARD-051`: putting the invitation away and taking the walk save nothing |
+| `e2e/floor.spec.ts` | Change | `BOARD-001`, `BOARD-070`: the test of a step on an upright phone puts the invitation away on the made-up day before it looks for the sentence, whose place the invitation takes there |
 
 ### Code
 
@@ -131,14 +137,15 @@ No tenet, goal or key decision changes.
 | `src/board/board.ts` | Change | The invitation, the button, the walk's panel, and what is left out meanwhile |
 | `src/board/words.ts` | Change | The walk's words and its line in how things stand. Its ten lines stand beside the sentences of "How it works", so that who changes one sees the other |
 | `src/style.css` | Change | The look and place of the invitation, the button and the panel |
-| `src/scene/scene.ts` | Change | The camera goes to the walk's stops; machines stand still while it is paused |
+| `src/scene/scene.ts` | Change | The camera goes to the walk's stops; machines stand still while it is paused; names make way for the board's buttons |
 | `src/scene/look.ts` | Change | How fast the picture's time runs, live, in a replay and in the walk: one rule, moved here from `scene.ts` so that a test can check it |
-| `src/main.ts` | Change | Connects the walk's buttons to playback and its stop to the scene |
+| `src/main.ts` | Change | Connects the walk's buttons to playback and its stop to the scene, and tells the scene where the board's buttons are |
 
 ### Other
 
 - `docs/change-orders/README.md`: this change order's row.
 - No dependency, asset or deploy change.
+- **Amended during the build, after the first approval:** `e2e/floor.spec.ts`; the revised `SCENE-022`, `SCENE-030`, `SCENE-034` and `PLAY-034`; in `SCENE-003` also the exception of ZZF-146; the row on the section "Crates" of `scene`. The first build showed that an older test looks for the sentence for visitors where the invitation now stands, and that "Guided walk" beside "Steps" can cover a place's name on a phone, which could then be neither read nor tapped. The other three specs described the camera and the thumbs up without the walk, which contradicted `SCENE-039` and `PLAY-062`; what the walk does is unchanged.
 
 ## Cross-Segment Effects
 
@@ -169,7 +176,7 @@ None.
 - **A title that is not public** is replaced by the usual words. A shipped ticket's title is public, unless the factory later holds it back; the walk then drops it too.
 - **"Approved without looking"** would be told to every visitor who takes the walk, once the factory records whether Andrei looked (ZZF-122) and it is true of the last shipped ticket. The words are those CO-004 introduced for a ticket's own panel. Nothing in the live file holds this yet.
 - **Going back and forward by hand** between stops is not part of this change; ZZF-147 asks for such buttons for the steps.
-- **ZZF-146** (a show when a step is picked, CO-006) is under way and touches the same files. A stop of the walk is not a pick by the viewer, so it starts no show (SCENE-039). Both changes revise SCENE-003, and both exceptions stay in it. Whichever is released later is merged with the earlier one.
+- **ZZF-146** (a show when a step is picked, CO-006) was released to `main` while this was being built, with `SCENE-050` to `SCENE-054`, `PLAY-053`, `BOARD-068` and `BOARD-069`. This change is merged with it before it goes on. A stop of the walk is not a pick by the viewer, so it starts no show (SCENE-039). `SCENE-003` keeps both exceptions.
 - **ZZF-199:** sites other than the live one cannot reach the factory's real runs at present. On the ticket's own site the walk is therefore tried with "Busy day" on, where it follows a made-up ticket.
 
 ## Verification
@@ -192,9 +199,9 @@ Filled in after the change is complete. This section is the record of how intent
 | Level | Predicted | Actual | Notes |
 |---|---|---|---|
 | HLD | 2 changes | | |
-| LLDs | 9 rows | | |
-| Specs | +17 ~16 −0 | | |
-| Tests | 5 files | | |
+| LLDs | 10 rows | | |
+| Specs | +17 ~20 −0 | | |
+| Tests | 6 files | | |
 | Code | 8 files | | |
 
 ### Surprises
