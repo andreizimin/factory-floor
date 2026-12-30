@@ -12,15 +12,16 @@ export const PLACE_NAMES: Record<Place, string> = {
 export const HOW: Record<Place, string> = {
   intake: 'A request for one of the apps is taken from the list of tickets and gets a copy of the app to work on.',
   'change-order': 'The factory writes down what will change and what will not, before anything is touched.',
-  'intent-barrier': 'Andrei reads that plan, and nothing is built until he approves it.',
+  'intent-barrier': 'The plan waits here for Andrei, and nothing is built until he approves it.',
   build: 'The change is designed, tested and written, in that order.',
   gate: 'Every check of the app runs, and the work is compared with the plan, so that a change that fails goes back to the build.',
   'deploy-dev': 'The change goes to a test address that works like the real app.',
-  preview: 'Reviewers who did not build the change try it out and look for faults.',
-  'behavior-barrier': 'Andrei tries the change himself, and nothing is released until he approves it.',
+  preview: 'AI reviewers who did not build the change try it out and look for faults.',
+  'behavior-barrier': 'The change waits here for Andrei to try it, and nothing is released until he approves it.',
   'deploy-prod': 'The change goes live for everyone who uses the app.',
   'check-and-record': 'The live app is checked, and what happened is written down for the next time.',
 };
+export const DECIDES = 'A person decides here';
 const OUTCOMES: Record<Outcome, string> = { shipped: 'Shipped', rejected: 'Turned down', abandoned: 'Given up', reverted: 'Taken back out' };
 const ended = (run: Run) => (run.outcome ? OUTCOMES[run.outcome] : 'Ended');
 
@@ -43,7 +44,22 @@ export function whereabouts(crate: Crate | null, run: Run, floor: Floor): string
   }
 }
 
-export interface Entry { run: Run; title: string; words: string; needsAndrei: boolean }
+export interface Entry {
+  run: Run;
+  title: string;
+  /** Where the run is. */
+  words: string;
+  /** How an approval ended, to be shown in place of where the run is. */
+  approved: string | null;
+  needsAndrei: boolean;
+}
+// @spec BOARD-016
+function approvedNow(run: Run, crate: Crate | undefined, floor: Floor): string | null {
+  if (floor.replay && floor.replay.playing !== run.id) return null;
+  if (crate?.where.kind === 'at' && ['waiting', 'asking', 'stopped'].includes(crate.where.state)) return null;
+  const last = floor.thumbs.filter((t) => t.run === run.id).sort((a, b) => Date.parse(a.given) - Date.parse(b.given)).at(-1);
+  return last ? approvedAs(last.reviewed) : null;
+}
 // @spec BOARD-010, BOARD-011
 export function entries(floor: Floor, runs: Run[]): Entry[] {
   const latest = (list: Run[]) => list.sort((a, b) => changedAt(b) - changedAt(a));
@@ -52,23 +68,27 @@ export function entries(floor: Floor, runs: Run[]): Entry[] {
     ? floor.replay.runs
     : [...latest(runs.filter(needs)), ...latest(runs.filter((r) => r.status === 'running')), ...latest(runs.filter((r) => r.status === 'ended')).slice(0, 5)];
   const crates = new Map(floor.crates.map((c) => [c.run.id, c]));
-  return shown.map((run) => ({ run, title: titleOf(run), words: whereabouts(crates.get(run.id) ?? null, run, floor), needsAndrei: needs(run) }));
+  return shown.map((run) => ({ run, title: titleOf(run), words: whereabouts(crates.get(run.id) ?? null, run, floor), approved: approvedNow(run, crates.get(run.id), floor), needsAndrei: needs(run) }));
 }
 
 export interface PanelStay { place: string; ended: string; took: string | null; present: boolean }
-// @spec BOARD-023, BOARD-025
+// @spec BOARD-023, BOARD-025, BOARD-028
 export function panelStays(run: Run, until: number): PanelStay[] {
   const stays = staysOf(run);
-  return stays.map((s, i) => {
+  return stays.flatMap((s, i) => {
     const end = s.present ? until : s.end && Date.parse(s.end);
-    return { place: PLACE_NAMES[s.place], ended: endOf(s, stays[i + 1], run), took: s.start && end ? length(end - Date.parse(s.start)) : null, present: s.present };
+    const stay: PanelStay = { place: PLACE_NAMES[s.place], ended: endOf(s, stays[i + 1], run), took: s.start && end ? length(end - Date.parse(s.start)) : null, present: s.present };
+    const unseen = s.approval && !s.approval.waited ? s.approval : null;
+    return unseen ? [stay, { place: PLACE_NAMES[unseen.place], ended: approvedAs(unseen.reviewed), took: null, present: false }] : [stay];
   });
 }
+// @spec BOARD-027
+export const approvedAs = (reviewed: boolean | null): string => (reviewed === null ? 'Approved' : reviewed ? 'Reviewed and approved' : 'Approved without looking');
 function endOf(stay: Stay, next: Stay | undefined, run: Run): string {
   if (stay.present) return 'Now';
   if (stay.state === 'asking') return 'Answered';
   if (stay.state === 'stopped') return 'Dealt with';
-  if (stay.state === 'waiting') return !next && run.outcome === 'rejected' ? 'Turned down' : stay.failed ? 'Sent back' : 'Approved';
+  if (stay.state === 'waiting') return !next && run.outcome === 'rejected' ? 'Turned down' : stay.failed || (!next && !stay.passed) ? 'Did not go on' : approvedAs(stay.reviewed);
   if (stay.failed) return 'Did not pass';
   const steppedIn = next ? next.place === stay.place && next.state !== 'working' : true;
   return steppedIn && !stay.passed ? 'Interrupted' : 'Passed';

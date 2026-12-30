@@ -1,5 +1,5 @@
 // Brings the public file to the page and says how far it can be trusted.
-import { accept, type PublicFile, type Run } from './format';
+import { accept, approvalsOf, type PublicFile, type Run, type Step } from './format';
 
 export interface Answer { status: number; body: string }
 /** Fetches the file; rejects when there is no answer. */
@@ -11,6 +11,8 @@ export interface FeedView {
   sentAt: string | null;
   /** When the page last had a good answer: up to then the runs are known to be right. */
   knownUntil: number | null;
+  /** The steps at which Andrei approves, as far as the file in use says. */
+  approvals: Step[];
 }
 
 const PAUSE = 5000;
@@ -56,7 +58,7 @@ export class Feed {
     if (this.closed) return;
     this.take(answer);
     if (this.shown) this.next = setTimeout(() => void this.request(), PAUSE);
-    this.onChange({ state: this.state, runs: this.file?.runs ?? [], sentAt: this.file?.sentAt ?? null, knownUntil: this.knownUntil });
+    this.onChange({ state: this.state, runs: this.file?.runs ?? [], sentAt: this.file?.sentAt ?? null, knownUntil: this.knownUntil, approvals: this.file ? approvalsOf(this.file) : [] });
   }
 
   // @spec FEED-013, FEED-020, FEED-021, FEED-022, FEED-023, FEED-024, FEED-025, FEED-026, FEED-027

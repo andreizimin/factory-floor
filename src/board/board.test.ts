@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { at, attempt, feed, ms, reached, run, shipped, wait } from '../testing/runs';
+import { at, attempt, feed, looked, ms, reached, run, shipped, wait } from '../testing/runs';
 import type { FeedView } from '../feed/feed';
 import type { Outcome, Run } from '../feed/format';
 import { Playback, type Where } from '../playback/playback';
@@ -83,7 +83,61 @@ describe('the list', () => {
   });
 });
 
+describe('an approval', () => {
+  const now = ms(45);
+  const after = (r: Run, before = reached('change-order', { status: 'waiting-approval' })) => {
+    const { p } = live([before], now);
+    p.update(feed([r], now), now);
+    return (s: number) => entries(p.floor(now + s * 1000), [r])[0]!;
+  };
+  // Pins playback § Live: the floor here is playback's own.
+  // @spec BOARD-012, BOARD-016, BOARD-027
+  it('stands in the entry of its run as long as the thumbs up', () => {
+    for (const [w, words] of [[looked('change-order', 14, 20, true), 'Reviewed and approved'], [looked('change-order', 14, 20, false), 'Approved without looking'], [wait('approval', 'change-order', 14, 20), 'Approved']] as const) {
+      const entry = after(reached('build', { waits: [w] }));
+      expect([entry(0.5).approved, entry(3).approved, entry(4.1).approved]).toEqual([words, words, null]);
+      expect(entry(3).words).toBe('Build');
+    }
+  });
+  // @spec BOARD-016
+  it('does not hide that Andrei is needed', () => {
+    for (const status of ['waiting-answer', 'stopped'] as const) {
+      const entry = after(reached('build', { status }));
+      expect(entry(0.5).approved).toBe('Approved');
+      expect(entry(3).approved).toBeNull();
+    }
+  });
+  // @spec BOARD-015, BOARD-016
+  it('is the one given last, and none of a run whose turn in a replay is over', () => {
+    const r = reached('deploy-prod', { waits: [looked('change-order', 14, 20, true), looked('preview', 54, 60, false)] });
+    const { p } = live([reached('change-order', { status: 'waiting-approval' })], now);
+    p.hidden(now);
+    p.shown(now + 61_000);
+    p.update(feed([r], now + 61_000), now + 61_000);
+    const floor = p.floor(now + 62_000);
+    expect(floor.thumbs).toHaveLength(2);
+    for (const thumbs of [floor.thumbs, [...floor.thumbs].reverse()]) expect(entries({ ...floor, thumbs }, [r])[0]!.approved).toBe('Approved without looking');
+    const old = [shipped('s1', 0), shipped('s2', 100)];
+    const { p: q } = live(old, ms(900));
+    q.seekRun('s2', ms(900));
+    const replay = q.floor(ms(900) + 100);
+    expect(entries({ ...replay, thumbs: floor.thumbs.map((t) => ({ ...t, run: 's1' })) }, old)[0]).toMatchObject({ words: 'Shipped', approved: null });
+  });
+});
+
 describe('the panel', () => {
+  // Pins playback § The past of a run: an approval nobody waited for has no stay.
+  // @spec BOARD-028
+  it('has a line for an approval given before it was shown', () => {
+    const r = reached('build', { waits: [looked('change-order', 20, 20, false)] });
+    expect(panelStays(r, ms(25)).map((s) => [s.place, s.ended, s.took])).toEqual([
+      ['Intake', 'Passed', '10 min'], ['Change order', 'Passed', '10 min'], [PLACE_NAMES['intent-barrier'], 'Approved without looking', null], ['Build', 'Now', '5 min'],
+    ]);
+    const waited = reached('build', { waits: [looked('change-order', 14, 20, false)] });
+    expect(panelStays(waited, ms(25)).filter((s) => s.place === PLACE_NAMES['intent-barrier'])).toHaveLength(1);
+    const questioned = reached('build', { waits: [looked('change-order', 12, 14, true), wait('question', 'change-order', 15, 16)] });
+    expect(panelStays(questioned, ms(25)).filter((s) => s.place === PLACE_NAMES['intent-barrier'])).toHaveLength(1);
+  });
   // @spec BOARD-023, BOARD-025
   it('gives each stay, how it ended and how long it took', () => {
     const r = run({
@@ -95,6 +149,19 @@ describe('the panel', () => {
       [PLACE_NAMES['intent-barrier'], 'Approved', '1 h 10 min'], ['Build', 'Did not pass', '5 min'], ['Build', 'Passed', '5 min'], ['Gate', 'Now', '7 min'],
     ]);
   });
+  // Pins feed § What it accepts: whether Andrei looked is `reviewed`.
+  // @spec BOARD-027
+  it('says whether Andrei looked at what he approved', () => {
+    const end = (w: Run['waits'][number], passed = true, over: Partial<Run> = {}) => panelStays(run({ step: 'build', stepStartedAt: at(20), waits: [w], steps: [attempt('change-order', 0, 20, passed)], ...over }), ms(99))[1]!.ended;
+    expect(end(looked('change-order', 4, 20, true))).toBe('Reviewed and approved');
+    expect(end(looked('change-order', 4, 20, false))).toBe('Approved without looking');
+    expect(end(wait('approval', 'change-order', 4, 20))).toBe('Approved');
+    for (const reviewed of [true, false]) {
+      expect(end(looked('change-order', 4, 20, reviewed), false, { step: 'change-order' })).toBe('Did not go on');
+      for (const outcome of ['abandoned', 'reverted'] as const) expect(end(looked('change-order', 4, 20, reviewed), true, { step: 'change-order', status: 'ended', outcome, stepStartedAt: at(0), endedAt: at(21), steps: [] })).toBe('Did not go on');
+      expect(end(looked('change-order', 4, 20, reviewed), false, { step: 'change-order', status: 'ended', outcome: 'rejected', stepStartedAt: at(0), endedAt: at(20) })).toBe('Turned down');
+    }
+  });
   // @spec BOARD-023
   it('leaves out what the record does not hold', () => {
     const r = run({ step: 'change-order', status: 'waiting-approval', stepStartedAt: at(0) });
@@ -104,7 +171,7 @@ describe('the panel', () => {
   it('tells the ends of an approval and of a stop apart', () => {
     const waits = [wait('approval', 'change-order', 4, 20)];
     const words = (r: Run) => panelStays(r, ms(99)).map((s) => s.ended);
-    expect(words(run({ step: 'change-order', stepStartedAt: at(20), waits, steps: [attempt('change-order', 0, 20, false)] }))[1]).toBe('Sent back');
+    expect(words(run({ step: 'change-order', stepStartedAt: at(20), waits, steps: [attempt('change-order', 0, 20, false)] }))[1]).toBe('Did not go on');
     expect(words(run({ step: 'change-order', status: 'ended', outcome: 'rejected', endedAt: at(20), waits, steps: [attempt('change-order', 0, 20, false)] }))[1]).toBe('Turned down');
     expect(words(run({ step: 'gate', stepStartedAt: at(30), steps: [attempt('gate', 0, 10, false)], waits: [wait('rescue', 'gate', 10, 30)] }))).toEqual(['Did not pass', 'Dealt with', 'Now']);
   });
@@ -250,6 +317,22 @@ describe('the board', () => {
     expect(how()).toEqual(PLACES);
     expect(document.activeElement!.closest('[data-how]')!.getAttribute('data-how')).toBe('gate');
   });
+  // Pins playback § Places: where a person always is.
+  // @spec BOARD-008
+  it('says where a person decides, and only there', () => {
+    const marked = () => [...root.querySelectorAll('[data-how]')].filter((e) => [...e.querySelectorAll('*')].some((x) => visible(x) && x.textContent === 'A person decides here')).map((e) => e.getAttribute('data-how'));
+    const told = (approvals: FeedView['approvals']) => {
+      const { f, floor } = live(several, ms(45), { approvals });
+      board.show(f, floor, ms(45));
+    };
+    button(/^How it works$/)!.click();
+    told([]);
+    expect(marked()).toEqual([]);
+    told(['change-order', 'preview']);
+    expect(marked()).toEqual(['intent-barrier', 'behavior-barrier']);
+    told(['gate']);
+    expect(marked()).toEqual(['gate']);
+  });
   // @spec BOARD-005
   it('offers the made-up day only where it exists', () => {
     show(several);
@@ -294,7 +377,7 @@ describe('the board', () => {
   it('tells about the chosen run', () => {
     show([reached('gate', { id: 'a', project: 'folding-app', size: 'medium', mustStop: true }), several[1]!]);
     entry('a').click();
-    for (const text of ['A title', 'T-1', 'folding-app', 'medium', 'Intake', '10 min', 'This change touches something sensitive, so Andrei reviews it in full.']) expect(panel()!.textContent!.toLowerCase()).toContain(text.toLowerCase());
+    for (const text of ['A title', 'T-1', 'folding-app', 'medium', 'Intake', '10 min', 'This change touches something sensitive, so Andrei is asked to review it in full.']) expect(panel()!.textContent!.toLowerCase()).toContain(text.toLowerCase());
     entry('b').click();
     expect(panel()!.textContent).not.toContain('sensitive');
   });
@@ -358,6 +441,43 @@ describe('the board', () => {
       listen();
     }
     expect(said).toEqual([]);
+  });
+  // @spec BOARD-016, BOARD-041, BOARD-046
+  it('tells of an approval once, then of the arrival, each in its own words', () => {
+    const said: string[] = [];
+    const watch = (p: Playback, f: FeedView, from: number, seconds: number) => {
+      const shown = new Set<string>();
+      for (let t = from; t < from + seconds * 1000; t += 100) {
+        board.show(f, p.floor(t), t);
+        const text = root.querySelector('[aria-live=polite]')!.textContent!;
+        if (text && text !== said.at(-1)) said.push(text);
+        const item = root.querySelector('button[data-run] small');
+        if (item) shown.add(item.textContent!);
+      }
+      return shown;
+    };
+    const now = ms(45);
+    const before = reached('change-order', { status: 'waiting-approval' });
+    const next = reached('build', { waits: [looked('change-order', 14, 20, true)] });
+    const { p, f } = live([before], now);
+    watch(p, f, now, 0.5);
+    const g = feed([next], now);
+    p.update(g, now + 500);
+    expect(watch(p, g, now + 500, 8)).toEqual(new Set(['Reviewed and approved', 'Build']));
+    expect(said).toEqual(['T-1, Approve the plan: Reviewed and approved.', 'T-1: Build.']);
+
+    make();
+    said.length = 0;
+    const old = ms(900);
+    const { p: q, f: h } = live([shipped('s1', 0)], old);
+    watch(q, h, old, 1);
+    q.hidden(old + 1000);
+    const back = old + 300 * 60_000;
+    q.shown(back);
+    const late = feed([shipped('s1', 0), shipped('s2', 1000)], back);
+    q.update(late, back);
+    watch(q, late, back, 6);
+    expect(said).toEqual(['s2, Approve the plan: Approved. s2, Approve the result: Approved.']);
   });
   // @spec BOARD-044
   it('shows text from the data as text', () => {

@@ -13,6 +13,14 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 - [x] **SCENE-007**: When playback launches the rocket (PLAY-027), the scene shall show it leaving the pad, and a rocket shall stand there again ten seconds later at the latest.
 - [x] **SCENE-008**: When playback marks a crate as leaving the line (PLAY-030), the scene shall lift it off the line until it is out of sight.
 
+## People
+
+- [x] **SCENE-009**: The scene shall show the same figure of a person at each place where a person always is (PLAY-008) and at each place where one is needed (PLAY-009), and at no other place; each reviewer at `preview` shall be a box on wheels with an antenna and a lit visor.
+- [x] **SCENE-018**: While a person is needed at a place (PLAY-009), the figure there shall have a hand raised and, unless SCENE-036 applies, wave it, also while the floor is not known to be current (PLAY-032); otherwise its hands shall be down.
+- [x] **SCENE-019**: While playback shows a thumbs up (PLAY-034), the scene shall, except where SCENE-026 applies, show a hand with its thumb up above that place, turned to the viewer: with an open eye on it when Andrei reviewed the change, with a closed eye when he did not, and with neither when this is unknown.
+- [x] **SCENE-025**: While the belt before the place of a thumbs up (SCENE-019) is inside the part of the picture that the board leaves free, the thumbs up shall be wholly inside that part, wherever the camera is: between the board's header and its footer, between the sides of the screen, and, on a screen at least as high as it is wide, above the panel of a chosen run and above "How it works" while they are open. And, from half a second after it appears until half a second before its four seconds are over (PLAY-034), it shall be at least twice as high as a crate, or as large as fits in that part where that is less.
+- [x] **SCENE-026**: Where the part of the picture that the board leaves free (SCENE-025) is less than 60 CSS pixels high, the scene shall show no thumbs up, wherever the camera is.
+
 ## Crates
 
 - [x] **SCENE-010**: Each crate shall show its ticket's identifier on its top and its front.
@@ -29,6 +37,8 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 - [x] **SCENE-020**: Each place shall have its name below it, and each crate on the line its ticket's identifier above it.
 - [x] **SCENE-021**: No two names in the scene shall overlap.
 - [x] **SCENE-022**: If there is no room for every name, then the scene shall show those of crates first, then those of places where a crate is, then the others.
+- [x] **SCENE-023**: The name of each place where a person always is (PLAY-008) shall carry a small sign of a person and have the blue of the figure's jacket as its background, which no other name has.
+- [x] **SCENE-024**: While a thumbs up is shown (SCENE-019), the scene shall leave out, whatever SCENE-022 says, the name of each place that would stand in front of it and the identifier of each crate that would stand in front of the middle of the hand, where the eye is.
 
 ## The camera
 
@@ -38,7 +48,7 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 - [x] **SCENE-033**: When a chosen run is let go or its crate is not shown, the camera shall go back to what SCENE-030 describes.
 - [x] **SCENE-034**: When the viewer has moved the camera while no run is chosen, the camera shall stay as the viewer left it until a run is chosen or let go.
 - [x] **SCENE-035**: When the viewer clicks or taps a crate, the scene shall report its run as chosen (BOARD-020), and when the viewer clicks or taps a place's name, it shall ask the board to explain that place (BOARD-004); a press that moves more than six pixels shall do neither.
-- [x] **SCENE-036**: While the viewer's system asks for reduced motion, the camera shall change place without moving there, and lamps shall glow without pulsing.
+- [x] **SCENE-036**: While the viewer's system asks for reduced motion, the camera shall change place without moving there, lamps shall glow without pulsing, a raised hand shall not wave, and a thumbs up shall appear and go without moving.
 
 ## Staying smooth
 

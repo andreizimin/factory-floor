@@ -139,7 +139,8 @@ const BUILDERS: Record<Exclude<Place, 'intent-barrier' | 'behavior-barrier'>, [n
       });
     };
   }],
-  /** A large screen with three small reviewers. */
+  /** A large screen with three small robots, the reviewers. */
+  // @spec SCENE-009
   preview: [4.6, (g) => {
     add(g, box(0.35, 1.3, 0.35), M.steel, 0, 0.9, -0.4);
     add(g, box(4.1, 2.5, 0.25, 0.12), M.dark, 0, 2.65, -0.4);
@@ -147,11 +148,17 @@ const BUILDERS: Record<Exclude<Place, 'intent-barrier' | 'behavior-barrier'>, [n
     add(g, box(3.8, 2.2, 0.06, 0.02), screen, 0, 2.65, -0.26);
     add(g, box(3.8, 0.3, 0.05, 0.01), M.coral, 0, 3.6, -0.21);
     const parts = ([[-1, 2.75, 1.4, 1, M.sun], [0.75, 3, 1.7, 0.45, M.floor], [0.75, 2.4, 1.7, 0.45, M.floor], [0, 1.85, 3.4, 0.22, M.coral]] as const).map(([x, y, w, h, m]) => add(g, box(w, h, 0.05, 0.02), m, x, y, -0.2));
+    const visor = glow('#7df0ff', 1.8);
     const reviewers = [M.coral, M.bone, M.sun].map((m, i) => {
       const body = group(g, (i - 1) * 1.5, 0.3, 0.62);
-      add(body, cylinder(0.2, 0.27, 0.42, 18), m, 0, 0.21, 0);
-      const head = add(body, ball(0.24), M.bone, 0, 0.62, 0);
-      add(head, box(0.34, 0.13, 0.1, 0.04), M.dark, 0, 0.04, -0.19);
+      body.name = 'robot';
+      for (const x of [-0.2, 0.2]) Object.assign(add(body, cylinder(0.1, 0.1, 0.12, 16), M.dark, x, 0.1, 0), { name: 'wheel' }).rotation.z = Math.PI / 2;
+      add(body, box(0.46, 0.34, 0.36, 0.04), m, 0, 0.32, 0);
+      // it has a visor on both sides, so that it is a robot also from behind
+      const head = add(body, box(0.5, 0.32, 0.38, 0.05), M.steel, 0, 0.7, 0);
+      for (const z of [-0.2, 0.2]) add(head, box(0.38, 0.12, 0.04, 0.015), visor, 0, 0.02, z).name = 'visor';
+      add(head, cylinder(0.02, 0.02, 0.24, 8), M.steel, 0, 0.27, 0).name = 'antenna';
+      add(head, ball(0.06), visor, 0, 0.41, 0);
       return { body, head };
     });
     return (t, work) => {
