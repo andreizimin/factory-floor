@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-28 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-29 |
+| Completed | 2026-12-29 |
 | Ticket | ZZF-146 |
 
 ## Request
@@ -148,4 +148,44 @@ None.
 
 ## Outcome
 
-Filled in after the change is complete.
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | 3 changes | 3 changes | |
+| LLDs | 9 rows | 10 rows | `playback` § Relies on was added: see the first surprise |
+| Specs | +8 ~2 −0 | +8 ~2 −0 | Worded as in the table above |
+| Tests | 4 files | 4 files | |
+| Code | 8 files | 8 files | |
+
+### Surprises
+
+- **When a place is free depends on how far apart things are drawn.** That the third crate of a queue takes the room of the place before follows from the scene's distances. The playback design now says so under Relies on, the scene design states it, and a test checks it against the drawn positions.
+- **The Gate's own post hides its sweep.** Seen from the front, where the camera shows a picked step from, the sheet of light was behind the arch's front post. In a show it sweeps wider than in work and is turned a little, so that it comes out at both sides.
+- **The model at Deploy to dev has no room to rise** under its dome. It becomes a little smaller while it is up.
+- **The first spotlight washed out the colors** of the machine under it. It is now less than half as strong.
+- **The approvals' sheet lies on a tray over the belt**, because between the post and the belt there is no room for it.
+
+### Checks
+
+- The new unit tests failed before the code was written (70 failures). The browser tests were first run with the code in place. One of them, for a crate that comes during a show, was wrong itself and was rewritten.
+- All unit tests, the spec check, the typecheck and the build pass, and so does the whole browser suite with software drawing, as on the test server.
+- All ten shows were looked at in a browser at four moments each at 1100×760, in 3D and as drawings; after the last adjustments all ten again in 3D, and two of the drawings. Some were also looked at at 390×664, 360×640 and 740×340.
+- Not tried: a real phone, and how smooth a show is on one.
+
+### Commits
+
+| Hash | Message |
+|---|---|
+| `1170f05` | CO-006: A picked step puts on a little show |
+
+This Outcome is in a commit of its own after it.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 225 → 295, browser 88 → 100 (12 skipped) |
+| Lines changed | +462 −64 (code), +534 −4 (tests), +62 −7 (docs, without the change orders) |
+| Agent time | not measured |
+| Deployed | the ticket's own site on push; production on merge |
