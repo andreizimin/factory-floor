@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | Proposed |
+| Status | In progress |
 | Requested | 2026-12-28 |
-| Approved | |
+| Approved | 2026-12-30 |
 | Completed | |
 | Ticket | ZZF-143 |
 
