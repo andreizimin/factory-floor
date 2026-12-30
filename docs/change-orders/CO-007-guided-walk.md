@@ -211,6 +211,7 @@ Filled in after the change is complete. This section is the record of how intent
 - **A sideways phone was a few pixels short** for the whole panel once "Everything shown is made up." took a line. The panel stands closer to the header and the footer there.
 - **"Not now" wrapped to a line of its own** on screens about 700 pixels wide and made the header too high. The two buttons now stay together and the text wraps instead.
 - **The first test for covered names proved nothing:** it passed without the fix as well. It now uses steps and screen sizes at which a name does come under the buttons, and fails without the fix.
+- **The merge first dropped ZZF-146's exception from `SCENE-003`.** The review on dev found it; the app was not affected. The approved wording is back, and all 37 spec lines were then compared with the table by a script.
 
 ### Checks
 

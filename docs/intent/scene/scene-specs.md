@@ -6,7 +6,7 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 
 - [x] **SCENE-001**: The scene shall draw the ten places of PLAY-001 along one belt, with those from `intake` to `gate` in a row at the back from left to right and the others in a row at the front from right to left, joined by a bend, and the shelf where the belt ends.
 - [x] **SCENE-002**: Each machine and barrier shall be drawn as the design's table of the line describes it.
-- [x] **SCENE-003**: While a crate in the state `working` is at a machine and the floor is known to be current (PLAY-032), that machine shall move unless the guided walk is paused (SCENE-039), and no other machine shall.
+- [x] **SCENE-003**: While a crate in the state `working` is at a machine and the floor is known to be current (PLAY-032), that machine shall move unless the guided walk is paused (SCENE-039), and no other machine shall, except in a show (SCENE-050).
 - [x] **SCENE-004**: While a crate in the state `waiting` is at a barrier, the barrier shall be down with its lamp lit; otherwise it shall be up with its lamp dark.
 - [x] **SCENE-005**: While a crate in the state `failed` is at `gate`, the scanner's light shall be red.
 - [x] **SCENE-006**: When a crate goes back from `gate` to `build`, it shall ride the return rail, and when it goes back between any other places, it shall be carried in an arc above the line.
