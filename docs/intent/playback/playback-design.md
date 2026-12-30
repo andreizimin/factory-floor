@@ -34,6 +34,8 @@ A person is needed, for as long as it lasts, wherever a crate waits, asks or has
 
 Crates that share a place queue behind it in the order they arrived there.
 
+A place is free for a show when nothing on the floor is at it, passes it or has just happened there. It is not free while a crate stands at it or queues for it, while one travels from it, to it or past it by belt, rail or air, or while one leaves the line from it. It is not free either while a thumbs up stands above it, nor is `deploy-prod` during the ten seconds after a launch. A queue takes room too: its third crate stands so near the place before that this place is no longer free. The scene and the board both ask playback, so that the picture and the drawing cannot disagree.
+
 ## The past of a run
 
 From a run's attempts at steps and the times Andrei was needed, playback makes a list of stays: a place, a state, and from when to when. An attempt at `change-order` or `preview` in which an approval was asked for becomes two stays: at the machine until the request was shown to Andrei, and at the barrier until he dealt with it. The record does not say when the approval was first asked for, so the time a request lay unseen is counted as work at the machine.
@@ -110,6 +112,8 @@ The made-up day is shown as live, as if each of its files had just been sent. It
 - The steps with an approval, and whether a change was reviewed (`feed` § What it accepts, § What it says, FEED-015, FEED-016). Pinned in `src/playback/playback.test.ts`.
 - The steps in their order, and what each status means (`andreizimin/software-factory-andrei`, `conductor` § Steps, § Run status and outcome, RUN-001, RUN-004, RUN-005). Pinned in `src/playback/playback.test.ts` through the feed's sample.
 - A step-in's times are when a request was shown to Andrei and when he dealt with it (`andreizimin/software-factory-andrei`, `run-record` § Step-ins, REC-020, REC-022). Pinned in the same way.
+
+- How far apart the places and the crates of a queue are drawn, which decides from which crate on a queue takes the room of the place before (`scene` § The line). Pinned in `src/playback/playback.test.ts`.
 
 ## References
 

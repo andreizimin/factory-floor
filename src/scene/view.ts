@@ -10,6 +10,8 @@ export interface View {
   people: Record<string, 'calm' | 'calls'>;
   /** Thumbs up by place, with the room they take on the screen; `size` goes up to 1. */
   thumbs: Record<string, { reviewed: boolean | null; size: number; left: number; right: number; top: number; bottom: number; eye: { left: number; right: number; top: number; bottom: number } }>;
+  /** The place whose show is on. */
+  show: string | null;
   camera: Point;
   target: Point;
   /** What the chosen step's machine or barrier takes of the screen. */

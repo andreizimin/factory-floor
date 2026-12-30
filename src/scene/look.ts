@@ -1,5 +1,5 @@
 // How the floor looks, worked out without drawing: what moves, glows and stands where.
-import type { Crate, Floor, Where } from '../playback/playback';
+import { isFree, type Crate, type Floor, type Where } from '../playback/playback';
 import type { Place } from '../playback/stays';
 
 export interface Point { x: number; y: number; z: number }
@@ -77,6 +77,8 @@ export function thumbHeight(free: number, pixel: number, widest = Infinity): num
 }
 
 const ease = (u: number) => u * u * (3 - 2 * u);
+/** Goes from 0 to 1, softly at both ends, in `length` seconds from `from` on. */
+export const glide = (seconds: number, from: number, length: number) => ease(Math.max(0, Math.min(1, (seconds - from) / length)));
 const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 
 // @spec SCENE-006, SCENE-008
@@ -128,6 +130,52 @@ export function distanceFor(points: Point[], free: { width: number; height: numb
 export function rocketLook(seconds: number | null): { height: number; visible: boolean } {
   if (seconds === null || seconds >= 7) return { height: 0, visible: true };
   return { height: 1.7 * seconds * seconds, visible: seconds < 5 };
+}
+
+/** How far the show at a place is. `seconds` count from where its movement begins; `amount` goes from 0 (all at rest) to 1. */
+export interface ShowLook { on: boolean; seconds: number; amount: number }
+export const STILL: ShowLook = { on: false, seconds: 0, amount: 0 };
+/** Seconds from the choice until the camera has nearly arrived and the movement begins, and for how long it goes on. */
+const [BEGINS, ACTS] = [0.5, 2.1];
+/** Seconds in which a machine whose show was cut short comes to rest. */
+const RESTS = 0.3;
+/** The show of the step chosen last, by the viewer's clock, and what is left of the ones before. */
+// @spec SCENE-036, SCENE-050, SCENE-051, SCENE-054
+export class Shows {
+  private choice = 0;
+  private place: Place | null = null;
+  private since = 0;
+  private now = 0;
+  /** Machines that come to rest, with how they stood when their show was over. */
+  private readonly left = new Map<Place, { at: number; look: ShowLook }>();
+
+  /** `now` is in milliseconds. */
+  update(chosen: { step: Place | null; choice: number }, floor: Floor, now: number, calm: boolean): void {
+    const again = chosen.choice !== this.choice;
+    if (this.place && (again || calm || now - this.since >= (BEGINS + ACTS) * 1000 || !isFree(this.place, floor))) {
+      this.left.set(this.place, { at: now, look: this.of(this.place) });
+      this.place = null;
+    }
+    this.now = now;
+    if (calm) this.left.clear();
+    if (!again) return;
+    this.choice = chosen.choice;
+    if (calm || !chosen.step || !isFree(chosen.step, floor)) return;
+    this.place = chosen.step;
+    this.since = now;
+  }
+  /** Where a show is on. */
+  get at(): Place | null {
+    return this.place;
+  }
+  of(place: Place): ShowLook {
+    const on = place === this.place;
+    const seconds = (this.now - this.since) / 1000 - BEGINS;
+    if (on && seconds > 0) return { on, seconds, amount: Math.max(0, Math.min(1, seconds / 0.2, (ACTS - seconds) / 0.25)) };
+    const left = this.left.get(place);
+    const amount = left ? left.look.amount - (this.now - left.at) / 1000 / RESTS : 0;
+    return amount > 0 ? { on, seconds: left!.look.seconds, amount } : { ...STILL, on };
+  }
 }
 
 const PALETTE = ['#f58a3c', '#4cc3ff', '#f58bd0', '#7ddc7a', '#b98cff', '#4fe0c0', '#b9e04a', '#7f9cff'];

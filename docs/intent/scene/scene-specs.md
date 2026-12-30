@@ -6,7 +6,7 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 
 - [x] **SCENE-001**: The scene shall draw the ten places of PLAY-001 along one belt, with those from `intake` to `gate` in a row at the back from left to right and the others in a row at the front from right to left, joined by a bend, and the shelf where the belt ends.
 - [x] **SCENE-002**: Each machine and barrier shall be drawn as the design's table of the line describes it.
-- [x] **SCENE-003**: While a crate in the state `working` is at a machine and the floor is known to be current (PLAY-032), that machine shall move, and no other machine shall.
+- [x] **SCENE-003**: While a crate in the state `working` is at a machine and the floor is known to be current (PLAY-032), that machine shall move, and no other machine shall, except in a show (SCENE-050).
 - [x] **SCENE-004**: While a crate in the state `waiting` is at a barrier, the barrier shall be down with its lamp lit; otherwise it shall be up with its lamp dark.
 - [x] **SCENE-005**: While a crate in the state `failed` is at `gate`, the scanner's light shall be red.
 - [x] **SCENE-006**: When a crate goes back from `gate` to `build`, it shall ride the return rail, and when it goes back between any other places, it shall be carried in an arc above the line.
@@ -48,9 +48,17 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 - [x] **SCENE-033**: When a chosen run or step is let go and nothing else is chosen, or a chosen run's crate is not shown, the camera shall go back to what SCENE-030 describes.
 - [x] **SCENE-034**: When the viewer has moved the camera while no run and no step is chosen, the camera shall stay as the viewer left it until a run or a step is chosen or let go.
 - [x] **SCENE-035**: When the viewer clicks or taps a crate, the scene shall report its run as chosen (BOARD-020), and when the viewer clicks or taps a place's name, it shall report that place to the board (BOARD-004); a press that moves more than six pixels shall do neither.
-- [x] **SCENE-036**: While the viewer's system asks for reduced motion, the camera shall change place without moving there, lamps shall glow without pulsing, a raised hand shall not wave, and a thumbs up shall appear and go without moving.
+- [x] **SCENE-036**: While the viewer's system asks for reduced motion, the camera shall change place without moving there, lamps shall glow without pulsing, a raised hand shall not wave, a thumbs up shall appear and go without moving, and there shall be no show (SCENE-050).
 - [x] **SCENE-037**: When a step is chosen, also when it was chosen already, the camera shall go to it and show its machine or barrier from the front, whole and with its name, as close as the free part of the screen (SCENE-038) allows within the limits of SCENE-031, and shall keep it so when the free part changes; once the viewer turns the camera or moves it closer or away, also while it is on its way, it shall still arrive at the step but keep the angle or distance the viewer gives it, until a step or run is chosen or let go.
 - [x] **SCENE-038**: The middle of the picture shall be the middle of the part of the screen that the page's header and footer, the open list of steps and an open panel of a step or run, and on a screen at least as high as it is wide also "How it works", leave free, except that on a screen where BOARD-064 hides the list, the list shall not count; and the whole line of SCENE-030, the shelf included, shall lie within that part as far as the limits of SCENE-031 allow.
+
+## Shows
+
+- [x] **SCENE-050**: When a step is chosen, also when it was chosen already, and its place is free (PLAY-053), the scene shall put on the show that the design's table of shows describes for that place, from its beginning. The show shall be over at least two and less than three seconds after the choice, and its movement shall begin between 0.4 and 0.8 seconds after the choice. When it is over, the machine or barrier shall stand as it did before.
+- [x] **SCENE-051**: When the step is let go, another step or a run is chosen, or the place is no longer free, a show shall be over at once. A place that becomes free after its step was chosen shall get no show until the step is chosen again.
+- [x] **SCENE-052**: While a show is on, a cone of white light shall stand over its place, and as soon as it is over the cone and everything the show added shall be gone; the machine's own parts may take up to half a second more to come to rest.
+- [x] **SCENE-053**: In a show the scene shall leave the lamp of the machine or barrier as it is without a show, the barrier up, the rocket on its pad without a flame and the figure's hands down, and shall add no crate; nothing the show lights up shall have the amber or the red of the signals (SCENE-013), except that the welding at `build` has its sparks and its light, which shall not flash more than three times in a second.
+- [x] **SCENE-054**: A show shall take the same time by the viewer's clock whether the floor is live, has lost the factory, or replays at any speed or is paused, and also when frames are slow or the page is hidden meanwhile. It shall not move the camera, change the room for which SCENE-037 places it, or change which names are shown or what a click or tap does; and everything that moves in it shall stay within half a crate's width of that room.
 
 ## Staying smooth
 

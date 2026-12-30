@@ -11,7 +11,7 @@ import { changedAt, type Floor } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
 import { CrateModel } from './crate';
 import { buildLine } from './line';
-import { crateLook, distanceFor, personAt, personLook, placeLook, positionOf, thumbHeight, thumbLook, type Colors, type CrateLook } from './look';
+import { crateLook, distanceFor, personAt, personLook, placeLook, positionOf, Shows, thumbHeight, thumbLook, type Colors, type CrateLook } from './look';
 import { buildMachine, type Machine } from './machines';
 import { placeNames, type Name } from './names';
 import { EYE, PersonModel, THUMB, ThumbModel } from './people';
@@ -59,6 +59,7 @@ export class Scene {
   private readonly fog = new T.Fog(BACKGROUND, 55, 110);
   private readonly machines = new Map<Place, Machine>();
   private readonly work = new Map<Place, number>();
+  private readonly shows = new Shows();
   private readonly crates = new Map<string, CrateModel>();
   private readonly people = new Map<Place, PersonModel>();
   private readonly thumbs = new Map<Place, ThumbModel>();
@@ -194,11 +195,12 @@ export class Scene {
     const pulse = calm ? 0.6 : 0.5 + 0.5 * Math.sin(this.pulse * 4.5);
 
     const looks = this.showCrates(floor, pulse, calm ? 1 : 1 - Math.exp(-seconds * 14));
+    this.shows.update(chosen, floor, now, calm);
     for (const [place, machine] of this.machines) {
       const look = placeLook(place, floor);
       const work = (this.work.get(place) ?? 0) + ((look.moving ? 1 : 0) - (this.work.get(place) ?? 0)) * soft;
       this.work.set(place, work);
-      machine.move(this.time, work, look.scan, floor.rocket);
+      machine.move(this.time, work, look.scan, floor.rocket, this.shows.of(place));
       const here = floor.crates.flatMap((c) => (c.where.kind === 'at' && c.where.place === place ? [c.where.state] : []));
       machine.signal(look, here.includes('stopped') || here.includes('failed'), here.length > 0, pulse, calm ? 1 : soft);
     }
@@ -504,6 +506,7 @@ export class Scene {
     };
     const thumbs = [...this.thumbs].flatMap(([place, model]) => (model.thumb ? [[place, { reviewed: model.thumb.reviewed, size: model.grown, ...this.roomOf(model), eye: this.roomOf(model, EYE) }] as const] : []));
     return {
+      show: this.shows.at,
       chosenStep: this.chosen.step && this.boxOf(this.chosen.step),
       people: Object.fromEntries([...this.people].flatMap(([p, { look }]) => (look === 'none' ? [] : [[p, look] as const]))),
       thumbs: Object.fromEntries(thumbs),
