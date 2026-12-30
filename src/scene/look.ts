@@ -112,6 +112,17 @@ export function crateLook(crate: Crate, o: { color: string; reducedMotion: boole
   };
 }
 
+/**
+ * How far from the origin a camera must stand to have all points within the free part of the screen, with the origin
+ * in its middle. The points are as the camera sees them: x to the right, y up, z towards it.
+ */
+// @spec SCENE-037
+export function distanceFor(points: Point[], free: { width: number; height: number }, screen: { height: number; fov: number }): number {
+  const perPixel = (2 * Math.tan((screen.fov * Math.PI) / 360)) / screen.height;
+  const [halfWidth, halfHeight] = [free.width, free.height].map((n) => (Math.max(1, n) / 2) * perPixel) as [number, number];
+  return Math.max(...points.map((p) => p.z + Math.max(Math.abs(p.x) / halfWidth, Math.abs(p.y) / halfHeight)));
+}
+
 /** The rocket's height above its pad, by the seconds since it left (null when it stands there). */
 // @spec SCENE-007
 export function rocketLook(seconds: number | null): { height: number; visible: boolean } {

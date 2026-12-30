@@ -45,17 +45,19 @@ A crate shows its ticket's identifier on its top and front. Its color stands for
 
 Two colors are signals and belong to no project: amber means that a person is needed, and red that something failed or stopped. A crate that waits or asks glows amber, one that stopped or failed glows red. A must-stop crate has red bands and a small flag. No state is shown by color alone: a barrier is down, a stopped crate shakes, a crate that asks has a question mark above it, a flag stands up.
 
-Each place has its name under it, and each crate on the line has its identifier above it. Names never cover each other. When there is no room for all, crates come first, then the places where something is happening.
+Each place has its name under it, and each crate on the line has its identifier above it. Names never cover each other. When there is no room for all, the name of a chosen step comes first, then crates, then the places where something is happening. While a step is chosen, no other place's name stands on its machine or just above it, where it would seem to be that machine's name.
 
 ## The camera
 
 The camera starts where the whole line is in view. On a screen taller than wide the line does not fit, so the camera shows the part around the crate that changed last.
 
-The viewer can turn, move closer and move away, within limits that keep the floor in view. When a run is chosen, the camera goes to its crate and stays with it, from whatever angle and distance the viewer gives it. When none is chosen any more, it goes back to the start. Without a chosen run, a camera the viewer has moved is left alone.
+The viewer can turn, move closer and move away, within limits that keep the floor in view. When a run is chosen, the camera goes to its crate and stays with it, from whatever angle and distance the viewer gives it. When none is chosen any more, it goes back to the start. Without a chosen run or step, a camera the viewer has moved is left alone.
 
-The middle of the picture is the middle of the part the board leaves free. When a panel opens on a tall screen, the picture moves up.
+When a step is chosen, the camera goes to its machine or barrier and shows it from the front, whole and with its name, as large as there is room for. A press on the picture does not stop it on the way. The viewer can then turn around the step and move closer or away. A turned camera keeps its angle and still fits the step into the room there is; once the viewer has chosen the distance too, that stays. Choosing the step again starts over.
 
-Clicking or tapping a crate chooses its run. A drag is not a click.
+The board covers parts of the screen: above, below, and at the sides with the list of steps and the panels. On a tall screen an open panel stands under the picture, so the picture moves up for it, and for "How it works" too. Everything the camera shows has its middle in the middle of what is left free, and the whole line, where it is shown, fits into it. On a screen where the list only lies over the picture for a moment, the picture does not move for it.
+
+Clicking or tapping a crate chooses its run, and a place's name its step. A drag is not a click.
 
 ## Staying smooth
 
@@ -76,14 +78,15 @@ When the viewer's system asks for less motion, the camera goes to its places at 
 | What says that a person is involved | A figure of a person | A color; a symbol on a sign | A color has to be learned, and amber and red are taken. A sign is one more thing on a machine. A person among machines needs no explanation. |
 | The two kinds of approval | One hand, with an open or a closed eye | Two different hands; two colors | Both are approvals, so the hand is the same. The eye says what differs, without color. |
 | Phones | Show the part where something changed last | Shrink the whole line | On a narrow screen the whole line is a few millimeters high. |
+| The view of a chosen step | From the front each time | From the angle the viewer had | From behind or from the side a machine hides behind itself or another one. From the front each step is found in the same way. |
 | Losing quality | Step down once, never up | Adjust all the time | Going up again brings the slowness back and starts over. |
 
 ## Relies on
 
 - Where every crate is, its state, which machines work, when the rocket leaves and what is on the shelf (`playback` § Places, § Live, § Replay). Pinned in `src/scene/scene.test.ts`.
 - Where a person always is, where one is needed, and when a thumbs up of which kind is shown (`playback` § Places, § Live, § Replay, PLAY-008, PLAY-009, PLAY-034, PLAY-036). Pinned in `src/scene/scene.test.ts`.
-- How much of the picture the header, the footer and, on a tall screen, an open panel cover (`board` § The page, BOARD-001). Pinned in `e2e/floor.spec.ts`.
 - Which run is chosen, and that a crate's click chooses one (`board` § Choosing a run). Pinned in `e2e/floor.spec.ts`.
+- Which step is chosen, how much of the screen the board covers, and on which screens the list of steps makes way (`board` § Choosing a step, § The page, BOARD-001, BOARD-061, BOARD-064, BOARD-067). Pinned in `e2e/floor.spec.ts`.
 
 ## References
 

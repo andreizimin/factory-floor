@@ -33,6 +33,10 @@ const run = (page: Page) => page.locator('button[data-run="a"]');
 test.beforeEach(async ({ page, baseURL, isMobile }) => {
   // a smaller picture is drawn faster where there is no graphics chip, and its size does not matter here
   if (!isMobile) await page.setViewportSize({ width: 640, height: 400 });
+  // nor does its painting, which the phone's tests do
+  if (!isMobile) await page.addInitScript(() => {
+    for (const draw of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements'] as const) WebGL2RenderingContext.prototype[draw] = () => undefined;
+  });
   const runs = [reached('gate', { id: 'a', ticket: 'APP-1' }), shipped('b', 10), shipped('c', 30)];
   await page.route((url) => url.origin !== baseURL, (route) =>
     route.request().url().endsWith('/data/runs.json') ? route.fulfill({ json: { format: 1, sentAt: at(90), runs }, headers: { 'access-control-allow-origin': '*' } }) : route.abort());
@@ -61,13 +65,17 @@ test('a replay and its controls save nothing on the device', async ({ page }) =>
 });
 
 // @spec BOARD-051
-test('a chosen run, the explanation and the made-up day save nothing on the device', async ({ page }) => {
+test('a chosen run or step, the explanation and the made-up day save nothing on the device', async ({ page }) => {
   await page.goto('/');
   await run(page).press('Enter');
   await expect(page.locator('aside:visible')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await button(page, 'How it works').press('Enter');
   await button(page, 'Close the explanation').press('Enter');
+  await button(page, 'Steps').press('Enter');
+  await page.locator('button[data-step="gate"]').press('Enter');
+  await expect(page.locator('aside.step')).toBeVisible();
+  await button(page, 'Close the step').press('Enter');
   await button(page, 'Busy day').press('Enter');
   await expect(run(page)).toHaveCount(0);
   await page.locator('button[data-run]').first().press('Enter');

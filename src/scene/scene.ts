@@ -11,7 +11,7 @@ import { changedAt, type Floor } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
 import { CrateModel } from './crate';
 import { buildLine } from './line';
-import { crateLook, personAt, personLook, placeLook, positionOf, thumbHeight, thumbLook, type Colors, type CrateLook } from './look';
+import { crateLook, distanceFor, personAt, personLook, placeLook, positionOf, thumbHeight, thumbLook, type Colors, type CrateLook } from './look';
 import { buildMachine, type Machine } from './machines';
 import { placeNames, type Name } from './names';
 import { EYE, PersonModel, THUMB, ThumbModel } from './people';
@@ -22,17 +22,33 @@ const BACKGROUND = '#0f4a50';
 const FROM = new T.Vector3(-0.13, 0.74, 0.95).normalize();
 /** The longest press, in pixels moved, that is still a click. */
 const CLICK = 6;
+/** Between a chosen step's machine and what stands around the free part of the screen, in pixels. */
+const MARGIN = 10;
+/** Above a chosen step's machine, where another place's name would still seem to be the machine's, in pixels. */
+const ABOVE = 48;
+/** How near and how far the camera itself goes. */
+const [NEAR, FAR] = [9, 92];
 
 export interface Hooks {
   colors: Colors;
   reducedMotion: () => boolean;
   chooseRun(id: string): void;
-  explain(place: Place): void;
+  chooseStep(place: Place): void;
   cannotDraw(): void;
-  /** Pixels at the top and bottom that the board covers. */
-  covered(): { top: number; bottom: number };
+  /** Pixels at the edges that the board covers. */
+  covered(): { top: number; bottom: number; left: number; right: number };
 }
+/** What the viewer has chosen: a run, a step or nothing. `choice` changes with each choice, also when it is the same again. */
+export interface Chosen { run: string | null; step: Place | null; choice: number }
+interface Free { width: number; height: number }
 interface Label { element: HTMLElement; width: number; height: number }
+
+/** The point on the floor that a place's name hangs from. */
+function nameAt(place: Place): T.Vector3 {
+  const { x, z } = positionOf(place);
+  return new T.Vector3(x - (place === 'change-order' ? 0.5 : 0), 0.1, z + (place === 'build' || place === 'gate' ? 2.9 : 1.55));
+}
+const corners = ({ min, max }: T.Box3) => [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new T.Vector3(x, y, z))));
 
 export class Scene {
   private readonly scene = new T.Scene();
@@ -56,11 +72,13 @@ export class Scene {
   private pulse = 0;
   private size = { width: 1, height: 1 };
 
-  /** Whether the viewer has moved the camera since it was last placed; and whether they chose its distance. */
-  private moved = false;
+  /** Whether the viewer has turned the camera since the last choice; and whether they chose its distance. */
+  private turned = false;
   private ownDistance = false;
-  private chosen: string | null = null;
+  private chosen: Chosen = { run: null, step: null, choice: 0 };
   private placed = false;
+  /** How far the middle of the picture is from the middle of the screen, in pixels. */
+  private readonly shift = new T.Vector2();
 
   constructor(private readonly root: HTMLElement, private readonly names: HTMLElement, private readonly hooks: Hooks, private readonly gl: T.WebGLRenderer) {
     gl.shadowMap.enabled = true;
@@ -85,7 +103,7 @@ export class Scene {
       this.machines.set(p, buildMachine(this.scene, p));
       const name = this.label(p, PLACE_NAMES[p], 'place');
       name.dataset['place'] = p;
-      name.addEventListener('click', () => hooks.explain(p));
+      name.addEventListener('click', () => hooks.chooseStep(p));
     }
 
     this.composer = new EffectComposer(gl, new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: 4 }));
@@ -95,9 +113,9 @@ export class Scene {
 
     // @spec SCENE-031
     this.orbit = new OrbitControls(this.camera, gl.domElement);
-    Object.assign(this.orbit, { enableDamping: !hooks.reducedMotion(), enablePan: false, maxPolarAngle: 1.35, minDistance: 9, maxDistance: 95 });
-    this.orbit.addEventListener('start', () => (this.moved = true));
-    gl.domElement.addEventListener('wheel', () => (this.moved = this.ownDistance = true), { passive: true });
+    Object.assign(this.orbit, { enableDamping: !hooks.reducedMotion(), enablePan: false, maxPolarAngle: 1.35, minDistance: NEAR, maxDistance: 95 });
+    this.listenForTurns(gl.domElement);
+    gl.domElement.addEventListener('wheel', () => (this.ownDistance = true), { passive: true });
     gl.domElement.addEventListener('touchmove', (e) => (this.ownDistance ||= e.touches.length > 1), { passive: true });
     this.listenForClicks(gl.domElement);
     gl.domElement.addEventListener('webglcontextlost', () => this.stop());
@@ -156,7 +174,7 @@ export class Scene {
     this.last = null;
   }
 
-  draw(floor: Floor, chosen: string | null, now: number): void {
+  draw(floor: Floor, chosen: Chosen, now: number): void {
     // The browser reports the loss only after it has happened.
     if (this.gl.getContext().isContextLost()) this.stop();
     if (this.lost) return;
@@ -298,19 +316,30 @@ export class Scene {
     return looks;
   }
 
-  // @spec SCENE-030, SCENE-032, SCENE-033, SCENE-034, SCENE-036
-  private moveCamera(floor: Floor, chosen: string | null, soft: number, seconds: number): void {
-    if (chosen !== this.chosen) {
-      this.chosen = chosen;
-      this.moved = this.ownDistance = false;
-    }
+  // @spec SCENE-030, SCENE-032, SCENE-033, SCENE-034, SCENE-036, SCENE-037, SCENE-038
+  private moveCamera(floor: Floor, chosen: Chosen, soft: number, seconds: number): void {
+    if (chosen.choice !== this.chosen.choice) this.turned = this.ownDistance = false;
+    this.chosen = chosen;
     const { width, height } = this.size;
     const tall = width <= height;
-    const crate = chosen ? this.crates.get(chosen) : undefined;
+    const crate = chosen.run ? this.crates.get(chosen.run) : undefined;
     const target = this.orbit.target;
     const step = this.placed ? soft : 1;
     const close = (a: T.Vector3, b: T.Vector3, by: number) => (a.distanceTo(b) < 0.004 ? a.copy(b) : a.lerp(b, by));
-    if (crate) {
+    const { top, bottom, left, right } = this.hooks.covered();
+    const free = { width: Math.max(1, width - left - right), height: Math.max(1, height - top - bottom) };
+    if (chosen.step) {
+      const to = this.middleOf(chosen.step, free);
+      const offset = this.camera.position.clone().sub(target);
+      close(target, to, step);
+      const d = offset.length();
+      if (!this.turned) offset.divideScalar(d).lerp(FROM, step).setLength(d);
+      if (!this.ownDistance) {
+        const wanted = this.fit(chosen.step, to, this.turned ? offset.clone().normalize() : FROM, free).distance;
+        offset.setLength(Math.abs(d - wanted) < 0.01 ? wanted : d + (wanted - d) * step);
+      }
+      this.camera.position.copy(target).add(offset);
+    } else if (crate) {
       const offset = this.camera.position.clone().sub(target);
       close(target, crate.group.position, step);
       if (!this.ownDistance) {
@@ -319,13 +348,11 @@ export class Scene {
         offset.setLength(Math.abs(d - wanted) < 0.01 ? wanted : d + (wanted - d) * step * 0.6);
       }
       this.camera.position.copy(target).add(offset);
-    } else if (chosen || !this.moved) {
+    } else if (chosen.run || !(this.turned || this.ownDistance)) {
       const half = Math.tan((this.camera.fov * Math.PI) / 360);
       const latest = tall ? this.latest(floor) : undefined;
       const to = latest ? new T.Vector3(latest.x, 0.3, latest.z) : new T.Vector3(-1.5, 0.3, 0.6);
-      const { top, bottom } = this.hooks.covered();
-      const free = Math.max(0.45, (height - top - bottom) / height);
-      const far = tall ? 40 : Math.min(92, Math.max(22.5 / (half * this.camera.aspect), 9.5 / (half * free)));
+      const far = tall ? 40 : Math.min(FAR, (height / half) * Math.max(22.5 / free.width, 9.5 / free.height));
       close(target, to, step);
       close(this.camera.position, FROM.clone().multiplyScalar(far).add(to), step);
     }
@@ -333,12 +360,40 @@ export class Scene {
     // Coasts as long after a drag on a slow machine as on a fast one.
     this.orbit.dampingFactor = 1 - Math.exp(-seconds * 3.2);
     // The middle of the picture is the middle of what the board leaves free.
-    const { top, bottom } = this.hooks.covered();
-    this.camera.setViewOffset(width, height, 0, (bottom - top) / 2, width, height);
+    const shift = new T.Vector2((right - left) / 2, (bottom - top) / 2);
+    if (this.shift.distanceTo(shift) < 0.5) this.shift.copy(shift);
+    else this.shift.lerp(shift, step);
+    this.camera.setViewOffset(width, height, this.shift.x, this.shift.y, width, height);
     this.orbit.update();
     const d = this.camera.position.distanceTo(target);
     this.fog.near = d + 18;
     this.fog.far = d + 75;
+  }
+  /** How far from `to` the camera must stand, looking from `from`, to show all of a step and its name; and by how much, seen from there, they are above the middle. */
+  // @spec SCENE-037
+  private fit(place: Place, to: T.Vector3, from: T.Vector3, free: Free): { distance: number; above: number } {
+    const right = new T.Vector3(0, 1, 0).cross(from).normalize();
+    const up = from.clone().cross(right);
+    const seen = (p: T.Vector3) => ((v) => ({ x: v.dot(right), y: v.dot(up), z: v.dot(from) }))(p.sub(to));
+    const machine = corners(this.machines.get(place)!.room).map(seen);
+    const hook = seen(nameAt(place));
+    const { width, height } = this.labels.get(place)!;
+    const screen = { height: this.size.height, fov: this.camera.fov };
+    const inner = { width: free.width - 2 * MARGIN, height: free.height - 2 * MARGIN };
+    // the name hangs from its point, so its size counts on the screen, not on the floor
+    const all = Math.max(distanceFor(machine, inner, screen), distanceFor([hook], { width: inner.width - width, height: inner.height - 2 * height }, screen));
+    const distance = Math.min(FAR, Math.max(NEAR, all));
+    const perPixel = (2 * Math.tan((screen.fov * Math.PI) / 360)) / screen.height;
+    const top = Math.max(...machine.map((p) => p.y / (distance - p.z)));
+    const bottom = Math.min(...machine.map((p) => p.y / (distance - p.z)), hook.y / (distance - hook.z) - height * perPixel);
+    return { distance, above: ((top + bottom) / 2) * distance };
+  }
+  /** The point the camera looks at for a step: from the front, the machine and its name are as far from the upper as from the lower edge. */
+  private middleOf(place: Place, free: Free): T.Vector3 {
+    const to = this.machines.get(place)!.room.getCenter(new T.Vector3());
+    const up = FROM.clone().cross(new T.Vector3(0, 1, 0).cross(FROM).normalize());
+    for (let i = 0; i < 4; i++) to.addScaledVector(up, this.fit(place, to, FROM, free).above);
+    return to;
   }
   /** Where the crate is that a tall screen shows: the replayed one, or the one whose run changed last. */
   private latest(floor: Floor): T.Vector3 | undefined {
@@ -351,7 +406,20 @@ export class Scene {
     return { x: ((p.x + 1) / 2) * this.size.width, y: ((1 - p.y) / 2) * this.size.height, front: p.z < 1 };
   }
 
-  // @spec SCENE-020
+  /** What a step's machine or barrier takes of the screen. */
+  private boxOf(place: Place): { left: number; right: number; top: number; bottom: number } {
+    const at = corners(this.machines.get(place)!.room).map((p) => this.onScreen(p));
+    const [xs, ys] = [at.map((p) => p.x), at.map((p) => p.y)];
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+  }
+  /** Whether a place's name would stand on or just above the chosen machine, as if it were that machine's. */
+  private wouldLabel(place: Place, box: { left: number; right: number; top: number; bottom: number }): boolean {
+    const { x, y } = this.onScreen(nameAt(place));
+    const { width, height } = this.labels.get(place)!;
+    return x + width / 2 > box.left && x - width / 2 < box.right && y + height > box.top - ABOVE && y < box.bottom;
+  }
+
+  // @spec SCENE-020, SCENE-022
   private showNames(floor: Floor, looks: Map<string, CrateLook>): void {
     const { top, bottom } = this.hooks.covered();
     const names: Name[] = [];
@@ -360,6 +428,10 @@ export class Scene {
       const p = this.onScreen(at);
       if (p.front) names.push({ id, kind, x: Math.round(p.x - width / 2), y: Math.round(p.y - (above ? height : 0) - top), width, height });
     };
+    // the chosen step is shown with its name, so that name has its room before the others
+    const { step } = this.chosen;
+    if (step) add(step, 'crate', nameAt(step), false);
+    const own = step && this.boxOf(step);
     for (const c of floor.crates) {
       const look = looks.get(c.run.id)!;
       if (c.where.kind === 'shelf' || !look.visible) continue;
@@ -369,15 +441,15 @@ export class Scene {
     // Where a person always is comes first, so that its name stays when another with an equal claim wants the room.
     const human = (p: Place) => floor.people.includes(p);
     for (const p of [...PLACES.filter(human), ...PLACES.filter((x) => !human(x))]) {
-      const at = positionOf(p);
+      if (p === step || (own && this.wouldLabel(p, own))) continue;
       const busy = floor.crates.some((c) => c.where.kind === 'at' && c.where.place === p);
-      add(p, busy ? 'busy-place' : 'place', new T.Vector3(at.x - (p === 'change-order' ? 0.5 : 0), 0.1, at.z + (p === 'build' || p === 'gate' ? 2.9 : 1.55)), false);
+      add(p, busy ? 'busy-place' : 'place', nameAt(p), false);
     }
     // A place's name does not stand in front of a thumbs up, nor a crate's in front of its eye.
     // @spec SCENE-024
     const thumbs = [...this.thumbs.values()].filter((t) => t.thumb);
     const [hands, eyes] = [thumbs.map((t) => this.roomOf(t)), thumbs.map((t) => this.roomOf(t, EYE))];
-    const free = names.filter((n) => (n.kind === 'crate' ? eyes : hands).every((t) => n.x >= t.right || n.x + n.width <= t.left || n.y + top >= t.bottom || n.y + top + n.height <= t.top));
+    const free = names.filter((n) => (this.crates.has(n.id) ? eyes : hands).every((t) => n.x >= t.right || n.x + n.width <= t.left || n.y + top >= t.bottom || n.y + top + n.height <= t.top));
     const placed = placeNames(free, { width: this.size.width, height: this.size.height - top - bottom });
     const at = new Map(names.map((n) => [n.id, n]));
     for (const [id, { element }] of this.labels) {
@@ -385,6 +457,21 @@ export class Scene {
       element.style.visibility = shown ? 'visible' : 'hidden';
       if (shown) element.style.transform = `translate(${at.get(id)!.x}px, ${at.get(id)!.y + top}px)`;
     }
+  }
+
+  /** A press that stays in place, as for a click, does not turn the camera. */
+  // @spec SCENE-034, SCENE-037
+  private listenForTurns(canvas: HTMLCanvasElement): void {
+    const held = new Map<number, { x: number; y: number }>();
+    canvas.addEventListener('pointerdown', (e) => held.set(e.pointerId, { x: e.clientX, y: e.clientY }));
+    canvas.addEventListener('pointermove', (e) => {
+      const from = held.get(e.pointerId);
+      if (!from || held.size > 1 || Math.hypot(e.clientX - from.x, e.clientY - from.y) <= CLICK) return;
+      // the middle button of a mouse moves the camera closer or away
+      if (e.buttons === 4) this.ownDistance = true;
+      else this.turned = true;
+    });
+    for (const end of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(end, (e) => held.delete(e.pointerId));
   }
 
   // @spec SCENE-035
@@ -417,6 +504,7 @@ export class Scene {
     };
     const thumbs = [...this.thumbs].flatMap(([place, model]) => (model.thumb ? [[place, { reviewed: model.thumb.reviewed, size: model.grown, ...this.roomOf(model), eye: this.roomOf(model, EYE) }] as const] : []));
     return {
+      chosenStep: this.chosen.step && this.boxOf(this.chosen.step),
       people: Object.fromEntries([...this.people].flatMap(([p, { look }]) => (look === 'none' ? [] : [[p, look] as const]))),
       thumbs: Object.fromEntries(thumbs),
       places: Object.fromEntries([...this.machines.keys()].map((p) => [p, screen(new T.Vector3().copy(positionOf(p)))])),

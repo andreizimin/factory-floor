@@ -12,6 +12,8 @@ export interface View {
   thumbs: Record<string, { reviewed: boolean | null; size: number; left: number; right: number; top: number; bottom: number; eye: { left: number; right: number; top: number; bottom: number } }>;
   camera: Point;
   target: Point;
+  /** What the chosen step's machine or barrier takes of the screen. */
+  chosenStep: { left: number; right: number; top: number; bottom: number } | null;
   frames: number;
 }
 declare global {
