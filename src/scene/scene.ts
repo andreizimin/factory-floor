@@ -11,7 +11,7 @@ import { changedAt, type Floor } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
 import { CrateModel } from './crate';
 import { buildLine } from './line';
-import { crateLook, distanceFor, personAt, personLook, placeLook, positionOf, thumbHeight, thumbLook, type Colors, type CrateLook } from './look';
+import { crateLook, distanceFor, paceOf, personAt, personLook, placeLook, positionOf, thumbHeight, thumbLook, type Colors, type CrateLook } from './look';
 import { buildMachine, type Machine } from './machines';
 import { placeNames, type Name } from './names';
 import { EYE, PersonModel, THUMB, ThumbModel } from './people';
@@ -37,9 +37,14 @@ export interface Hooks {
   cannotDraw(): void;
   /** Pixels at the edges that the board covers. */
   covered(): { top: number; bottom: number; left: number; right: number };
+  /** Where the board's buttons lie over the picture, in pixels of the screen. */
+  buttons(): { top: number; bottom: number; left: number; right: number };
 }
 /** What the viewer has chosen: a run, a step or nothing. `choice` changes with each choice, also when it is the same again. */
-export interface Chosen { run: string | null; step: Place | null; choice: number }
+export interface Chosen { run: string | null; step: Place | null; choice: number | string }
+/** During the guided walk the camera goes to each stop as to a step chosen when it begins. */
+// @spec SCENE-039
+const shownIn = (floor: Floor, chosen: Chosen): Chosen => (floor.walk ? { run: null, step: floor.walk.stop?.place ?? null, choice: `stop ${floor.walk.stop?.number ?? 'none'}` } : chosen);
 interface Free { width: number; height: number }
 interface Label { element: HTMLElement; width: number; height: number }
 
@@ -187,8 +192,7 @@ export class Scene {
     }
     const calm = this.hooks.reducedMotion();
     const seconds = Math.min(0.25, passed / 1000);
-    const speed = floor.replay ? (floor.replay.paused ? 0 : Math.min(2, floor.replay.speed)) : floor.current ? 1 : 0;
-    this.time += seconds * speed;
+    this.time += seconds * paceOf(floor);
     this.pulse += seconds;
     const soft = 1 - Math.exp(-seconds * 7);
     const pulse = calm ? 0.6 : 0.5 + 0.5 * Math.sin(this.pulse * 4.5);
@@ -204,7 +208,7 @@ export class Scene {
     }
     this.moveBelt(this.time);
     this.showPeople(floor, calm ? 1 : soft, calm);
-    this.moveCamera(floor, chosen, calm ? 1 : soft, seconds);
+    this.moveCamera(floor, shownIn(floor, chosen), calm ? 1 : soft, seconds);
     this.showThumbs(floor, calm);
     if (this.smooth.given.has('glow')) this.gl.render(this.scene, this.camera);
     else this.composer.render();
@@ -395,9 +399,10 @@ export class Scene {
     for (let i = 0; i < 4; i++) to.addScaledVector(up, this.fit(place, to, FROM, free).above);
     return to;
   }
-  /** Where the crate is that a tall screen shows: the replayed one, or the one whose run changed last. */
+  /** Where the crate is that a tall screen shows: the replayed one, the guided walk's, or the one whose run changed last. */
   private latest(floor: Floor): T.Vector3 | undefined {
-    const shown = floor.replay ? floor.crates.filter((c) => c.run.id === floor.replay!.playing) : [...floor.crates].sort((a, b) => changedAt(b.run) - changedAt(a.run));
+    const told = floor.walk ? floor.walk.run.id : floor.replay?.playing;
+    const shown = told !== undefined ? floor.crates.filter((c) => c.run.id === told) : [...floor.crates].sort((a, b) => changedAt(b.run) - changedAt(a.run));
     return shown[0] && this.crates.get(shown[0].run.id)?.group.position;
   }
 
@@ -449,7 +454,8 @@ export class Scene {
     // @spec SCENE-024
     const thumbs = [...this.thumbs.values()].filter((t) => t.thumb);
     const [hands, eyes] = [thumbs.map((t) => this.roomOf(t)), thumbs.map((t) => this.roomOf(t, EYE))];
-    const free = names.filter((n) => (this.crates.has(n.id) ? eyes : hands).every((t) => n.x >= t.right || n.x + n.width <= t.left || n.y + top >= t.bottom || n.y + top + n.height <= t.top));
+    const buttons = this.hooks.buttons();
+    const free = names.filter((n) => [buttons, ...(this.crates.has(n.id) ? eyes : hands)].every((t) => n.x >= t.right || n.x + n.width <= t.left || n.y + top >= t.bottom || n.y + top + n.height <= t.top));
     const placed = placeNames(free, { width: this.size.width, height: this.size.height - top - bottom });
     const at = new Map(names.map((n) => [n.id, n]));
     for (const [id, { element }] of this.labels) {

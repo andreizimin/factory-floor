@@ -653,6 +653,209 @@ describe('replay', () => {
   });
 });
 
+describe('the guided walk', () => {
+  const now = ms(1000);
+  /** Seconds after the walk began. */
+  const s = (seconds: number) => now + seconds * S;
+  const walking = (runs: Run[], o: { reducedMotion?: boolean } = {}, over = {}) => {
+    const p = player(o);
+    p.update(feed(runs, now, over), now);
+    p.startWalk(now);
+    return p;
+  };
+  /** Where the walk's crate is; null when it is not shown. */
+  const crateAt = (p: Playback, seconds: number, id = 'a') => {
+    const w = p.floor(s(seconds)).crates.find((c) => c.run.id === id)?.where;
+    return !w ? null : w.kind === 'at' ? [w.place, w.state] : w.kind === 'way' ? [w.from, '>', w.to] : [w.kind];
+  };
+  const plain = shipped('a', 80);
+  /** When each stop of a plain run begins, and the end. */
+  const STARTS = [0, 7, 14, 22, 29, 36, 43, 50, 58, 66, 73];
+  // Failed at the gate, went back, and waited for the second approval twice.
+  const messy: Run = {
+    ...plain, steps: [
+      attempt('intake', 0, 1), attempt('change-order', 1, 10), attempt('build', 10, 15), attempt('gate', 15, 20, false), attempt('build', 20, 25, true, 2), attempt('gate', 25, 30, false, 2), attempt('build', 30, 35, true, 3),
+      attempt('gate', 35, 40, true, 3), attempt('deploy-dev', 40, 41), attempt('preview', 41, 50, false), attempt('build', 50, 55, true, 4), attempt('gate', 55, 60, true, 4), attempt('deploy-dev', 60, 61, true, 2),
+      attempt('preview', 61, 70, true, 2), attempt('deploy-prod', 70, 75), attempt('check-and-record', 75, 80),
+    ],
+    waits: [looked('change-order', 4, 10, true), wait('approval', 'preview', 45, 50), looked('preview', 65, 65, false)],
+  };
+
+  // @spec PLAY-060
+  it('follows the run that shipped last, alone on the line, with what had shipped before it on the shelf', () => {
+    const p = walking([shipped('old', 50), shipped('b', 200), { ...shipped('c', 300), outcome: 'reverted' }, reached('build', { id: 'open' })]);
+    const f = p.floor(s(3));
+    expect(f).toMatchObject({ mode: 'walk', current: true, replay: null, walk: { run: { id: 'b' }, paused: false } });
+    expect(f.crates.map((c) => [c.run.id, c.where.kind])).toEqual([['b', 'at'], ['old', 'shelf']]);
+  });
+  // @spec PLAY-060
+  it('does not begin when nothing has shipped', () => {
+    const p = walking([reached('build', { id: 'open' }), { ...shipped('c', 300), outcome: 'rejected' }]);
+    expect(p.floor(now)).toMatchObject({ mode: expect.not.stringMatching('walk'), walk: null });
+  });
+  // @spec PLAY-060
+  it('keeps to its run as it was, without a title that was held back', () => {
+    const p = walking([plain]);
+    p.update(feed([{ ...plain, outcome: 'reverted', title: 'Another' }, shipped('later', 990)], s(3)), s(3));
+    expect(p.floor(s(4)).walk!.run).toEqual(plain);
+    p.update(feed([{ ...plain, title: null }], s(5)), s(5));
+    expect(p.floor(s(6)).walk!.run).toEqual({ ...plain, title: null });
+    p.update(feed([], s(7)), s(7));
+    expect(p.floor(s(8)).walk!.run).toEqual({ ...plain, title: null });
+    expect(p.floor(s(8)).crates.map((c) => c.run.id)).toEqual(['a']);
+  });
+  // @spec PLAY-061
+  it('stops at each place once, longer where there is more to see or to say', () => {
+    const p = walking([plain]);
+    STARTS.slice(0, 10).forEach((from, i) => {
+      for (const at of [from, STARTS[i + 1]! - 0.01]) expect(p.floor(s(at)).walk!.stop).toMatchObject({ place: PLACES[i], number: i + 1 });
+    });
+    expect(p.floor(s(73)).walk!.stop).toBeNull();
+    // the gate and the second approval, from which it went back
+    const lasts = (run: Run) => PLACES.map((place) => Array.from({ length: 1000 }, (_, i) => i / 10).filter((x) => walking([run]).floor(s(x)).walk!.stop?.place === place).length / 10);
+    expect(lasts(messy)).toEqual([7, 7, 8, 7, 8, 7, 7, 8, 8, 7]);
+  });
+  // @spec PLAY-062
+  it('leads the crate through the places, on from an approval and the rocket in the middle of the stop', () => {
+    const p = walking([plain]);
+    expect(crateAt(p, 1)).toEqual(['entrance', '>', 'intake']);
+    PLACES.forEach((place, i) => {
+      const next = PLACES[i + 1];
+      const early = ['intent-barrier', 'behavior-barrier', 'deploy-prod'].includes(place);
+      expect(crateAt(p, STARTS[i]! + 2)).toEqual([place, place.endsWith('barrier') ? 'waiting' : 'working']);
+      expect(crateAt(p, STARTS[i]! + 3.9)).toEqual([place, place.endsWith('barrier') ? 'waiting' : 'working']);
+      if (!next) return;
+      const leaves = early ? STARTS[i]! + 4 : STARTS[i + 1]!;
+      expect(crateAt(p, leaves + 1)).toEqual([place, '>', next]);
+      expect(crateAt(p, leaves + 2)![0]).toBe(next);
+    });
+  });
+  // @spec PLAY-062
+  it('shows the thumbs up and the rocket on its own time', () => {
+    const p = walking([messy]);
+    const thumbs = (x: number) => p.floor(s(x)).thumbs.map((t) => [t.place, t.reviewed, +t.seconds.toFixed(1)]);
+    expect(thumbs(17.9)).toEqual([]);
+    expect(thumbs(19)).toEqual([['intent-barrier', true, 1]]);
+    expect(thumbs(22.1)).toEqual([]);
+    expect(thumbs(56)).toEqual([['behavior-barrier', false, 1]]);
+    expect([62.9, 64, 80].map((x) => p.floor(s(x)).rocket)).toEqual([null, 1, null]);
+    p.pauseWalk(s(64));
+    expect(p.floor(s(500)).rocket).toBe(1);
+  });
+  // @spec PLAY-062
+  it('claims no approval the record does not hold', () => {
+    const p = walking([{ ...plain, waits: [] }]);
+    for (let x = 0; x < 80; x += 0.5) expect(p.floor(s(x)).thumbs).toEqual([]);
+    expect(p.floor(s(15)).walk!.stop).toMatchObject({ place: 'intent-barrier', stood: false, approval: null });
+  });
+  // @spec PLAY-062, PLAY-061
+  it('passes places the run never stood at', () => {
+    // approved before it was shown, and a project without the gate
+    const p = walking([{ ...plain, steps: plain.steps.filter((x) => x.step !== 'gate'), waits: [looked('change-order', 15, 15, true), plain.waits[1]!] }]);
+    expect(crateAt(p, 17)).toEqual(['change-order', 'working']);
+    expect(crateAt(p, 19)).toEqual(['change-order', '>', 'build']);
+    expect(p.floor(s(19)).thumbs).toMatchObject([{ place: 'intent-barrier', reviewed: true }]);
+    expect(p.floor(s(19)).needed).toEqual([]);
+    // the gate's stop lasts from 29 to 37
+    expect(p.floor(s(36.9)).walk!.stop).toMatchObject({ place: 'gate', stood: false });
+    expect(crateAt(p, 30)).toEqual(['build', '>', 'deploy-dev']);
+    expect(crateAt(p, 32)).toEqual(['deploy-dev', 'working']);
+  });
+  // @spec PLAY-062
+  it('shows no crate before the first place the run stood at', () => {
+    const p = walking([{ ...plain, steps: plain.steps.slice(1), startedAt: at(10) }]);
+    expect(p.floor(s(0)).walk!.stop).toMatchObject({ place: 'intake', stood: false });
+    expect(crateAt(p, 5)).toBeNull();
+    expect(crateAt(p, 9)).toEqual(['entrance', '>', 'change-order']);
+  });
+  // @spec PLAY-009, PLAY-062
+  it('needs a person while the crate waits for an approval', () => {
+    const p = walking([plain], {}, { approvals: ['change-order', 'preview'] });
+    expect(p.floor(s(17))).toMatchObject({ needed: ['intent-barrier'], people: ['intent-barrier', 'behavior-barrier'] });
+    expect(p.floor(s(19)).needed).toEqual([]);
+  });
+  // @spec PLAY-063
+  it('stands still while it is paused or the page is hidden', () => {
+    const p = walking([plain]);
+    p.pauseWalk(s(10));
+    expect(p.floor(s(300))).toMatchObject({ walk: { paused: true, stop: { number: 2 } } });
+    p.hidden(s(300));
+    p.shown(s(400));
+    expect(p.floor(s(500)).walk).toMatchObject({ paused: true, stop: { number: 2 } });
+    p.resumeWalk(s(500));
+    expect(p.floor(s(503.9)).walk!.stop!.number).toBe(2);
+    expect(p.floor(s(504.1)).walk!.stop!.number).toBe(3);
+    p.hidden(s(505));
+    p.shown(s(900));
+    expect(p.floor(s(900)).walk!.stop!.number).toBe(3);
+    expect(p.floor(s(908)).walk!.stop!.number).toBe(4);
+  });
+  // @spec PLAY-063
+  it('ends with the crate on the shelf and stays there until it is started again', () => {
+    const p = walking([shipped('old', -50), plain]);
+    expect(crateAt(p, 74)).toEqual(['to-shelf']);
+    expect(p.floor(s(5000))).toMatchObject({ mode: 'walk', walk: { stop: null }, crates: [{ run: { id: 'old' }, where: { kind: 'shelf', slot: 0 } }, { run: { id: 'a' }, where: { kind: 'shelf', slot: 1 } }] });
+    p.update(feed([plain, shipped('new', 900)], s(5000)), s(5000));
+    p.startWalk(s(5001));
+    expect(p.floor(s(5001)).walk).toMatchObject({ run: { id: 'new' }, stop: { number: 1 } });
+  });
+  // @spec PLAY-064, PLAY-045
+  it('gives back a live floor as it would have been', () => {
+    const [before, after] = [reached('build', { id: 'open' }), reached('gate', { id: 'open' })];
+    const plays = [false, true].map((walks) => {
+      const p = player();
+      p.update(feed([plain, before], now), now);
+      if (walks) p.startWalk(s(1));
+      p.update(feed([plain, after], s(5)), s(5));
+      if (walks) {
+        expect(p.floor(s(6)).mode).toBe('walk');
+        p.leaveWalk(s(6));
+      }
+      return [6, 7, 20].map((x) => p.floor(s(x)));
+    });
+    expect(plays[1]).toEqual(plays[0]);
+    expect(plays[1]![0]).toMatchObject({ mode: 'live', walk: null });
+  });
+  // @spec PLAY-064, PLAY-040
+  it('gives back a replay at the moment it had, paused if it was', () => {
+    for (const paused of [false, true]) {
+      const p = player();
+      p.update(feed([plain], now), now);
+      if (paused) p.pause(s(4));
+      const { moment } = p.floor(s(5)).replay!;
+      p.startWalk(s(5));
+      p.update(feed([plain], s(30)), s(30));
+      p.leaveWalk(s(60));
+      expect(p.floor(s(60)).replay).toMatchObject({ paused });
+      expect(p.floor(s(60)).replay!.moment).toBeCloseTo(moment, 5);
+      expect(p.floor(s(62)).replay!.moment).toBeCloseTo(moment + (paused ? 0 : 2), 5);
+    }
+  });
+  // @spec PLAY-065
+  it('says of each place whether the run stood there, how often it went back and what approval is recorded', () => {
+    const p = walking([messy]);
+    const stop = (place: string) => Array.from({ length: 90 }, (_, x) => p.floor(s(x)).walk!.stop).find((x) => x?.place === place);
+    expect(stop('build')).toMatchObject({ stood: true, sentBack: 0, approval: null });
+    expect(stop('gate')).toMatchObject({ stood: true, sentBack: 2, approval: null });
+    expect(stop('intent-barrier')).toMatchObject({ stood: true, sentBack: 0, approval: { reviewed: true } });
+    // It waited here once and did not pass, and was then approved before it was shown.
+    expect(stop('behavior-barrier')).toMatchObject({ stood: true, sentBack: 1, approval: { reviewed: false } });
+    expect(stop('preview')).toMatchObject({ stood: true, sentBack: 0, approval: null });
+  });
+  // @spec PLAY-066
+  it('changes place without a way in between when less motion is asked for', () => {
+    const p = walking([plain], { reducedMotion: true });
+    for (let x = 0; x < 80; x += 0.25) {
+      const f = p.floor(s(x));
+      expect(f.rocket).toBeNull();
+      expect(f.crates.every((c) => c.where.kind === 'at' || c.where.kind === 'shelf')).toBe(true);
+    }
+    expect(crateAt(p, 0)).toEqual(['intake', 'working']);
+    expect(crateAt(p, 18.1)).toEqual(['build', 'working']);
+    expect(p.floor(s(72.9)).walk!.stop!.number).toBe(10);
+  });
+});
+
 describe('truth', () => {
   // @spec PLAY-050, PLAY-051
   it("shows of the factory's runs only what their records say, and the same each time", () => {

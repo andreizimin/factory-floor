@@ -49,19 +49,29 @@ Prefix `PLAY`. Design: [playback-design.md](playback-design.md).
 
 ## Replay
 
-- [x] **PLAY-040**: While no run is open and, by the viewer's clock, no run has ended less than 60 seconds ago, no crate still travels to its end (PLAY-021, PLAY-025) and no thumbs up of the live floor stands (PLAY-034, PLAY-036, PLAY-037), the floor shall replay, from the start of the loop when it was live before, unless the viewer has chosen live.
+- [x] **PLAY-040**: While no run is open and, by the viewer's clock, no run has ended less than 60 seconds ago, no crate still travels to its end (PLAY-021, PLAY-025) and no thumbs up of the live floor stands (PLAY-034, PLAY-036, PLAY-037), the floor shall, unless the guided walk is on (PLAY-060), replay, from the start of the loop when it was live before, unless the viewer has chosen live.
 - [x] **PLAY-041**: The replay shall show the five runs that ended last, or all ended runs when there are fewer, one at a time from the one that ended first to the one that ended last, each through all its stays to the shelf or off the line, with a rocket for each attempt at `deploy-prod` that passed and a thumbs up for each approved attempt (PLAY-034); it shall then start again.
 - [x] **PLAY-042**: A stay in a replay shall last 1.35 seconds for each minute it really lasted, but at least 1.6 and at most 13 seconds.
 - [x] **PLAY-043**: While a run is replayed, the shelf shall hold the up to 15 runs with the outcome `shipped` that ended last before that run started.
 - [x] **PLAY-044**: While the floor replays, the viewer shall be able to pause it, go on with it, go to any moment of the whole loop, and set its speed to half, one, two or four times.
 - [x] **PLAY-052**: The runs of a replay shall stay the same until its loop ends, and the next loop shall take the runs that ended last by then.
-- [x] **PLAY-045**: When a run is open and the viewer has not chosen the replay, the floor shall be live.
+- [x] **PLAY-045**: When a run is open and the viewer has not chosen the replay, the floor shall be live, unless the guided walk is on (PLAY-060).
 - [x] **PLAY-046**: When the viewer chooses live or replay, or pauses a replay, goes on with it, goes to a moment of it or changes its speed, the floor shall stay with live or the replay until the viewer chooses the other or loads the page again.
 - [x] **PLAY-047**: While the viewer's system asks for reduced motion, a replay shall start paused, a crate shall be shown at each stay it would travel through but change place without a way in between, and no rocket shall be launched.
 - [x] **PLAY-048**: While no run has ended, there shall be no replay, and the viewer's choice of it shall change nothing; while there are no runs, the line and the shelf shall be empty.
 - [x] **PLAY-049**: While the made-up day is chosen, its files shall count as sent at the moment they are shown, and the floor shall change to the replay only when the viewer chooses it.
 
+## The guided walk
+
+- [x] **PLAY-060**: When the viewer starts the guided walk and a run has the outcome `shipped`, playback shall show the walk of the run with that outcome that ended last, and shall keep to that run as its record was at that moment, also when a later file changes it or no longer has it, but without its title once a file holds that back, until the walk is left or started anew. While the walk is on, the floor shall count as neither live nor in a replay and as known to be current, no other crate shall be on the line, and the shelf shall hold what PLAY-043 names for that run.
+- [x] **PLAY-061**: The walk shall stop once at each of the ten places, in the order of PLAY-001: for eight seconds at the two barriers, at `deploy-prod`, and at each place from which the run went back to an earlier one or where it has no stay, and for seven at any other.
+- [x] **PLAY-062**: In the walk the crate shall go once, in the order of PLAY-001, through the places where the run has a stay, leaving out every return and every failed, asking or stopped state: in the state `waiting` at a barrier and `working` at a machine. It shall come in on the way to the first of them when the stop there begins, and not be shown before. It shall leave each of them for the next when the stop after it begins; but where it stands at a barrier or `deploy-prod`, or such a stop lies between the two places, four seconds after the first of these stops began. Each way shall take two seconds, and a crate that arrives before the stop at its new place begins shall wait there. Four seconds after a stop at a barrier began, the thumbs up of PLAY-034 shall appear there if the run has an approved attempt (PLAY-018) with that place, and otherwise none; when the crate leaves `deploy-prod`, the rocket of PLAY-027 shall be launched. Both shall run on the walk's own time.
+- [x] **PLAY-063**: The walk shall stand still while the viewer has paused it and while the page is hidden. After its last stop the crate shall go to the shelf, and the walk shall stay at its end until the viewer leaves it or starts it again.
+- [x] **PLAY-064**: When the viewer leaves the walk, the floor shall be live or replay as it would be without the walk, with every crate of a live floor where it would have been, and a replay shall go on from the moment it had when the walk began.
+- [x] **PLAY-065**: For each stop playback shall say whether the run has a stay there, in any attempt, how often the run went from there to an earlier place, and which approval is recorded there: that of the run's last approved attempt with that place (PLAY-018), with whether Andrei reviewed the change, or none.
+- [x] **PLAY-066**: While the viewer's system asks for reduced motion, the crate shall be at the next place of the walk from the moment at which it would otherwise have left the one before, no rocket shall be launched, and the stops shall last as long as otherwise.
+
 ## Truth
 
-- [x] **PLAY-050**: Playback shall give a crate no place, state or movement that does not follow from the run's record in a file, other than its way between two places.
+- [x] **PLAY-050**: Playback shall give a crate no place, state or movement that does not follow from the run's record in a file, other than its way between two places and, in the guided walk, what PLAY-062 leaves out.
 - [x] **PLAY-051**: The same runs, the same earlier state and the same time shall always give the same places, states and movements.

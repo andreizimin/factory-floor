@@ -6,7 +6,7 @@ import type { Outcome, Run } from '../feed/format';
 import { Playback, type Where } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
 import { Board, type Actions } from './board';
-import { entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, whereabouts } from './words';
+import { entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, WALK, whereabouts } from './words';
 
 const live = (runs: Run[], now: number, over: Partial<FeedView> = {}) => {
   const p = new Playback({ reducedMotion: false });
@@ -204,6 +204,16 @@ describe('how things stand', () => {
     expect(chosen).toEqual({ text: 'Replay. A run is in progress now', toLive: true });
     expect(say(old).toLive).toBe(false);
   });
+  // @spec BOARD-030, BOARD-031, BOARD-033
+  it('is told for the guided walk, unless something is wrong', () => {
+    const { p } = live([shipped('ZZF-1', 80), reached('build', { id: 'open' })], ms(95));
+    p.choose('replay', ms(95));
+    p.startWalk(ms(95));
+    const told = (state: FeedView['state']) => standing(feed([shipped('ZZF-1', 80)], ms(95), { state }), p.floor(ms(95)), ms(95), { zone: 'UTC' });
+    expect(told('current')).toEqual({ text: 'Guided walk. This is how ZZF-1 went through the factory.', toLive: false });
+    expect(told('unreachable')).toEqual({ text: 'Cannot reach the factory. This is how things stood at 13:35.', toLive: false });
+    expect(told('not-understood').text).toMatch(/^The factory sent something this page does not understand/);
+  });
   // @spec BOARD-035
   it("gives times in the viewer's zone, with the date when it is not today", () => {
     const { f, floor } = live([reached('gate')], ms(45));
@@ -223,7 +233,7 @@ describe('the board', () => {
   const make = (madeUpDay = false, stage: string | null = null) => {
     document.body.innerHTML = '<div id="page"></div>';
     root = document.querySelector('#page')!;
-    actions = { choose: vi.fn(), pause: vi.fn(), resume: vi.fn(), seek: vi.fn(), speed: vi.fn(), seekRun: vi.fn(), madeUpDay: vi.fn() };
+    actions = { choose: vi.fn(), pause: vi.fn(), resume: vi.fn(), seek: vi.fn(), speed: vi.fn(), seekRun: vi.fn(), madeUpDay: vi.fn(), startWalk: vi.fn(), pauseWalk: vi.fn(), resumeWalk: vi.fn(), leaveWalk: vi.fn() };
     board = new Board(root, { actions: actions as unknown as Actions, madeUpDay, stage, small: () => small, color: () => 'rgb(1, 2, 3)' });
   };
   beforeEach(() => {
@@ -619,6 +629,231 @@ describe('the board', () => {
     watch(q, late, back, 6);
     expect(said).toEqual(['s2, Approve the plan: Approved. s2, Approve the result: Approved.']);
   });
+  describe('the guided walk', () => {
+    const start = ms(200);
+    let p: Playback;
+    let f: FeedView;
+    let time = 0;
+    const draw = () => board.show(f, p.floor(time), time);
+    /** The page as `main.ts` wires it, on a clock of the test's own. */
+    const page = (runs: Run[], over: Partial<FeedView> = {}, madeUpDay = false) => {
+      make(madeUpDay);
+      time = start;
+      ({ p, f } = live(runs, time, over));
+      const act = (what: () => void) => () => (what(), draw());
+      actions.startWalk.mockImplementation(act(() => p.startWalk(time)));
+      actions.pauseWalk.mockImplementation(act(() => p.pauseWalk(time)));
+      actions.resumeWalk.mockImplementation(act(() => p.resumeWalk(time)));
+      actions.leaveWalk.mockImplementation(act(() => p.leaveWalk(time)));
+      draw();
+    };
+    const later = (seconds: number) => {
+      time = start + seconds * 1000;
+      draw();
+    };
+    const send = (runs: Run[]) => {
+      f = feed(runs, time);
+      p.update(f, time);
+      draw();
+    };
+    const invitation = () => root.querySelector('.invitation');
+    const seen = () => [...panel()!.querySelectorAll('p, h2, h3')].filter(visible).map((e) => e.textContent);
+    const spoken = () => root.querySelector('[aria-live]')!.textContent;
+    const one = shipped('ZZF-1', 80, { title: '[app] [Feature] A better list', project: 'garden' });
+
+    // @spec BOARD-070, BOARD-071
+    it('is offered where a run has shipped, and not otherwise', () => {
+      page([reached('build', { id: 'b' }), ended('rejected')]);
+      expect([visible(invitation()), button(/^Guided walk$/)]).toEqual([false, undefined]);
+      send([one]);
+      expect(visible(invitation())).toBe(true);
+      expect(invitation()!.textContent).toContain("New here? Follow one request for Andrei's projects through the factory, in about a minute.");
+      button(/^Guided walk$/)!.click();
+      expect(actions.startWalk).toHaveBeenCalledTimes(1);
+      expect(button(/^Guided walk$/)).toBeUndefined();
+    });
+    // @spec BOARD-070, BOARD-076
+    it('has an invitation that goes away for good', () => {
+      page([one], {}, true);
+      button(/^Not now$/)!.focus();
+      button(/^Not now$/)!.click();
+      expect(visible(invitation())).toBe(false);
+      expect(document.activeElement).toBe(button(/^Guided walk$/));
+      button(/^Busy day$/)!.click();
+      draw();
+      expect(visible(invitation())).toBe(false);
+
+      page([one]);
+      button(/^Start the walk$/)!.click();
+      button(/^Leave the walk$/)!.click();
+      expect(visible(invitation())).toBe(false);
+    });
+    // @spec BOARD-071
+    it('lets go and closes everything when it starts', () => {
+      page([one]);
+      button(/^Steps$/)!.click();
+      board.chooseStep('gate');
+      button(/^How it works$/)!.click();
+      button(/^Guided walk$/)!.click();
+      expect([board.step, board.chosen, visible(root.querySelector('nav')), visible(root.querySelector('.how'))]).toEqual([null, null, false, false]);
+      button(/^Leave the walk$/)!.click();
+      expect([visible(root.querySelector('nav')), panel()]).toEqual([false, undefined]);
+    });
+    // @spec BOARD-072, BOARD-001, BOARD-002, BOARD-003, BOARD-005, BOARD-007, BOARD-034, BOARD-060
+    it('has the page to itself', () => {
+      page([one], {}, true);
+      button(/^Busy day$/)!.click();
+      board.cannotDraw();
+      p.choose('replay', time);
+      draw();
+      button(/^Start the walk$/)!.click();
+      expect([...root.querySelectorAll('button')].filter(visible).map((b) => b.textContent)).toEqual(['Pause', 'Leave the walk']);
+      expect([...root.querySelectorAll('header p, input, .list')].filter(visible)).toEqual([]);
+      expect(visible(root.querySelector('h1'))).toBe(true);
+      expect([...root.querySelectorAll('footer p:not(.standing), .standing > *')].filter(visible).map((e) => e.textContent)).toEqual(['Guided walk. This is how ZZF-1 went through the factory.', 'This browser cannot draw the floor. The list has the same information.', 'Everything shown is made up.']);
+      button(/^Leave the walk$/)!.click();
+      for (const name of [/^How it works$/, /^Busy day$/, /^Steps$/, /^Guided walk$/, /^Live$/, /^Replay$/, /^Pause$/]) expect(button(name)).toBeDefined();
+      expect([...root.querySelectorAll('header .title p, input, .list')].every(visible)).toBe(true);
+    });
+    // @spec BOARD-073
+    it('says at each stop what happens there and why', () => {
+      page([one], { approvals: ['change-order'] });
+      button(/^Start the walk$/)!.click();
+      expect(seen()).toEqual(['ZZF-1, garden', 'Stop 1 of 10', 'A better list', 'Intake', WALK.intake]);
+      later(15);
+      expect(seen()).toEqual(['ZZF-1, garden', 'Stop 3 of 10', 'A better list', 'Approve the plan', 'A person decides here', WALK['intent-barrier'], 'Andrei approved this one.']);
+      later(23);
+      expect(seen()).toEqual(['ZZF-1, garden', 'Stop 4 of 10', 'A better list', 'Build', WALK.build]);
+      send([{ ...one, title: null }]);
+      expect(seen()).toContain('Title not public yet');
+      expect(Object.keys(WALK)).toEqual([...PLACES]);
+      for (const line of Object.values<string>(WALK)) expect(line.split(' ').length).toBeLessThanOrEqual(22);
+    });
+    // @spec BOARD-073
+    it('says what happened to the ticket at a stop, and claims nothing that is not recorded', () => {
+      /** The words under the line for each stop. */
+      const facts = (run: Run) => {
+        page([run]);
+        button(/^Start the walk$/)!.click();
+        const found: Record<string, string[]> = {};
+        for (let s = 0; s < 90; s++) {
+          later(s);
+          const { stop } = p.floor(time).walk!;
+          if (stop) found[stop.place] = seen().slice(seen().indexOf(WALK[stop.place]) + 1) as string[];
+        }
+        return found;
+      };
+      const base = shipped('a', 80);
+      const back = (n: number) => Array.from({ length: n }, (_, i) => [attempt('build', 20 + i, 20.4 + i), attempt('gate', 20.4 + i, 20.8 + i, false)]).flat();
+      const sent = (n: number) => facts({ ...base, steps: [...base.steps.slice(0, 2), ...back(n), ...base.steps.slice(2)] })['gate'];
+      expect([sent(1), sent(2), sent(3)]).toEqual([['This ticket was sent back from here once.'], ['This ticket was sent back from here twice.'], ['This ticket was sent back from here 3 times.']]);
+      const said = (...waits: Run['waits']) => facts({ ...base, waits })['intent-barrier'];
+      expect(said(looked('change-order', 14, 20, true))).toEqual(['Andrei reviewed and approved this one.']);
+      expect(said(looked('change-order', 14, 20, false))).toEqual(['Andrei approved this one without looking.']);
+      expect(said(looked('change-order', 14, 14, true))).toEqual(['Andrei had already approved this one, so it did not wait here.']);
+      expect(said()).toEqual(['This ticket did not stop here.']);
+      // it waited once, and was then approved before it was shown
+      expect(said(wait('approval', 'change-order', 12, 13), looked('change-order', 15, 15, true))).toEqual(['Andrei reviewed and approved this one.']);
+    });
+    // @spec BOARD-074
+    it('pauses, goes on and is left', () => {
+      page([one]);
+      button(/^Start the walk$/)!.click();
+      button(/^Pause$/)!.click();
+      later(60);
+      expect(seen()).toContain('Stop 1 of 10');
+      button(/^Go on$/)!.click();
+      later(68);
+      expect(seen()).toContain('Stop 2 of 10');
+      escape();
+      expect(actions.leaveWalk).toHaveBeenCalledTimes(1);
+      expect([panel(), visible(root.querySelector('.list'))]).toEqual([undefined, true]);
+    });
+    // @spec BOARD-074, BOARD-076
+    it('is left for what is clicked in the scene', () => {
+      page([one, reached('build', { id: 'b' })]);
+      button(/^Start the walk$/)!.click();
+      board.chooseRun('ZZF-1');
+      expect([p.floor(time).walk, board.chosen, panel()!.getAttribute('aria-label')]).toEqual([null, 'ZZF-1', 'The chosen ticket']);
+      expect(visible(document.activeElement)).toBe(true);
+      expect(document.activeElement).toBe(entry('ZZF-1'));
+      button(/^Guided walk$/)!.click();
+      board.chooseStep('gate');
+      expect([p.floor(time).walk, board.chosen, board.step]).toEqual([null, null, 'gate']);
+      expect(document.activeElement).toBe(panel());
+      // a replay behind the walk goes to the chosen run
+      escape();
+      p.choose('replay', time);
+      draw();
+      button(/^Guided walk$/)!.click();
+      board.chooseRun('ZZF-1');
+      expect(actions.seekRun).toHaveBeenLastCalledWith('ZZF-1');
+      // a run that the page no longer has cannot be chosen
+      button(/^Guided walk$/)!.click();
+      send([shipped('other', 90)]);
+      board.chooseRun('ZZF-1');
+      draw();
+      expect([p.floor(time).walk, board.chosen, visible(document.activeElement)]).toEqual([null, null, true]);
+    });
+    // @spec BOARD-075
+    it('says at its end that the ticket went live, how long it took, and offers to start again', () => {
+      page([one]);
+      button(/^Start the walk$/)!.click();
+      later(80);
+      expect(seen()).toEqual(['ZZF-1, garden', 'A better list', 'That is the whole line. This ticket went live.', 'It took 1 h 20 min from start to end.']);
+      expect(button(/^Leave the walk$/)).toBeDefined();
+      button(/^Start again$/)!.click();
+      expect(seen()).toContain('Stop 1 of 10');
+    });
+    // @spec BOARD-076
+    it('keeps the focus on one button through the walk and gives it back after', () => {
+      page([one]);
+      button(/^Start the walk$/)!.focus();
+      button(/^Start the walk$/)!.click();
+      const play = button(/^Pause$/)!;
+      expect(document.activeElement).toBe(play);
+      later(80);
+      expect([document.activeElement === play, play.textContent]).toEqual([true, 'Start again']);
+      play.click();
+      expect([document.activeElement === play, play.textContent]).toEqual([true, 'Pause']);
+      button(/^Leave the walk$/)!.focus();
+      button(/^Leave the walk$/)!.click();
+      expect(document.activeElement).toBe(button(/^Guided walk$/));
+    });
+    // @spec BOARD-077
+    it('tells a screen reader of each stop once', () => {
+      page([one, reached('build', { id: 'b' })]);
+      const said: string[] = [];
+      const listen = () => spoken() !== said.at(-1) && said.push(spoken()!);
+      button(/^Start the walk$/)!.click();
+      listen();
+      root.querySelector('[aria-live]')!.textContent = 'not again';
+      later(3);
+      button(/^Pause$/)!.click();
+      button(/^Go on$/)!.click();
+      send([one, reached('gate', { id: 'b' })]);
+      expect(spoken()).toBe('not again');
+      for (let s = 7; s < 85; s++) later(s), listen();
+      expect(said).toHaveLength(11);
+      expect(said[2]).toBe(`ZZF-1, garden. Stop 3 of 10. A better list. Approve the plan. ${WALK['intent-barrier']} Andrei approved this one.`);
+      expect(said.at(-1)).toMatch(/That is the whole line\. This ticket went live\. It took 1 h 20 min/);
+      // what moved meanwhile is not told afterwards
+      button(/^Leave the walk$/)!.click();
+      later(90);
+      expect(spoken()).toBe(said.at(-1));
+    });
+    // @spec BOARD-078
+    it('begins each stop at the top of its panel', () => {
+      page([one]);
+      button(/^Start the walk$/)!.click();
+      panel()!.scrollTop = 40;
+      later(3);
+      expect(panel()!.scrollTop).toBe(40);
+      later(8);
+      expect(panel()!.scrollTop).toBe(0);
+    });
+  });
+
   // @spec BOARD-044
   it('shows text from the data as text', () => {
     const bad = '<img src=x onerror=alert(1)>';

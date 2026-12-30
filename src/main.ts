@@ -54,6 +54,10 @@ const board = new Board(byId('page'), {
     seek: (moment) => act(() => playback.seek(moment, Date.now())),
     speed: (speed) => act(() => playback.speed(speed, Date.now())),
     seekRun: (id) => playback.seekRun(id, Date.now()),
+    startWalk: () => act(() => playback.startWalk(Date.now())),
+    pauseWalk: () => act(() => playback.pauseWalk(Date.now())),
+    resumeWalk: () => act(() => playback.resumeWalk(Date.now())),
+    leaveWalk: () => act(() => playback.leaveWalk(Date.now())),
     madeUpDay: (on) => {
       if (madeUpDay) act(() => begin(on ? madeUpDay.askMadeUpDay(Date.now) : askFactory, on));
     },
@@ -76,6 +80,7 @@ const scene = Scene.start(byId('view'), byId('names'), {
   chooseRun: (id) => board.chooseRun(id),
   chooseStep: (place) => board.chooseStep(place),
   cannotDraw: () => board.cannotDraw(),
+  buttons: () => board.overPicture,
   // On a tall screen an open panel stands under the picture, not beside it.
   // @spec SCENE-025, SCENE-038
   covered: () => {

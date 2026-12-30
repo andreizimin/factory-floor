@@ -34,6 +34,14 @@ Only people look like people on the floor; everything else is plainly a machine.
 
 Most of the time no run is open. The floor then replays recent runs from the same file, with long waits shortened, and says that it is a replay. When a run opens, the floor goes back to showing what is happening now.
 
+### A walk for a first-time visitor
+
+A visitor can take a guided walk of a little over a minute. It follows the real ticket that shipped last from one end of the line to the other. At each of the ten places the camera stops, and a panel says in a line what happens there and why, where a person decides, and what happened to this ticket there.
+
+The walk is a shortened telling. It passes each place once and says in words where the ticket was sent back. It claims nothing about the ticket that the record does not hold.
+
+The page offers the walk each time it opens, because it remembers no one. The visitor can pause it, leave it at any point and start it again.
+
 ### The same in words
 
 A list beside the picture names each ticket and says in a few words where it is. Choosing a ticket follows its crate and shows its steps and how long each took. The list carries everything the picture says, so the page can also be used without seeing the picture or on a device that cannot draw it.
@@ -83,9 +91,9 @@ Five components, each a leaf design under `docs/intent/`:
 | Component | Prefix | Owns |
 |---|---|---|
 | `feed` | FEED | Fetching the public file, checking that it can be used, and what the page does when it is late, missing or in a format it does not know. |
-| `playback` | PLAY | What the floor shows at any moment: where each run is, how it gets from one step to the next, and when and how past runs are replayed. |
+| `playback` | PLAY | What the floor shows at any moment: where each run is, how it gets from one step to the next, when and how past runs are replayed, and the guided walk. |
 | `scene` | SCENE | The 3D picture: the line, the machines, the crates, the light and the camera. |
-| `board` | BOARD | The page around the picture: the list of tickets, a ticket's panel, the list of steps, a step's panel, the replay's controls and all wording. |
+| `board` | BOARD | The page around the picture: the list of tickets, a ticket's panel, the list of steps, a step's panel, the replay's controls, the guided walk's invitation and panel, and all wording. |
 | `hosting` | HOST | The AWS setup of the page, where the factory puts the file, and what the factory's access may do. |
 
 `playback` knows nothing of 3D. It turns runs and a moment into positions and states, which `scene` draws and `board` puts into words, so that the two cannot disagree.

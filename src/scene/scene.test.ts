@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { feed, ms, reached, run } from '../testing/runs';
+import { feed, ms, reached, run, shipped } from '../testing/runs';
 import { Playback, type Crate, type Floor, type Where } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
-import { AMBER, Colors, crateLook, distanceFor, personLook, placeLook, positionOf, RED, rocketLook, thumbHeight, thumbLook } from './look';
+import { AMBER, Colors, crateLook, distanceFor, paceOf, personLook, placeLook, positionOf, RED, rocketLook, thumbHeight, thumbLook } from './look';
 import { buildMachine } from './machines';
 import { PersonModel, ThumbModel } from './people';
 import { Scene as Stage } from 'three';
@@ -12,7 +12,7 @@ import { EFFECTS, Smooth } from './smooth';
 const crate = (where: Where, over = {}): Crate => ({ run: run(over), where, arrived: true });
 const at = (place: Place, state: 'working' | 'waiting' | 'asking' | 'stopped' | 'failed' = 'working', queue = 0): Where => ({ kind: 'at', place, state, queue });
 const way = (from: Place, to: Place, progress: number, back = false, afterFailure = false): Where => ({ kind: 'way', from, to, progress, back, afterFailure });
-const floor = (crates: Crate[], current = true): Floor => ({ mode: 'live', chosenByViewer: false, current, until: 0, openRuns: crates.length, crates, rocket: null, people: [], needed: [], thumbs: [], replay: null });
+const floor = (crates: Crate[], current = true): Floor => ({ mode: 'live', chosenByViewer: false, current, until: 0, openRuns: crates.length, crates, rocket: null, people: [], needed: [], thumbs: [], replay: null, walk: null });
 const look = (where: Where, over = {}, reducedMotion = false) => crateLook(crate(where, over), { color: '#3388aa', reducedMotion });
 
 describe('the line', () => {
@@ -41,6 +41,22 @@ describe('the line', () => {
     const f = p.floor(ms(99));
     expect(PLACES.filter((x) => placeLook(x, f).moving)).toEqual(['gate']);
     expect(PLACES.filter((x) => placeLook(x, f).barrierDown)).toEqual(['behavior-barrier']);
+  });
+  // Pins playback § The guided walk and § Replay: the floors are playback's own.
+  // @spec SCENE-003, SCENE-039
+  it('lets the machines stand still while a walk or a replay is paused or the floor is not current', () => {
+    const p = new Playback({ reducedMotion: false });
+    p.update(feed([shipped('a', 80)], ms(999)), ms(999));
+    expect(paceOf(p.floor(ms(999)))).toBe(1);
+    p.speed(4, ms(999));
+    expect(paceOf(p.floor(ms(999)))).toBe(2);
+    p.pause(ms(999));
+    expect(paceOf(p.floor(ms(999)))).toBe(0);
+    p.startWalk(ms(999));
+    expect(paceOf(p.floor(ms(999) + 3000))).toBe(1);
+    p.pauseWalk(ms(999) + 3000);
+    expect(paceOf(p.floor(ms(999) + 4000))).toBe(0);
+    expect([true, false].map((current) => paceOf(floor([], current)))).toEqual([1, 0]);
   });
   // @spec SCENE-004
   it('lowers and lights a barrier while a crate waits there', () => {
