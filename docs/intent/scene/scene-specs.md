@@ -28,7 +28,7 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 
 - [x] **SCENE-020**: Each place shall have its name below it, and each crate on the line its ticket's identifier above it.
 - [x] **SCENE-021**: No two names in the scene shall overlap.
-- [x] **SCENE-022**: If there is no room for every name, then the scene shall show those of crates first, then those of places where a crate is, then the others.
+- [x] **SCENE-022**: If there is no room for every name, then the scene shall show that of the chosen step first, then those of crates, then those of places where a crate is, then the others; and while a step is chosen, the scene shall not show another place's name where it would stand on that step's machine or barrier or within 48 pixels above it.
 
 ## The camera
 

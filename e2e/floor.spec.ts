@@ -75,6 +75,9 @@ const expectShown = async (page: Page, place: Place) => {
   await expect(name).toBeVisible();
   expectInside(`${place}'s name`, await name.evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect), free);
   expect(Math.abs((step.left + step.right) / 2 - (free.left + free.right) / 2)).toBeLessThan((free.right - free.left) * 0.15);
+  // no other place's name stands on the machine or just above it, as if it were the machine's
+  const others = await page.locator(`[data-place]:not([data-place="${place}"]):visible`).evaluateAll((es) => es.map((e) => ({ name: e.textContent, ...(e.getBoundingClientRect().toJSON() as DOMRect) })));
+  expect([place, others.filter((o) => o.right > step.left + 1 && o.left < step.right - 1 && o.bottom > step.top - 47 && o.top < step.bottom - 1).map((o) => o.name)]).toEqual([place, []]);
 };
 const angle = ({ camera: c, target: t }: View) => Math.atan2(c.x - t.x, c.z - t.z);
 const no3d = (page: Page) => page.addInitScript(() => {
@@ -191,7 +194,7 @@ test("a click on a place's name chooses that step", async ({ page }) => {
 });
 
 // Pins playback's order of the places, and what board and scene say of a chosen step, against each other.
-// @spec BOARD-060, BOARD-061, BOARD-064, SCENE-033, SCENE-037, SCENE-038
+// @spec BOARD-060, BOARD-061, BOARD-064, SCENE-022, SCENE-033, SCENE-037, SCENE-038
 for (const half of [PLACES.slice(0, 5), PLACES.slice(5)]) {
   test(`each step picked from the list is shown whole, and letting go shows the line again: ${half[0]} to ${half[4]}`, async ({ page, isMobile }) => {
     // still wide enough for the list beside a panel, and drawn faster where there is no graphics chip
@@ -367,14 +370,15 @@ test('on a phone held sideways a step has room', async ({ page, factory, isMobil
   await jump(page);
   factory.send(several.slice(0, 2)); // nothing to replay, which takes a line of its own
   await open(page);
-  const room = async (what: string) => {
+  // the page measures itself anew a moment after the window has changed
+  const room = (what: string) => expect(async () => {
     const { free, scrolls } = await page.evaluate(() => {
       const panel = document.querySelector('aside.step')!;
       const [header, footer] = [document.querySelector('header')!, document.querySelector('footer')!].map((e) => e.getBoundingClientRect());
       return { free: (footer!.top - header!.bottom) / innerHeight, scrolls: panel.scrollHeight > panel.clientHeight };
     });
     expect([what, free >= 0.4, scrolls]).toEqual([what, true, false]);
-  };
+  }).toPass({ timeout: 10_000 });
   const longest = PLACES.reduce((a, b) => (HOW[a].length >= HOW[b].length ? a : b));
   for (const [width, height] of [[640, 340], [740, 360], [932, 430]] as const) {
     await page.setViewportSize({ width, height });
@@ -401,6 +405,57 @@ test('on a phone held sideways a step has room', async ({ page, factory, isMobil
   await room('a replay of the made-up day');
   await expect(page.getByRole('slider')).toBeHidden();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('slider')).toBeVisible();
+});
+// @spec BOARD-001, BOARD-002, BOARD-067
+test('on a phone held upright a step has room', async ({ page, factory, isMobile }) => {
+  test.skip(isMobile, 'the sizes are the same on both');
+  await jump(page);
+  factory.send(several.slice(0, 2)); // nothing to replay, which takes a line of its own
+  await open(page);
+  const free = () => page.evaluate(() => {
+    const [header, panel, footer] = ['header', 'aside.step', 'footer'].map((s) => document.querySelector(s)!.getBoundingClientRect());
+    return (Math.min(panel!.top, footer!.top) - header!.bottom) / innerHeight;
+  });
+  const longest = PLACES.reduce((a, b) => (HOW[a].length >= HOW[b].length ? a : b));
+  const sizes = [[360, 550], [390, 664], [700, 900]] as const;
+  const room = async (what: string) => {
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      // the page measures itself anew a moment after the window has changed
+      await expect(async () => expect([what, width, await free() >= 0.3]).toEqual([what, width, true])).toPass({ timeout: 10_000 });
+    }
+  };
+  await page.setViewportSize({ width: 360, height: 550 });
+  const sentence = page.getByText("Requests for Andrei's apps ride this line");
+  await expect(sentence).toBeVisible();
+  await stepsButton(page).click();
+  await expect(entry(page, 'a')).toBeHidden();
+  await stepItem(page, longest).click();
+  await expect(entry(page, 'a')).toBeHidden();
+  await expect(sentence).toBeHidden();
+  await expect(page.getByText('Nothing to replay yet', { exact: true })).toBeVisible();
+  await room('live');
+  // the longest line of BOARD-030, measured at once, before the page puts its present words back
+  await page.setViewportSize({ width: 360, height: 550 });
+  await page.waitForTimeout(300);
+  expect(await page.locator('.standing span').evaluate(async (e) => {
+    e.textContent = 'The factory sent something this page does not understand. This is how things stood at 28 December, 10:45 PM.';
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const [header, panel] = ['header', 'aside.step'].map((s) => document.querySelector(s)!.getBoundingClientRect());
+    return (panel!.top - header!.bottom) / innerHeight;
+  })).toBeGreaterThanOrEqual(0.3);
+  await page.getByRole('button', { name: 'Busy day' }).click();
+  await room('the made-up day');
+  await page.getByRole('button', { name: 'Replay', exact: true }).click();
+  await room('a replay of the made-up day');
+  await expect(page.getByRole('slider')).toBeHidden();
+  await stepPanel(page).getByRole('button', { name: 'Close the step' }).click();
+  await expect(page.getByRole('slider')).toBeVisible();
+  await expect(sentence).toBeVisible();
+  // a wider screen keeps them
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await pick(page, 'gate');
   await expect(page.getByRole('slider')).toBeVisible();
 });
 

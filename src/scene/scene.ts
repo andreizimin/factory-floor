@@ -23,6 +23,8 @@ const FROM = new T.Vector3(-0.13, 0.74, 0.95).normalize();
 const CLICK = 6;
 /** Between a chosen step's machine and what stands around the free part of the screen, in pixels. */
 const MARGIN = 10;
+/** Above a chosen step's machine, where another place's name would still seem to be the machine's, in pixels. */
+const ABOVE = 48;
 /** How near and how far the camera itself goes. */
 const [NEAR, FAR] = [9, 92];
 
@@ -324,7 +326,20 @@ export class Scene {
     return { x: ((p.x + 1) / 2) * this.size.width, y: ((1 - p.y) / 2) * this.size.height, front: p.z < 1 };
   }
 
-  // @spec SCENE-020
+  /** What a step's machine or barrier takes of the screen. */
+  private boxOf(place: Place): { left: number; right: number; top: number; bottom: number } {
+    const at = corners(this.machines.get(place)!.room).map((p) => this.onScreen(p));
+    const [xs, ys] = [at.map((p) => p.x), at.map((p) => p.y)];
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+  }
+  /** Whether a place's name would stand on or just above the chosen machine, as if it were that machine's. */
+  private wouldLabel(place: Place, box: { left: number; right: number; top: number; bottom: number }): boolean {
+    const { x, y } = this.onScreen(nameAt(place));
+    const { width, height } = this.labels.get(place)!;
+    return x + width / 2 > box.left && x - width / 2 < box.right && y + height > box.top - ABOVE && y < box.bottom;
+  }
+
+  // @spec SCENE-020, SCENE-022
   private showNames(floor: Floor, looks: Map<string, CrateLook>): void {
     const { top, bottom } = this.hooks.covered();
     const names: Name[] = [];
@@ -336,6 +351,7 @@ export class Scene {
     // the chosen step is shown with its name, so that name has its room before the others
     const { step } = this.chosen;
     if (step) add(step, 'crate', nameAt(step), false);
+    const own = step && this.boxOf(step);
     for (const c of floor.crates) {
       const look = looks.get(c.run.id)!;
       if (c.where.kind === 'shelf' || !look.visible) continue;
@@ -344,6 +360,7 @@ export class Scene {
     }
     for (const p of PLACES) {
       if (p === step) continue;
+      if (own && this.wouldLabel(p, own)) continue;
       const busy = floor.crates.some((c) => c.where.kind === 'at' && c.where.place === p);
       add(p, busy ? 'busy-place' : 'place', nameAt(p), false);
     }
@@ -399,10 +416,8 @@ export class Scene {
       const { x, y } = this.onScreen(v);
       return { x, y };
     };
-    const box = this.chosen.step && corners(this.machines.get(this.chosen.step)!.room).map(screen);
-    const [xs, ys] = [(box || []).map((p) => p.x), (box || []).map((p) => p.y)];
     return {
-      chosenStep: box && { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) },
+      chosenStep: this.chosen.step && this.boxOf(this.chosen.step),
       places: Object.fromEntries([...this.machines.keys()].map((p) => [p, screen(new T.Vector3().copy(positionOf(p)))])),
       crates: Object.fromEntries([...this.crates].map(([id, c]) => [id, { ...screen(c.group.position), texts: c.texts }])),
       camera: round(this.camera.position), target: round(this.orbit.target), frames: this.frames,

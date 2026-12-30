@@ -19,7 +19,7 @@ The sentence for visitors: "Requests for Andrei's apps ride this line from an id
 
 A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name in the scene chooses that step, which shows its sentence alone.
 
-A low screen, such as a phone held sideways, has almost no room between what stands above the scene and what stands below it. While the list of steps is open or a step is chosen there, the sentence for visitors, the tickets and a replay's controls make way, and they come back afterwards. Without 3D they stay, because no picture needs the room.
+A phone, held upright or sideways, has little room between what stands above the scene and what stands below it. The page takes a screen for one when it is less than 30 rem high or less than 44 rem wide; a tablet, where the list of steps also makes way for a panel, has room for both the step and the tickets. While the list of steps is open or a step is chosen there, the sentence for visitors, the tickets and a replay's controls make way, and they come back afterwards. Without 3D they stay, because no picture needs the room.
 
 On every address other than production, a marker beside the title names the stage, such as "ZZF-110", so that several tickets open side by side can be told apart. There is also a switch to the made-up day there. While it is on, the page says that everything shown is made up.
 
@@ -70,7 +70,7 @@ Choosing a step in the list, or its name in the scene, takes the camera to it, m
 
 Closing the panel or pressing Escape lets the step go. Choosing it again does not: it brings the camera back to it, for a viewer who has turned away.
 
-A wide screen has room for the list, the picture and a panel side by side, so the list stays open until the viewer hides it. On a screen that is taller than wide or narrower than 64 rem there is no such room. There the list lies over whatever is on the screen and makes way as soon as anything is chosen or "How it works" opens. The page has one rule for which screens these are, and the board, the styles and the camera all go by it. A step's panel stands where a ticket's does.
+A wide screen has room for the list, the picture and a panel side by side, so the list stays open until the viewer hides it. On a screen that is taller than wide or narrower than 64 rem there is no such room. There the list lies over whatever is on the screen and makes way as soon as anything is chosen or "How it works" opens. The page has one rule for when the list makes way, and the board, the styles and the camera all go by it. A step's panel stands where a ticket's does.
 
 Escape closes one thing at a time, from the top: "How it works", a list that lies over a panel, the chosen step or run, the list.
 
