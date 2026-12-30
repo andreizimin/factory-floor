@@ -21,11 +21,23 @@ The belt runs from left to right along the back, turns at the right end and come
 | Build | Two robot arms | They weld, with sparks |
 | Gate | A scanner arch over the belt | A sheet of light sweeps the crate, and red light when the gate fails |
 | Deploy to dev | A glass dome with a mast | Rings leave the mast |
-| Preview | A large screen with three small reviewers | The reviewers look about |
+| Preview | A large screen with three small robots, the reviewers | The robots look about |
 | Deploy to prod | A rocket on its pad | It steams, and leaves when the deploy has passed |
 | Check and record | A stamp | It stamps |
 
 A machine moves only while a crate at it is being worked on, and stands still when the page has lost the factory and cannot know. A crate that goes back from the gate to the build rides the coral rail that joins them. From anywhere else it is carried back in an arc above the line.
+
+## People
+
+A figure of a person stands wherever a person is involved, and nothing else has a human form. It has a head with hair, a blue jacket, two arms and two legs, and stands on a round light mat. The reviewers at Preview are boxes on wheels with an antenna and a lit visor, because they are programs.
+
+Where a person always decides, the figure is always there, next to the barrier or the machine, with its hands down. The place's name then has the blue of the jacket behind it and a small sign of a person, so that it can be told apart from above and on a small screen. Of two places' names with an equal claim to the room, it is the one that stays. At any other place the figure comes only while a crate there waits, asks or has stopped, and goes when work goes on.
+
+While a person is needed, the figure raises a hand and waves it. It goes on waving when the page has lost the factory: that a person was needed is the last thing known. In front of a red or amber crate it is the same figure, since the crate already says which of the two it is.
+
+When Andrei has approved, a hand with its thumb up rises above the place. It is about a quarter as high as the picture and at least as high as two crates, stays in the part of the picture that the board leaves free as long as its place is in view there, wherever the camera is, always faces the viewer and has the blue of the figure's jacket at its wrist. An open eye on it says that he reviewed the change, a closed eye that he approved without looking. Without an eye, the record does not say. While it is there, the names of places give way to it, and the identifiers of crates to the eye. The free part lies between the header and the footer, and on a screen at least as high as it is wide it ends above an open panel. Where it is low, as on a phone held sideways, the thumbs up is smaller, and below 60 pixels it is left out, because its eye could not be made out.
+
+It is part of the picture: a viewer whose camera is elsewhere does not see it, the camera does not go there, and on a wide screen an open panel can lie over it. The board says the same in words.
 
 ## Crates
 
@@ -43,7 +55,7 @@ The viewer can turn, move closer and move away, within limits that keep the floo
 
 When a step is chosen, the camera goes to its machine or barrier and shows it from the front, whole and with its name, as large as there is room for. A press on the picture does not stop it on the way. The viewer can then turn around the step and move closer or away. A turned camera keeps its angle and still fits the step into the room there is; once the viewer has chosen the distance too, that stays. Choosing the step again starts over.
 
-The board covers parts of the screen: above, below, and at the sides with the list of steps and the panels. Everything the camera shows has its middle in the middle of what is left free, and the whole line, where it is shown, fits into it. On a screen where the list only lies over the picture for a moment, the picture does not move for it.
+The board covers parts of the screen: above, below, and at the sides with the list of steps and the panels. On a tall screen an open panel stands under the picture, so the picture moves up for it, and for "How it works" too. Everything the camera shows has its middle in the middle of what is left free, and the whole line, where it is shown, fits into it. On a screen where the list only lies over the picture for a moment, the picture does not move for it.
 
 Clicking or tapping a crate chooses its run, and a place's name its step. A drag is not a click.
 
@@ -55,7 +67,7 @@ Nothing is drawn while the page is hidden.
 
 If the browser cannot draw in 3D, or loses the ability while the page is open, the scene says so once and draws nothing. The board then takes the whole page.
 
-When the viewer's system asks for less motion, the camera goes to its places at once, and lamps glow without pulsing.
+When the viewer's system asks for less motion, the camera goes to its places at once, lamps glow without pulsing, a raised hand is held still, and a thumbs up is there and gone without rising.
 
 ## Decisions & Alternatives
 
@@ -63,6 +75,8 @@ When the viewer's system asks for less motion, the camera goes to its places at 
 |---|---|---|---|
 | The look | An evening-lit toy factory in teal, bone and coral | A dark control room with neon; a realistic factory | A toy is friendly to a visitor and reads at a glance. Neon control rooms are what everyone draws. Realism needs models and costs smoothness. |
 | The shape of the line | Two rows joined by a bend | One straight line; a ring | Ten places in one row are too small to read on a laptop. A ring has no beginning and no end. |
+| What says that a person is involved | A figure of a person | A color; a symbol on a sign | A color has to be learned, and amber and red are taken. A sign is one more thing on a machine. A person among machines needs no explanation. |
+| The two kinds of approval | One hand, with an open or a closed eye | Two different hands; two colors | Both are approvals, so the hand is the same. The eye says what differs, without color. |
 | Phones | Show the part where something changed last | Shrink the whole line | On a narrow screen the whole line is a few millimeters high. |
 | The view of a chosen step | From the front each time | From the angle the viewer had | From behind or from the side a machine hides behind itself or another one. From the front each step is found in the same way. |
 | Losing quality | Step down once, never up | Adjust all the time | Going up again brings the slowness back and starts over. |
@@ -70,8 +84,9 @@ When the viewer's system asks for less motion, the camera goes to its places at 
 ## Relies on
 
 - Where every crate is, its state, which machines work, when the rocket leaves and what is on the shelf (`playback` § Places, § Live, § Replay). Pinned in `src/scene/scene.test.ts`.
+- Where a person always is, where one is needed, and when a thumbs up of which kind is shown (`playback` § Places, § Live, § Replay, PLAY-008, PLAY-009, PLAY-034, PLAY-036). Pinned in `src/scene/scene.test.ts`.
 - Which run is chosen, and that a crate's click chooses one (`board` § Choosing a run). Pinned in `e2e/floor.spec.ts`.
-- Which step is chosen, how much of the screen the board covers, and on which screens the list of steps makes way (`board` § Choosing a step, § The page, BOARD-061, BOARD-064, BOARD-067). Pinned in `e2e/floor.spec.ts`.
+- Which step is chosen, how much of the screen the board covers, and on which screens the list of steps makes way (`board` § Choosing a step, § The page, BOARD-001, BOARD-061, BOARD-064, BOARD-067). Pinned in `e2e/floor.spec.ts`.
 
 ## References
 

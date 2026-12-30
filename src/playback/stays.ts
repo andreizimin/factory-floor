@@ -4,6 +4,17 @@ import type { Run, Status, Step } from '../feed/format';
 export const PLACES = ['intake', 'change-order', 'intent-barrier', 'build', 'gate', 'deploy-dev', 'preview', 'behavior-barrier', 'deploy-prod', 'check-and-record'] as const;
 export type Place = (typeof PLACES)[number];
 export type StayState = 'working' | 'waiting' | 'asking' | 'stopped';
+/** An approval that was given. */
+export interface Approval {
+  run: string;
+  place: Place;
+  /** Whether Andrei reviewed the change; null when the record does not say. */
+  reviewed: boolean | null;
+  /** When it was given. */
+  given: string;
+  /** The run stood at the barrier for it; false when it was given before it was shown. */
+  waited: boolean;
+}
 export interface Stay {
   place: Place;
   state: StayState;
@@ -16,16 +27,22 @@ export interface Stay {
   passed: boolean;
   /** Where the run is now. */
   present: boolean;
+  /** On the last stay of an attempt that was approved. */
+  approval: Approval | null;
+  /** At a barrier: whether Andrei reviewed the change; null when the record does not say. */
+  reviewed: boolean | null;
 }
 
-const barrierOf = (step: Step): Place => (step === 'change-order' ? 'intent-barrier' : step === 'preview' ? 'behavior-barrier' : step);
+/** Where an approval at the end of a step is given. */
+// @spec PLAY-008
+export const barrierOf = (step: Step): Place => (step === 'change-order' ? 'intent-barrier' : step === 'preview' ? 'behavior-barrier' : step);
 const STATES: Record<Exclude<Status, 'ended'>, StayState> = { running: 'working', 'waiting-approval': 'waiting', 'waiting-answer': 'asking', stopped: 'stopped' };
 const time = (t: string) => Date.parse(t);
 
-// @spec PLAY-001, PLAY-002, PLAY-003, PLAY-004, PLAY-005, PLAY-007, PLAY-010, PLAY-011, PLAY-012, PLAY-013, PLAY-015, PLAY-016
+// @spec PLAY-001, PLAY-002, PLAY-003, PLAY-004, PLAY-005, PLAY-007, PLAY-010, PLAY-011, PLAY-012, PLAY-013, PLAY-015, PLAY-016, PLAY-018
 export function staysOf(run: Run): Stay[] {
   const stays: Stay[] = [];
-  const add = (place: Place, state: StayState, start: string | null, end: string | null, over: Partial<Stay> = {}) => stays.push({ place, state, start, end, failed: false, passed: false, present: false, ...over });
+  const add = (place: Place, state: StayState, start: string | null, end: string | null, over: Partial<Stay> = {}) => stays.push({ place, state, start, end, failed: false, passed: false, present: false, approval: null, reviewed: null, ...over });
   // An approval given before it was shown was never waited for.
   const waits = run.waits.filter((w) => w.kind !== 'approval' || time(w.dealtAt) > time(w.shownAt)).sort((a, b) => time(a.shownAt) - time(b.shownAt));
   const last = run.steps.at(-1);
@@ -36,7 +53,13 @@ export function staysOf(run: Run): Stay[] {
   const attempts: { step: Step; startedAt: string; endedAt: string | null; passed: boolean | null }[] = [...run.steps];
   if (unfinished || (open && !stoppedAfter)) attempts.push({ step: run.step, startedAt: run.stepStartedAt, endedAt: open ? null : run.endedAt, passed: null });
 
-  const showWait = (w: (typeof waits)[number]) => add(w.kind === 'approval' ? barrierOf(w.step) : w.step, w.kind === 'approval' ? 'waiting' : w.kind === 'question' ? 'asking' : 'stopped', w.shownAt, w.dealtAt);
+  const approvalIn = (a: { step: Step; startedAt: string; endedAt: string | null; passed: boolean | null }): Approval | null => {
+    if (!a.passed || a.endedAt === null) return null;
+    const shown = run.waits.filter((w) => w.kind === 'approval' && w.step === a.step && time(w.shownAt) >= time(a.startedAt) && time(w.shownAt) <= time(a.endedAt!));
+    const last = shown.sort((x, y) => time(x.shownAt) - time(y.shownAt)).at(-1);
+    return last ? { run: run.id, place: barrierOf(a.step), reviewed: last.reviewed ?? null, given: last.dealtAt, waited: time(last.dealtAt) > time(last.shownAt) } : null;
+  };
+  const showWait = (w: (typeof waits)[number]) => add(w.kind === 'approval' ? barrierOf(w.step) : w.step, w.kind === 'approval' ? 'waiting' : w.kind === 'question' ? 'asking' : 'stopped', w.shownAt, w.dealtAt, { reviewed: w.reviewed ?? null });
   for (const a of attempts) {
     while (waits[0] && time(waits[0].shownAt) < time(a.startedAt)) showWait(waits.shift()!);
     let from = a.startedAt;
@@ -58,7 +81,7 @@ export function staysOf(run: Run): Stay[] {
       continue;
     }
     if (!approved) add(a.step, 'working', from, a.endedAt);
-    Object.assign(stays.at(-1)!, { failed: a.passed === false, passed: a.passed === true });
+    Object.assign(stays.at(-1)!, { failed: a.passed === false, passed: a.passed === true, approval: approvalIn(a) });
   }
   waits.forEach(showWait);
   if (stoppedAfter) add(run.step, 'stopped', stays.at(-1)!.end, null, { present: true });

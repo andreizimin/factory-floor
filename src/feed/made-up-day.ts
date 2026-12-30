@@ -1,11 +1,11 @@
 // A made-up busy day with every situation in it, for previews. Never part of the production build.
 import type { Ask } from './feed';
-import type { Attempt, Outcome, PublicFile, Run, Status, Step, Wait } from './format';
+import { STEPS, type Attempt, type Outcome, type PublicFile, type Run, type Status, type Step, type Wait } from './format';
 
 type Doing = 'work' | 'approve' | 'ask';
 /** A step's attempt as what happens in it, in seconds; or a stop that Andrei has to deal with. */
 type Turn = { step: Step; does: [Doing, number][]; passed: boolean } | { stop: number };
-interface Story { project: string; ticket: string; title: string; size: Run['size']; mustStop?: boolean; starts: number; outcome?: Outcome; turns: Turn[] }
+interface Story { project: string; ticket: string; title: string; size: Run['size']; mustStop?: boolean; /** Whether Andrei looked before he approved; left out where the record does not say. */ reviewed?: boolean; starts: number; outcome?: Outcome; turns: Turn[] }
 
 const turn = (step: Step, ...does: [Doing, number][]): Turn => ({ step, does, passed: true });
 const work = (step: Step, seconds: number): Turn => turn(step, ['work', seconds]);
@@ -26,11 +26,11 @@ const STORIES: Story[] = [
   { project: 'kangaroo', ticket: 'DAY-5', title: '[kangaroo] Two players at once', size: 'medium', starts: -5 * HOUR, outcome: 'rejected', turns: [work('intake', 1), failed('change-order', ['work', 200], ['approve', 600])] },
   { project: 'slingshot', ticket: 'DAY-6', title: '[slingshot] A new sky', size: 'small', starts: -4 * HOUR, outcome: 'abandoned', turns: [...plan(90, 200), work('build', 400), failed('gate', ['work', 300]), { stop: 500 }] },
   { project: 'folding-app', ticket: 'DAY-10', title: '[folding-app] Save a drawing as a picture', size: 'small', starts: -34, turns: [...plan(8, 6), work('build', 21), work('gate', 10), ...release(12)] },
-  { project: 'learn-mandalorian', ticket: 'DAY-11', title: '[learn-mandalorian] Practice only the letters I miss', size: 'medium', starts: -26, turns: [...plan(8, 5), work('build', 18), failed('gate', ['work', 9]), work('build', 12), work('gate', 9), ...release(14)] },
-  { project: 'slingshot', ticket: 'DAY-12', title: '[slingshot] Keep my best score after an update', size: 'medium', mustStop: true, starts: 4, turns: [...plan(10, 16), work('build', 14), work('gate', 9), ...release(16)] },
-  { project: 'dima-quiz', ticket: 'DAY-13', title: '[dima-quiz] [Bug] Bigger answer buttons on phones', size: 'small', starts: 15, turns: [work('intake', 1), turn('change-order', ['work', 7], ['ask', 9], ['work', 6], ['approve', 7]), work('build', 12), work('gate', 9), failed('deploy-dev', ['work', 5]), { stop: 14 }, ...release(8)] },
+  { project: 'learn-mandalorian', ticket: 'DAY-11', title: '[learn-mandalorian] Practice only the letters I miss', size: 'medium', reviewed: true, starts: -26, turns: [...plan(8, 5), work('build', 18), failed('gate', ['work', 9]), work('build', 12), work('gate', 9), ...release(14)] },
+  { project: 'slingshot', ticket: 'DAY-12', title: '[slingshot] Keep my best score after an update', size: 'medium', mustStop: true, reviewed: true, starts: 4, turns: [...plan(10, 16), work('build', 14), work('gate', 9), ...release(16)] },
+  { project: 'dima-quiz', ticket: 'DAY-13', title: '[dima-quiz] [Bug] Bigger answer buttons on phones', size: 'small', reviewed: false, starts: 15, turns: [work('intake', 1), turn('change-order', ['work', 7], ['ask', 9], ['work', 6], ['approve', 7]), work('build', 12), work('gate', 9), failed('deploy-dev', ['work', 5]), { stop: 14 }, ...release(8)] },
   { project: 'kangaroo', ticket: 'DAY-14', title: '[kangaroo] The jump feels late on old phones', size: 'small', starts: 40, outcome: 'rejected', turns: [work('intake', 1), failed('change-order', ['work', 9], ['approve', 12])] },
-  { project: 'folding-app', ticket: 'DAY-15', title: '[folding-app] Undo more than one step', size: 'medium', starts: 58, turns: [...plan(9, 8), work('build', 13), work('gate', 9), ...release(9)] },
+  { project: 'folding-app', ticket: 'DAY-15', title: '[folding-app] Undo more than one step', size: 'medium', reviewed: false, starts: 58, turns: [...plan(9, 8), work('build', 13), work('gate', 9), ...release(9)] },
 ];
 /** How long after something was asked Andrei sees it, in seconds. */
 const UNSEEN = 1;
@@ -64,7 +64,7 @@ function tell(story: Story, start: number, until: number, changes?: (second: num
       status = ({ work: 'running', approve: 'waiting-approval', ask: 'waiting-answer' } as const)[doing];
       const from = clock;
       if (!pass(seconds)) break;
-      if (doing !== 'work') waits.push({ kind: doing === 'ask' ? 'question' : 'approval', step, shownAt: at(from + UNSEEN), dealtAt: at(clock) });
+      if (doing !== 'work') waits.push({ kind: doing === 'ask' ? 'question' : 'approval', step, shownAt: at(from + UNSEEN), dealtAt: at(clock), ...(doing === 'approve' && story.reviewed !== undefined ? { reviewed: story.reviewed } : {}) });
     }
     if (!over) break;
     steps.push({ step, attempt: steps.filter((s) => s.step === step).length + 1, startedAt: at(stepStarted), endedAt: at(clock), passed: t.passed });
@@ -86,10 +86,12 @@ export function moments(): number[] {
   for (const s of STORIES) tell(s, 0, Infinity, (second) => second > 0 && all.add(second * 1000));
   return [...all].sort((a, b) => a - b);
 }
+/** The factory's description of itself, as far as the page reads it. */
+const FACTORY = { steps: STEPS.map((id) => ({ id, approval: id === 'change-order' ? { kind: 'intent' } : id === 'preview' ? { kind: 'behavior' } : null })) };
 /** What the factory would have sent `at` milliseconds into a day that began at `start`. */
 // @spec FEED-032
 export function fileAt(start: number, at: number): PublicFile {
-  return { format: 1, sentAt: new Date(start + at).toISOString(), runs: STORIES.flatMap((s) => tell(s, start, at / 1000) ?? []) };
+  return { format: 1, sentAt: new Date(start + at).toISOString(), runs: STORIES.flatMap((s) => tell(s, start, at / 1000) ?? []), factory: FACTORY };
 }
 const MOMENTS = moments();
 /** How long the day lasts, in milliseconds, with the last file's ten seconds. */

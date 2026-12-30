@@ -33,7 +33,7 @@ let feed: Feed | undefined;
 // @spec FEED-035
 function begin(ask: Ask, madeUp: boolean): void {
   feed?.close();
-  view = { state: 'waiting', runs: [], sentAt: null, knownUntil: null };
+  view = { state: 'waiting', runs: [], sentAt: null, knownUntil: null, approvals: [] };
   playback = new Playback({ reducedMotion: motion.matches, madeUp });
   feed = new Feed(ask, (v) => {
     view = v;
@@ -76,14 +76,14 @@ const scene = Scene.start(byId('view'), byId('names'), {
   chooseRun: (id) => board.chooseRun(id),
   chooseStep: (place) => board.chooseStep(place),
   cannotDraw: () => board.cannotDraw(),
-  // On a tall screen the panel stands under what is chosen, not beside it.
-  // @spec SCENE-038
+  // On a tall screen an open panel stands under the picture, not beside it.
+  // @spec SCENE-025, SCENE-038
   covered: () => {
     const panel = board.openPanel;
     const under = innerWidth <= innerHeight;
     return {
       top: header.offsetHeight,
-      bottom: panel && under ? innerHeight - panel.top : board.covered,
+      bottom: board.covered + (under ? board.panelHeight : 0),
       left: board.stepsReach,
       right: panel && !under ? innerWidth - panel.left : 0,
     };

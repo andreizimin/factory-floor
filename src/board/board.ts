@@ -3,7 +3,7 @@ import type { FeedView } from '../feed/feed';
 import type { Run } from '../feed/format';
 import { canReplay, type Floor, type Speed } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
-import { entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, type Entry } from './words';
+import { approvedAs, DECIDES, entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, type Entry } from './words';
 
 export interface Actions {
   choose(mode: 'live' | 'replay'): void;
@@ -47,6 +47,8 @@ export class Board {
   private readonly items = new Map<string, HTMLButtonElement>();
   /** Where the screen reader last heard each run to be; null when that has to be learned without speaking. */
   private heard: Map<string, string> | null = null;
+  /** The thumbs up a screen reader was told of, with how long each stood when last seen. */
+  private told = new Map<string, number>();
   private madeUp = false;
 
   private readonly live = el('button', { text: 'Live', click: () => this.actions.choose('live') });
@@ -62,10 +64,11 @@ export class Board {
   private readonly controls = el('div', { class: 'controls', hidden: true }, this.play, this.bar, el('div', { class: 'choice', role: 'group', 'aria-label': 'Speed' }, ...this.speeds));
   private readonly details = el('div');
   private readonly panel = el('aside', { class: 'sheet', hidden: true, 'aria-label': 'The chosen ticket' }, el('button', { class: 'close', text: '×', 'aria-label': 'Close the ticket', click: () => this.letGo() }), this.details);
+  private readonly decides = new Map(PLACES.map((p) => [p, el('p', { class: 'decides', hidden: true, text: DECIDES })]));
   private readonly how = el('section', { class: 'sheet how', hidden: true, 'aria-label': 'How it works' },
     el('button', { class: 'close', text: '×', 'aria-label': 'Close the explanation', click: () => this.closeHow() }),
     el('h2', { text: 'How it works' }),
-    ...PLACES.map((p) => el('div', { 'data-how': p }, el('h3', { text: PLACE_NAMES[p] }), el('p', { text: HOW[p] }))));
+    ...PLACES.map((p) => el('div', { 'data-how': p }, el('h3', { text: PLACE_NAMES[p] }), this.decides.get(p)!, el('p', { text: HOW[p] }))));
   private readonly howButton = el('button', { text: 'How it works', class: 'plain', click: () => this.openHow() });
   private readonly stepItems = PLACES.map((p) => el('button', { text: PLACE_NAMES[p], 'data-step': p, click: () => this.chooseStep(p) }));
   private readonly steps = el('nav', { id: 'steps', class: 'steps', hidden: true, 'aria-label': 'Steps' }, el('ol', {}, ...this.stepItems.map((b) => el('li', {}, b))));
@@ -121,6 +124,12 @@ export class Board {
     const open = [this.panel, this.stepPanel].find((p) => !p.hidden);
     return open?.getBoundingClientRect() ?? null;
   }
+  /** How far an open panel that stands on the footer reaches above it. */
+  // @spec SCENE-025, SCENE-038
+  get panelHeight(): number {
+    const foot = window.innerHeight - this.covered;
+    return Math.max(0, ...[this.panel, this.stepPanel, this.how].filter((e) => !e.hidden).map((e) => foot - e.getBoundingClientRect().top));
+  }
   /** How far the list of steps reaches into the picture; on a small screen it only lies over it for a moment. */
   // @spec SCENE-038
   get stepsReach(): number {
@@ -149,6 +158,8 @@ export class Board {
     this.showList(list);
     this.announce(list, floor);
     this.showPanel();
+    // @spec BOARD-008
+    for (const [place, mark] of this.decides) mark.hidden = !floor.people.includes(place);
   }
 
   /** The button stays in the keyboard's reach, where `disabled` would take its reason from a screen reader. Pressing it does nothing (PLAY-048). */
@@ -167,7 +178,7 @@ export class Board {
   private showList(list: Entry[]): void {
     const ids = new Set(list.map((e) => e.run.id));
     for (const [id, item] of this.items) if (!ids.has(id)) this.items.delete(id), item.remove();
-    list.forEach(({ run, title, words, needsAndrei }, i) => {
+    list.forEach(({ run, title, words, approved, needsAndrei }, i) => {
       let item = this.items.get(run.id);
       if (!item) {
         const swatch = el('i');
@@ -178,7 +189,7 @@ export class Board {
       const [, ticket, name, where] = item.children as unknown as HTMLElement[];
       say(ticket!, run.ticket);
       say(name!, title);
-      say(where!, words);
+      say(where!, approved ?? words);
       item.classList.toggle('needs', needsAndrei && !this.last!.floor.replay);
       press(item, run.id === this.run);
       if (this.list.children[i] !== item) this.list.insertBefore(item, this.list.children[i] ?? null);
@@ -189,12 +200,13 @@ export class Board {
   private announce(list: Entry[], floor: Floor): void {
     if (floor.replay || this.last!.feed.state === 'waiting') {
       this.heard = null;
+      this.told.clear();
       return;
     }
     const crates = new Map(floor.crates.map((c) => [c.run.id, c]));
     const first = this.heard === null;
     const heard = (this.heard ??= new Map());
-    const news: string[] = [];
+    const news = this.newApprovals(floor);
     for (const { run, words } of list) {
       const crate = crates.get(run.id);
       if (crate ? !crate.arrived : run.status !== 'ended') continue;
@@ -246,6 +258,15 @@ export class Board {
     for (const [id, item] of this.items) press(item, id === this.run);
     this.showPanel();
     this.showStep();
+  }
+  /** The thumbs up that a screen reader has not been told of yet. */
+  // @spec BOARD-046
+  private newApprovals(floor: Floor): string[] {
+    const before = this.told;
+    this.told = new Map(floor.thumbs.map((t) => [`${t.place} ${t.run}`, t.seconds]));
+    return floor.thumbs
+      .filter((t) => t.seconds < (before.get(`${t.place} ${t.run}`) ?? Infinity))
+      .map((t) => `${this.last!.feed.runs.find((r) => r.id === t.run)?.ticket}, ${PLACE_NAMES[t.place]}: ${approvedAs(t.reviewed)}`);
   }
   /** Drops what it knows about the runs, as if the page had just been opened. */
   private forget(): void {
@@ -320,7 +341,7 @@ export class Board {
     return [
       el('h2', { text: titleOf(run) }),
       el('p', { text: `${run.ticket}, ${run.project}, ${run.size}` }),
-      ...(run.mustStop ? [el('p', { class: 'must-stop', text: 'This change touches something sensitive, so Andrei reviews it in full.' })] : []),
+      ...(run.mustStop ? [el('p', { class: 'must-stop', text: 'This change touches something sensitive, so Andrei is asked to review it in full.' })] : []),
       el('ol', {}, ...stays.map((s) => el('li', s.present ? { class: 'now' } : {}, el('span', { text: s.place }), el('span', { text: s.ended }), el('span', { text: s.took ?? '' })))),
     ];
   }
