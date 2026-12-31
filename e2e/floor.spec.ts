@@ -536,7 +536,7 @@ test('on a phone held sideways a step has room', async ({ page, factory, isMobil
   await page.keyboard.press('Escape');
   await expect(page.getByRole('slider')).toBeVisible();
 });
-// @spec BOARD-001, BOARD-002, BOARD-067
+// @spec BOARD-001, BOARD-002, BOARD-067, BOARD-070
 test('on a phone held upright a step has room', async ({ page, factory, isMobile }) => {
   test.skip(isMobile, 'the sizes are the same on both');
   await jump(page);
@@ -581,6 +581,8 @@ test('on a phone held upright a step has room', async ({ page, factory, isMobile
   await expect(page.getByRole('slider')).toBeHidden();
   await stepPanel(page).getByRole('button', { name: 'Close the step' }).click();
   await expect(page.getByRole('slider')).toBeVisible();
+  // the made-up day has runs that shipped, so the invitation to the walk stands there until it is put away
+  await page.getByRole('button', { name: 'Not now' }).click();
   await expect(sentence).toBeVisible();
   // a wider screen keeps them
   await page.setViewportSize({ width: 768, height: 1024 });

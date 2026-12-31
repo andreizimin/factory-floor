@@ -3,6 +3,7 @@ import type { FeedView } from '../feed/feed';
 import type { Outcome, Run } from '../feed/format';
 import { changedAt, type Crate, type Floor } from '../playback/playback';
 import { staysOf, type Place, type Stay } from '../playback/stays';
+import type { WalkStop } from '../playback/walk';
 
 export const PLACE_NAMES: Record<Place, string> = {
   intake: 'Intake', 'change-order': 'Change order', 'intent-barrier': 'Approve the plan', build: 'Build', gate: 'Gate',
@@ -21,6 +22,33 @@ export const HOW: Record<Place, string> = {
   'deploy-prod': 'The change goes live for everyone who uses the app.',
   'check-and-record': 'The live app is checked, and what happened is written down for the next time.',
 };
+/** What the guided walk says at each stop: what happens there and why. A change to what a step does concerns HOW as well. */
+// @spec BOARD-073
+export const WALK: Record<Place, string> = {
+  intake: "A request for one of Andrei's projects comes in. It gets a copy to work on, so that nothing live can break.",
+  'change-order': 'The factory writes down what will change, so that there is a plan to agree on before any work is done.',
+  'intent-barrier': 'Andrei is asked to approve the plan. Without his yes, nothing is built.',
+  build: 'AI makes the change and writes its tests first, so that the work can be checked.',
+  gate: 'Every check must pass, so that faults stop here. A change that fails goes back to the build.',
+  'deploy-dev': 'The change is put where it can be tried, so that the live version stays untouched.',
+  preview: 'AI reviewers who did not build the change look for faults, because fresh eyes see more.',
+  'behavior-barrier': 'Andrei is asked to approve the result. Without his yes, nothing is released.',
+  'deploy-prod': 'Only now does the change go live, so that nobody gets anything untested.',
+  'check-and-record': 'The live version is checked, because a release can still go wrong.',
+};
+/** What happened to the walk's ticket at a stop, as far as the record says. */
+// @spec BOARD-073
+export function happened({ stood, sentBack, approval }: WalkStop): string[] {
+  const times = sentBack === 1 ? 'once' : sentBack === 2 ? 'twice' : `${sentBack} times`;
+  const said: string[] = sentBack ? [`This ticket was sent back from here ${times}.`] : [];
+  if (approval && !stood) said.push('Andrei had already approved this one, so it did not wait here.');
+  else if (approval) said.push(approval.reviewed === null ? 'Andrei approved this one.' : approval.reviewed ? 'Andrei reviewed and approved this one.' : 'Andrei approved this one without looking.');
+  else if (!stood) said.push('This ticket did not stop here.');
+  return said;
+}
+/** What the walk says at its end. */
+// @spec BOARD-075
+export const walked = (run: Run): string[] => ['That is the whole line. This ticket went live.', ...(run.endedAt ? [`It took ${length(Date.parse(run.endedAt) - Date.parse(run.startedAt))} from start to end.`] : [])];
 export const DECIDES = 'A person decides here';
 const OUTCOMES: Record<Outcome, string> = { shipped: 'Shipped', rejected: 'Turned down', abandoned: 'Given up', reverted: 'Taken back out' };
 const ended = (run: Run) => (run.outcome ? OUTCOMES[run.outcome] : 'Ended');
@@ -120,6 +148,7 @@ export function standing(feed: FeedView, floor: Floor, now: number, locale: { zo
     if (feed.state === 'waiting') return 'Asking the factory';
     if (feed.state === 'unreachable') return `Cannot reach the factory.${stood}`;
     if (feed.state === 'not-understood') return `The factory sent something this page does not understand.${stood}`;
+    if (floor.walk) return `Guided walk. This is how ${floor.walk.run.ticket} went through the factory.`;
     if (feed.runs.length === 0) return 'No runs yet.';
     if (toLive) return 'Replay. A run is in progress now';
     return floor.mode === 'replay' ? 'Nothing is running. Replaying recent runs.' : `Live. Last word from the factory at ${time}.`;

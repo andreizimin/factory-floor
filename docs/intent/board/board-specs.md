@@ -4,13 +4,13 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 
 ## The page
 
-- [x] **BOARD-001**: The page shall show the title "Factory floor", the design's sentence for visitors, a choice between Live and Replay, the list of tickets, and the line that says how things stand (BOARD-030), except for what BOARD-067 leaves out.
-- [x] **BOARD-002**: While the floor replays, the page shall show controls for everything PLAY-044 lets the viewer do, except while BOARD-067 leaves them out.
-- [x] **BOARD-003**: The page shall offer "How it works", which explains each of the ten places on the line in one sentence.
+- [x] **BOARD-001**: The page shall show the title "Factory floor", the design's sentence for visitors, a choice between Live and Replay, the list of tickets, and the line that says how things stand (BOARD-030), except for what BOARD-067, BOARD-070 and BOARD-072 leave out.
+- [x] **BOARD-002**: While the floor replays, the page shall show controls for everything PLAY-044 lets the viewer do, except while BOARD-067 or BOARD-072 leaves them out.
+- [x] **BOARD-003**: The page shall offer "How it works", which explains each of the ten places on the line in one sentence, except for what BOARD-072 leaves out.
 - [x] **BOARD-004**: When the scene reports that a place's name was clicked or tapped, the board shall choose that step as when the viewer chooses it in the list of steps (BOARD-061, BOARD-064).
-- [x] **BOARD-005**: Where the page is built for a stage other than `production`, the page shall offer a switch to the made-up day and shall say, while it is on, that everything shown is made up.
+- [x] **BOARD-005**: Where the page is built for a stage other than `production`, the page shall offer a switch to the made-up day and shall say, while it is on, that everything shown is made up, except for what BOARD-072 leaves out.
 - [x] **BOARD-006**: Where the page is built for a stage other than `production`, the page shall show the stage's name (HOST-004) in capitals as a marker beside its title; where it is built for `production`, it shall show no marker.
-- [x] **BOARD-007**: While none of the page's runs has ended, the page shall show Replay as unavailable, to screen readers too, and keep it reachable with the keyboard; and unless the feed's state is `waiting`, it shall show "Nothing to replay yet" under the choice between Live and Replay and give these words to screen readers as the button's description.
+- [x] **BOARD-007**: While none of the page's runs has ended, the page shall show Replay as unavailable, to screen readers too, and keep it reachable with the keyboard; and unless the feed's state is `waiting`, it shall show "Nothing to replay yet" under the choice between Live and Replay and give these words to screen readers as the button's description, except for what BOARD-072 leaves out.
 - [x] **BOARD-008**: "How it works" shall say "A person decides here" at each place where a person always is (PLAY-008), and at no other.
 
 ## The list of tickets
@@ -37,7 +37,7 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 
 ## Choosing a step
 
-- [x] **BOARD-060**: The page shall offer at its left edge a button "Steps" that shows and hides a list of the ten places of PLAY-001, in that order and by the names they have in the scene; the list shall be hidden when the page opens.
+- [x] **BOARD-060**: The page shall offer at its left edge a button "Steps" that shows and hides a list of the ten places of PLAY-001, in that order and by the names they have in the scene; the list shall be hidden when the page opens. BOARD-072 leaves both out during the guided walk.
 - [x] **BOARD-061**: When the viewer chooses a step in the list of steps, that step shall be chosen and marked in the list, to screen readers too, and any other step and any run shall be let go; when it was already chosen, it shall stay so and the board shall ask the scene to show it anew (SCENE-037). A chosen step shall stay chosen when the made-up day is switched on or off.
 - [x] **BOARD-062**: While a step is chosen, the board shall show a panel with the step's name and its sentence from "How it works" (BOARD-003); when a step is chosen while "How it works" is open, "How it works" shall close.
 - [x] **BOARD-063**: When the viewer closes the panel of a chosen step, the step shall be let go; and when the viewer presses Escape, the board shall do the first of these that applies: close "How it works", hide the list of steps where it lies over a panel (BOARD-064), let the chosen step or run go, hide the list of steps.
@@ -48,13 +48,25 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 - [x] **BOARD-068**: While the scene cannot draw (SCENE-043) and a step is chosen, the step's panel shall show a flat drawing of that step's machine, which screen readers pass over. When the step is chosen, also when it was chosen already, and its place is free (PLAY-053), the drawing shall go once through the action that `scene`'s table of shows describes for that place, for at least two and less than three seconds, and then stand still; when the place is no longer free, it shall stand still at once; and while the viewer's system asks for reduced motion, it shall stand still throughout. While the scene can draw, the panel shall have no drawing.
 - [x] **BOARD-069**: The drawing of BOARD-068 shall take the same room whether it moves or stands still, shall stay within it, and shall cover none of the panel's text or its close button. It shall show no lowered barrier, no lit lamp, no crate and no rocket off its pad, and shall have neither the amber nor the red that the scene uses as signals.
 
+## The guided walk
+
+- [x] **BOARD-070**: When the page has a run with the outcome `shipped`, it shall show under the sentence for visitors the design's invitation, with a button that starts the walk and one that puts the invitation away; once a walk was started or the invitation put away, it shall not come back until the page is loaded again, also when the made-up day is switched on or off. On a screen less than 44 rem wide the invitation shall take the place of the sentence, shall be left out while a run or a step is chosen or the list of steps is shown, and shall make the header at most two rem higher than the sentence does, on a screen at least 360 CSS pixels wide with text at its usual size. On a screen less than 30 rem high it shall not be shown.
+- [x] **BOARD-071**: While the page has a run with the outcome `shipped` and no walk is on, it shall offer beside the button "Steps" a button "Guided walk" that starts the walk (PLAY-060). When a walk starts, any chosen run or step shall be let go, and "How it works" and the list of steps shall close.
+- [x] **BOARD-072**: While the walk is on, the page shall leave out the sentence for visitors, the invitation, the tickets, the controls of a replay, the choice between Live and Replay, the way to go to live and the buttons "How it works", "Busy day", "Steps" and "Guided walk", and shall go on saying that everything shown is made up where it is.
+- [x] **BOARD-073**: While the walk is at a stop, the page shall show a panel with the ticket's identifier, its project and its title (BOARD-013, BOARD-014), which of the ten stops it is, the place's name, "A person decides here" where BOARD-008 says so, the design's line for the place, and the design's words for what happened to the ticket there (PLAY-065).
+- [x] **BOARD-074**: The walk's panel shall have a button that pauses the walk and goes on with it, and one that leaves it; Escape shall leave it too. When the scene reports a clicked crate or place's name during the walk, the board shall leave the walk and choose that run or step.
+- [x] **BOARD-075**: When the walk is at its end, the panel shall say "That is the whole line. This ticket went live." and how long the run took from its start to its end, in the form the panel of a run gives lengths (BOARD-023), and offer to start the walk again and to leave it.
+- [x] **BOARD-076**: When a walk starts, the keyboard's focus shall go to the button that pauses it, and when it is left without a run or a step being chosen, to the button "Guided walk"; when the invitation is put away, the focus shall go to that button, or where there is none to "How it works".
+- [x] **BOARD-077**: When the walk comes to a stop or its end, the page shall announce the panel's text once to screen readers.
+- [x] **BOARD-078**: The walk's panel shall lie within the screen where the panel of a step stands, also while the scene cannot draw (SCENE-043). With text at its usual size and a title of up to 80 characters, everything in it shall be in sight without scrolling at every stop and at the end, on every upright screen at least 360 CSS pixels wide and 640 high, where the header, the footer and the panel together shall leave at least three tenths of the height free, and on every sideways screen at least 640 wide and 340 high, where the header and the footer shall leave at least two fifths; for this a title may be cut to two lines for the eye but not for screen readers, and on a screen less than 30 rem high be left out after the first stop. Where the panel does not fit, it shall be scrollable, its buttons shall stay in sight, and each stop shall begin at its top.
+
 ## How things stand
 
-- [x] **BOARD-030**: The page shall always show one line that says how things stand, in the words of the design's table for the feed's state, live or replay, and whether a run is open.
-- [x] **BOARD-031**: While the feed's state is `unreachable` or `not-understood`, the line of BOARD-030 shall say so and give the time of the file in use, whether the floor is live or replays.
+- [x] **BOARD-030**: The page shall always show one line that says how things stand, in the words of the design's table for the feed's state, live, replay or the guided walk, and, except during the walk, whether a run is open.
+- [x] **BOARD-031**: While the feed's state is `unreachable` or `not-understood`, the line of BOARD-030 shall say so and give the time of the file in use, whether the floor is live, replays or shows the guided walk, and in the walk in place of the walk's own words.
 - [x] **BOARD-032**: While the floor is live and the feed's state is `current`, the line of BOARD-030 shall give the time of the file in use.
-- [x] **BOARD-033**: While the viewer has chosen the replay and a run is open, the line of BOARD-030 shall say that a run is in progress and offer to go to live.
-- [x] **BOARD-034**: When the scene reports that it cannot draw (SCENE-043), the page shall say so in the design's words, and the list and the panel shall take the scene's place.
+- [x] **BOARD-033**: While the viewer has chosen the replay, a run is open and no guided walk is on, the line of BOARD-030 shall say that a run is in progress and offer to go to live.
+- [x] **BOARD-034**: When the scene reports that it cannot draw (SCENE-043), the page shall say so in the design's words, and the list and the panel shall take the scene's place, except for the list during the guided walk (BOARD-072).
 - [x] **BOARD-035**: The page shall give times in the viewer's time zone, with the date when it is not the viewer's present day.
 - [x] **BOARD-036**: While the feed's state is `waiting`, the line of BOARD-030 shall say that the page is asking the factory.
 

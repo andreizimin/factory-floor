@@ -103,6 +103,14 @@ function whereabouts(where: Where): Point {
   }
 }
 
+/** How fast the machines and the belt move: with a replay, and not at all while it or the walk is paused or nothing is known. */
+// @spec SCENE-003, SCENE-039
+export function paceOf(floor: Floor): number {
+  if (floor.walk) return floor.walk.paused ? 0 : 1;
+  if (floor.replay) return floor.replay.paused ? 0 : Math.min(2, floor.replay.speed);
+  return floor.current ? 1 : 0;
+}
+
 // @spec SCENE-014, SCENE-015, SCENE-016, SCENE-017
 export function crateLook(crate: Crate, o: { color: string; reducedMotion: boolean }): CrateLook {
   const { where } = crate;

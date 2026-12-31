@@ -64,7 +64,7 @@ When the feed has lost the factory, nobody knows whether work goes on. The crate
 
 - **Going back.** A crate whose run returns to an earlier step is carried back to it above the line.
 - **Shipping to production.** When an attempt at `deploy-prod` passes, the rocket leaves. It leaves once for each such attempt, and while the floor is live not for one that was already past when the page opened.
-- **Approved.** When a crate goes on from an approved attempt, a thumbs up stands above the place of the approval for four seconds, once for each attempt. It says that Andrei reviewed the change, that he did not, or that this is unknown. While the floor is live there is none for an approval that was already past when the page opened. If a second approval falls at the same place within the four seconds, its thumbs up takes the place of the first.
+- **Approved.** When a crate goes on from an approved attempt, a thumbs up stands above the place of the approval for four seconds, once for each attempt, and in the guided walk when § The guided walk says. It says that Andrei reviewed the change, that he did not, or that this is unknown. While the floor is live there is none for an approval that was already past when the page opened. If a second approval falls at the same place within the four seconds, its thumbs up takes the place of the first.
 - **Shipped.** The crate goes to the shelf. The shelf holds the 15 runs that shipped last.
 - **Rejected, abandoned or reverted.** The crate is lifted off the line and is gone. It is never put on the shelf.
 
@@ -80,13 +80,27 @@ A replay is shortened: each minute of a stay becomes 1.35 seconds, but no stay i
 
 The viewer can pause, go to any moment and change the speed to half, two or four times.
 
-As soon as a run is open, the floor goes back to live. The crates are then where they would have been without the replay, and the one that just started enters the line. The viewer can also choose replay or live, and whoever pauses a replay or uses its other controls has chosen it too. A replay the viewer chose goes on when a run opens, and the page says that something is happening now.
+As soon as a run is open, the floor goes back to live. The guided walk comes before both live and replay while it is on (§ The guided walk). The crates are then where they would have been without the replay, and the one that just started enters the line. The viewer can also choose replay or live, and whoever pauses a replay or uses its other controls has chosen it too. A replay the viewer chose goes on when a run opens, and the page says that something is happening now.
 
 When the viewer's system asks for less motion, a replay starts paused, crates are shown at one place after another without travelling, and the rocket does not fly. A thumbs up is still shown, because it tells something.
 
 As long as no run has ended there is nothing to replay, also while runs are open. The floor is then live, and choosing the replay does nothing, neither then nor when a run ends later. If there are no runs at all, the line is empty. If the viewer chose live and no run is open, only the shelf has crates.
 
 The made-up day is shown as live, as if each of its files had just been sent. Its runs can be replayed too, but only when the viewer chooses that.
+
+## The guided walk
+
+The walk is for a visitor who has never heard of the factory. It takes the run that shipped last at the moment it is started and leads its crate once along the line, from place to place in their order. It stays with that run as its record was then, whatever a later file says, except that it drops the title when the factory holds it back.
+
+A real run is seldom tidy: it fails, goes back, asks, stops. Told in full it would take minutes and bury the story, so the walk leaves the returns and the interruptions out of the picture. It is the one place where the floor shows less than the record holds. For the words, playback says of each place whether the run ever stood there, how often it went back from there, and which approval is recorded there.
+
+A stop lasts seven seconds, and eight where there is more to see or to read: at the barriers, at `deploy-prod`, where the run went back from, and where it never stood. The crate arrives within two seconds. It waits at a barrier and is worked on at a machine. In the middle of a stop at a barrier it goes on, and the thumbs up appears if an approval is recorded there; in the middle of the stop at `deploy-prod` it goes on, and the rocket leaves. So both are seen while the camera is still there. The crate is then ahead of the walk for a moment and waits at its next place.
+
+Where the run never stood, the crate is not shown standing. It stays at the last place it stood at and passes this one on its way.
+
+While the walk is on, the floor is neither live nor in a replay. The live floor is kept up to date behind it, as behind a replay, and a replay stands still, paused or not, as it was. When the walk is left, the floor goes on with whichever of the two it would show without the walk.
+
+The walk has a time of its own, which stands still while the viewer has paused it or the page is hidden. After the last stop the crate goes to the shelf, and the walk stays at its end until it is left or started again. Started again, it takes the run that shipped last by then.
 
 ## Decisions & Alternatives
 
@@ -98,6 +112,8 @@ The made-up day is shown as live, as if each of its files had just been sent. It
 | Time in a replay | Shortened within limits | True proportions | A deploy to dev takes four seconds and an approval can take a day. In true proportion one of them cannot be seen. |
 | When the thumbs up is shown | When the crate goes on | At the time of the approval in the record | The page hears of an approval seconds after it was given, and often only with the next step under way. |
 | What was missed while the page was hidden or had lost the factory | A thumbs up is always shown, a rocket only when its crate still travels | Neither; both | Andrei approves outside this page and comes back to it afterwards, so without this he would seldom see the answer to his own approval. That a change has shipped is still to be seen: its crate is on the shelf. |
+| Which run the walk follows | The one that shipped last | A made-up example | The production page shows nothing that did not happen. A made-up run would always be tidy, but a visitor could not trust the rest of the page. |
+| Returns in the walk | Told in words | Shown, as in a replay | A run that was sent back five times would take several minutes, and the visitor would lose the order of the steps. |
 | How long a stay at a barrier is | From when Andrei was shown the request | Guess when it was asked for | A guess would be shown as if it were known. |
 
 ## Open Questions & Future Decisions

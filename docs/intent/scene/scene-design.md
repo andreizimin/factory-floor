@@ -71,7 +71,7 @@ A crate shows its ticket's identifier on its top and front. Its color stands for
 
 Two colors are signals and belong to no project: amber means that a person is needed, and red that something failed or stopped. A crate that waits or asks glows amber, one that stopped or failed glows red. A must-stop crate has red bands and a small flag. No state is shown by color alone: a barrier is down, a stopped crate shakes, a crate that asks has a question mark above it, a flag stands up.
 
-Each place has its name under it, and each crate on the line has its identifier above it. Names never cover each other. When there is no room for all, the name of a chosen step comes first, then crates, then the places where something is happening. While a step is chosen, no other place's name stands on its machine or just above it, where it would seem to be that machine's name.
+Each place has its name under it, and each crate on the line has its identifier above it. Names never cover each other. When there is no room for all, the name of a chosen step comes first, then crates, then the places where something is happening. While a step is chosen, no other place's name stands on its machine or just above it, where it would seem to be that machine's name. The board's buttons at the left edge lie over the picture, and a name they would cover is left out, unless it is that of the chosen step.
 
 ## The camera
 
@@ -80,6 +80,8 @@ The camera starts where the whole line is in view. On a screen taller than wide 
 The viewer can turn, move closer and move away, within limits that keep the floor in view. When a run is chosen, the camera goes to its crate and stays with it, from whatever angle and distance the viewer gives it. When none is chosen any more, it goes back to the start. Without a chosen run or step, a camera the viewer has moved is left alone.
 
 When a step is chosen, the camera goes to its machine or barrier and shows it from the front, whole and with its name, as large as there is room for. A press on the picture does not stop it on the way. The viewer can then turn around the step and move closer or away. A turned camera keeps its angle and still fits the step into the room there is; once the viewer has chosen the distance too, that stays. Choosing the step again starts over.
+
+During the guided walk the camera goes from stop to stop, to each as to a chosen step. The viewer can turn it and move it closer meanwhile; the next stop starts over. No step counts as chosen then. At the walk's end the camera goes back to the start, on a tall screen to the walk's crate. While the walk is paused the machines stand still, as in a paused replay.
 
 The board covers parts of the screen: above, below, and at the sides with the list of steps and the panels. On a tall screen an open panel stands under the picture, so the picture moves up for it, and for "How it works" too. Everything the camera shows has its middle in the middle of what is left free, and the whole line, where it is shown, fits into it. On a screen where the list only lies over the picture for a moment, the picture does not move for it.
 
@@ -114,6 +116,8 @@ When the viewer's system asks for less motion, the camera goes to its places at 
 - Where every crate is, its state, which machines work, when the rocket leaves and what is on the shelf (`playback` § Places, § Live, § Replay). Pinned in `src/scene/scene.test.ts`.
 - Where a person always is, where one is needed, and when a thumbs up of which kind is shown (`playback` § Places, § Live, § Replay, PLAY-008, PLAY-009, PLAY-034, PLAY-036). Pinned in `src/scene/scene.test.ts`.
 - When a place is free for a show (`playback` § Places, PLAY-053). Pinned in `src/scene/scene.test.ts`.
+- Where the guided walk is and whether it is paused (`playback` § The guided walk, PLAY-061, PLAY-063). Pinned in `src/scene/scene.test.ts`.
+- How much room the guided walk's panel takes (`board` § The guided walk, BOARD-078). Pinned in `e2e/walk.spec.ts`.
 - Which run is chosen, and that a crate's click chooses one (`board` § Choosing a run). Pinned in `e2e/floor.spec.ts`.
 - Which step is chosen, how much of the screen the board covers, and on which screens the list of steps makes way (`board` § Choosing a step, § The page, BOARD-001, BOARD-061, BOARD-064, BOARD-067). Pinned in `e2e/floor.spec.ts`.
 

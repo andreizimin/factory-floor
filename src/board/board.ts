@@ -1,10 +1,10 @@
 // The page around the picture.
 import type { FeedView } from '../feed/feed';
 import type { Run } from '../feed/format';
-import { canReplay, isFree, type Floor, type Speed } from '../playback/playback';
+import { canReplay, canWalk, isFree, type Floor, type Speed, type Walk } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
 import { drawingOf } from './drawings';
-import { approvedAs, DECIDES, entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, type Entry } from './words';
+import { approvedAs, DECIDES, entries, happened, HOW, panelStays, PLACE_NAMES, standing, titleOf, WALK, walked, type Entry } from './words';
 
 export interface Actions {
   choose(mode: 'live' | 'replay'): void;
@@ -14,6 +14,10 @@ export interface Actions {
   speed(speed: Speed): void;
   seekRun(id: string): void;
   madeUpDay(on: boolean): void;
+  startWalk(): void;
+  pauseWalk(): void;
+  resumeWalk(): void;
+  leaveWalk(): void;
 }
 /** Milliseconds after which a drawing that was set going stands still again; the styles let none move for longer. */
 const DRAWN = 2900;
@@ -81,6 +85,28 @@ export class Board {
   private readonly stepPanel = el('aside', { class: 'sheet step', hidden: true, tabindex: '-1', 'aria-labelledby': 'step-name' }, el('button', { class: 'close', text: '×', 'aria-label': 'Close the step', click: () => this.letGo() }), this.stepName, this.stepText);
   /** The chosen step's machine, while the scene cannot draw it; `since` is when it was first seen going. */
   private drawing: { element: SVGElement; goes: boolean; since: number | null } | null = null;
+  private readonly sentence = el('p', { text: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval." });
+  private readonly invitation = el('div', { class: 'invitation', hidden: true },
+    el('span', { text: "New here? Follow one request for Andrei's projects through the factory, in about a minute." }),
+    el('div', {}, el('button', { text: 'Start the walk', class: 'plain first', click: () => this.startWalk() }), el('button', { text: 'Not now', class: 'link', click: () => this.notNow() })));
+  /** Whether the invitation still stands: until a walk was started or the viewer put it away. */
+  private invites = true;
+  private readonly walkButton = el('button', { text: 'Guided walk', class: 'plain', hidden: true, click: () => this.startWalk() });
+  /** One button for all three, so that the focus stays where it is. */
+  private readonly walkPlay = el('button', { class: 'plain', click: () => {
+    const walk = this.last?.floor.walk;
+    if (!walk?.stop) this.actions.startWalk();
+    else if (walk.paused) this.actions.resumeWalk();
+    else this.actions.pauseWalk();
+  } });
+  private readonly walkWords = el('div');
+  private readonly walkPanel = el('aside', { class: 'sheet walk', hidden: true, 'aria-label': 'Guided walk' }, this.walkWords, el('div', { class: 'keys' }, this.walkPlay, el('button', { text: 'Leave the walk', class: 'plain', click: () => this.actions.leaveWalk() })));
+  private readonly corner = el('div', { class: 'corner' }, this.stepsButton, this.walkButton);
+  /** What the guided walk leaves out besides what has its own reason to be there. */
+  private readonly besides: HTMLElement[] = [];
+  /** The stop the walk's panel shows; null while no walk is on. */
+  private walkAt: string | null = null;
+  private walkShown = '';
   private readonly spoken = el('p', { class: 'spoken', 'aria-live': 'polite' });
   private readonly footer = el('footer');
   private readonly actions: Actions;
@@ -111,9 +137,10 @@ export class Board {
     const name = el('div', { class: 'name' }, el('h1', { text: 'Factory floor' }));
     if (o.stage) name.append(el('span', { text: o.stage, 'data-stage': '' }));
     root.append(
-      el('header', {}, el('div', { class: 'title' }, name, el('p', { text: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval." })), buttons),
-      this.stepsButton, this.steps, this.how, this.panel, this.stepPanel, this.footer, this.spoken,
+      el('header', {}, el('div', { class: 'title' }, name, this.sentence, this.invitation), buttons),
+      this.corner, this.steps, this.how, this.panel, this.stepPanel, this.walkPanel, this.footer, this.spoken,
     );
+    this.besides.push(this.sentence, buttons, this.list, this.corner);
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !root.isConnected) return;
       this.closeTop();
@@ -124,16 +151,20 @@ export class Board {
   get covered(): number {
     return this.footer.offsetHeight;
   }
-  /** Where the panel of the chosen run or step stands, if there is one. */
+  /** Where the panel of the chosen run or step, or of the guided walk, stands, if there is one. */
   get openPanel(): DOMRect | null {
-    const open = [this.panel, this.stepPanel].find((p) => !p.hidden);
+    const open = [this.panel, this.stepPanel, this.walkPanel].find((p) => !p.hidden);
     return open?.getBoundingClientRect() ?? null;
+  }
+  /** Where the buttons stand that lie over the picture; empty while they are left out. */
+  get overPicture(): DOMRect {
+    return this.corner.getBoundingClientRect();
   }
   /** How far an open panel that stands on the footer reaches above it. */
   // @spec SCENE-025, SCENE-038
   get panelHeight(): number {
     const foot = window.innerHeight - this.covered;
-    return Math.max(0, ...[this.panel, this.stepPanel, this.how].filter((e) => !e.hidden).map((e) => foot - e.getBoundingClientRect().top));
+    return Math.max(0, ...[this.panel, this.stepPanel, this.walkPanel, this.how].filter((e) => !e.hidden).map((e) => foot - e.getBoundingClientRect().top));
   }
   /** How far the list of steps reaches into the picture; on a small screen it only lies over it for a moment. */
   // @spec SCENE-038
@@ -159,13 +190,88 @@ export class Board {
       this.speeds.forEach((b, i) => press(b, SPEEDS[i] === replay.speed));
     }
     if (this.run && !feed.runs.some((r) => r.id === this.run)) this.letGo();
-    const list = entries(floor, feed.runs);
-    this.showList(list);
-    this.announce(list, floor);
+    if (!floor.walk) {
+      const list = entries(floor, feed.runs);
+      this.showList(list);
+      this.announce(list, floor);
+    }
     this.showPanel();
     this.restDrawing(floor, now);
+    this.showWalk(floor.walk, canWalk(feed.runs));
     // @spec BOARD-008
     for (const [place, mark] of this.decides) mark.hidden = !floor.people.includes(place);
+  }
+
+  // @spec BOARD-070, BOARD-071, BOARD-072, BOARD-076
+  private showWalk(walk: Walk | null, can: boolean): void {
+    const was = this.walkAt !== null;
+    this.root.classList.toggle('walking', !!walk);
+    for (const e of this.besides) e.hidden = !!walk;
+    this.walkButton.hidden = !can;
+    this.invitation.hidden = !!walk || !can || !this.invites;
+    this.root.classList.toggle('invites', !this.invitation.hidden);
+    this.walkPanel.hidden = !walk;
+    if (walk) {
+      this.showStop(walk);
+      if (!was) this.walkPlay.focus();
+      return;
+    }
+    this.walkAt = null;
+    this.walkShown = '';
+    if (was && !this.run && !this.place) this.focusWalkButton();
+  }
+  // @spec BOARD-073, BOARD-074, BOARD-075, BOARD-077, BOARD-078
+  private showStop({ run, stop, paused }: Walk): void {
+    say(this.walkPlay, !stop ? 'Start again' : paused ? 'Go on' : 'Pause');
+    const at = `${run.id} ${stop?.number ?? 'end'}`;
+    const decides = !!stop && this.last!.floor.people.includes(stop.place);
+    const now = JSON.stringify([at, run.title, decides]);
+    if (now === this.walkShown) return;
+    this.walkShown = now;
+    const which = `${run.ticket}, ${run.project}`;
+    const number = stop ? [`Stop ${stop.number} of ${PLACES.length}`] : [];
+    const told = stop ? [WALK[stop.place], ...happened(stop)] : walked(run);
+    this.walkWords.replaceChildren(
+      el('div', { class: 'which' }, el('p', { text: which }), ...number.map((text) => el('p', { text }))),
+      el('h2', { text: titleOf(run), ...(stop && stop.number > 1 ? { class: 'later' } : {}) }),
+      ...(stop ? [el('div', { class: 'where' }, el('h3', { text: PLACE_NAMES[stop.place] }), ...(decides ? [el('p', { class: 'decides', text: DECIDES })] : []))] : []),
+      ...told.map((text, i) => el('p', { text, ...(i && stop ? { class: 'happened' } : {}) })),
+    );
+    if (at === this.walkAt) return;
+    this.walkAt = at;
+    this.walkPanel.scrollTop = 0;
+    // What moved on the floor meanwhile is not told afterwards.
+    this.heard = null;
+    this.told.clear();
+    say(this.spoken, `${[which, ...number, titleOf(run), ...(stop ? [PLACE_NAMES[stop.place]] : [])].join('. ')}. ${told.join(' ')}`);
+  }
+  // @spec BOARD-070, BOARD-071
+  private startWalk(): void {
+    this.invites = false;
+    this.closeHow();
+    this.hideSteps();
+    this.letGo();
+    this.actions.startWalk();
+  }
+  // @spec BOARD-070, BOARD-076
+  private notNow(): void {
+    this.invites = false;
+    this.invitation.hidden = true;
+    this.root.classList.remove('invites');
+    this.focusWalkButton();
+  }
+  private focusWalkButton(): void {
+    (this.walkButton.hidden ? this.howButton : this.walkButton).focus();
+  }
+  /** Something was chosen in the scene during the walk: the walk ends, and the focus goes with the choice. */
+  // @spec BOARD-074
+  private leaveWalkFor(run: string | null, place: Place | null): void {
+    const inside = this.walkPanel.contains(document.activeElement);
+    this.choose(run, place);
+    this.actions.leaveWalk();
+    if (!inside) return;
+    if (this.place) this.stepPanel.focus();
+    else if (this.run) (this.items.get(this.run) ?? this.walkButton).focus();
   }
 
   /** The button stays in the keyboard's reach, where `disabled` would take its reason from a screen reader. Pressing it does nothing (PLAY-048). */
@@ -236,13 +342,15 @@ export class Board {
   // @spec BOARD-020, BOARD-021, BOARD-026
   chooseRun(id: string): void {
     if (this.run === id) return this.letGo();
-    this.choose(id, null);
+    if (this.last?.floor.walk) this.leaveWalkFor(id, null);
+    else this.choose(id, null);
     if (this.last?.floor.mode === 'replay') this.actions.seekRun(id);
   }
   // @spec BOARD-004, BOARD-061, BOARD-062
   chooseStep(place: Place): void {
     this.closeHow();
-    this.choose(null, place);
+    if (this.last?.floor.walk) this.leaveWalkFor(null, place);
+    else this.choose(null, place);
   }
   private choose(run: string | null, place: Place | null): void {
     [this.run, this.place] = [run, place];
@@ -342,6 +450,7 @@ export class Board {
   /** Closes what lies on top. */
   // @spec BOARD-063
   private closeTop(): void {
+    if (this.last?.floor.walk) return this.actions.leaveWalk();
     const chosen = this.run || this.place;
     if (!this.how.hidden) this.closeHow();
     else if (chosen && !this.steps.hidden && this.o.small()) this.hideSteps();

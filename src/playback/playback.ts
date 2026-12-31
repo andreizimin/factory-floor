@@ -3,6 +3,7 @@ import type { FeedView } from '../feed/feed';
 import type { Run, Step } from '../feed/format';
 import { barrierOf, PLACES, staysOf, type Approval, type Place, type Stay, type StayState } from './stays';
 import { travel, whereIn, type Piece, type Timing } from './travel';
+import { approvalsIn, planWalk, type WalkPlan, type WalkStop } from './walk';
 
 export type Where =
   | { kind: 'at'; place: Place; state: StayState | 'failed'; queue: number }
@@ -30,10 +31,18 @@ export interface Replay {
   paused: boolean;
   speed: number;
 }
+/** The guided walk while it is on. */
+export interface Walk {
+  /** As its record was when the walk began. */
+  run: Run;
+  /** Null at the walk's end. */
+  stop: WalkStop | null;
+  paused: boolean;
+}
 export interface Floor {
-  mode: 'live' | 'replay';
+  mode: 'live' | 'replay' | 'walk';
   chosenByViewer: boolean;
-  /** Whether what is shown is known to be how things are now. Always true in a replay. */
+  /** Whether what is shown is known to be how things are now. Always true in a replay and in the guided walk. */
   current: boolean;
   /** Up to when present stays are known to last, in milliseconds. */
   until: number;
@@ -48,6 +57,7 @@ export interface Floor {
   /** At most one at a place. */
   thumbs: Thumb[];
   replay: Replay | null;
+  walk: Walk | null;
 }
 export type Speed = 0.5 | 1 | 2 | 4;
 
@@ -68,6 +78,9 @@ const isOpen = (r: Run) => r.status !== 'ended';
 /** Whether there is anything to replay: only runs that have ended are. */
 // @spec PLAY-048
 export const canReplay = (runs: Run[]): boolean => !runs.every(isOpen);
+/** Whether there is a run for the guided walk to follow. */
+// @spec PLAY-060
+export const canWalk = (runs: Run[]): boolean => runs.some((r) => r.outcome === 'shipped');
 const endOf = (r: Run) => (r.endedAt ? Date.parse(r.endedAt) : changedAt(r));
 /** Open, or ended less than a minute ago. */
 const isRecent = (r: Run, now: number) => isOpen(r) || now - endOf(r) < QUIET;
@@ -93,6 +106,8 @@ const neededBy = (crates: Crate[]): Place[] =>
   PLACES.filter((p) => crates.some(({ where: w }) => w.kind === 'at' && w.place === p && (w.state === 'waiting' || w.state === 'asking' || w.state === 'stopped')));
 interface Loop { turns: Turn[]; length: number; moment: number; since: number; paused: boolean; speed: Speed }
 
+interface Walking { run: Run; shelf: Run[]; plan: WalkPlan; moment: number; since: number; paused: boolean }
+
 // @spec PLAY-050, PLAY-051
 export class Playback {
   private runs: Run[] = [];
@@ -113,6 +128,7 @@ export class Playback {
   private chosen: 'live' | 'replay' | null = null;
   private quietSince = 0;
   private loop: Loop | null = null;
+  private walk: Walking | null = null;
 
   constructor(private readonly o: { reducedMotion: boolean; madeUp?: boolean }) {}
 
@@ -124,6 +140,7 @@ export class Playback {
     const wasOpen = this.runs.some(isOpen) || this.runs.length === 0;
     const before = new Map(this.runs.map((r) => [r.id, r]));
     this.runs = feed.runs;
+    if (this.walk && feed.runs.some((r) => r.id === this.walk!.run.id && r.title === null)) this.walk.run = { ...this.walk.run, title: null };
     this.approvals = feed.approvals;
     for (const { pieces } of this.tracks.values()) for (const p of pieces) if (p.launch && p.from <= now) this.launched = Math.max(this.launched, p.from);
     this.given = this.thumbPieces().filter((p) => p.from <= now && now - p.from < THUMB * SECOND);
@@ -218,10 +235,11 @@ export class Playback {
     const mode = this.mode(now);
     const openRuns = this.runs.filter(isOpen).length;
     const people = PLACES.filter((p) => this.approvals.some((s) => barrierOf(s) === p));
-    if (mode === 'replay') return { mode, chosenByViewer: this.chosen === 'replay', current: true, until: now, openRuns, people, ...this.replayed(now) };
+    if (this.walk) return { mode: 'walk', chosenByViewer: false, current: true, until: now, openRuns, people, replay: null, ...this.walked(this.walk, now) };
+    if (mode === 'replay') return { mode, walk: null, chosenByViewer: this.chosen === 'replay', current: true, until: now, openRuns, people, ...this.replayed(now) };
     const until = this.known ? now : (this.knownUntil ?? now);
     const crates = this.live(now);
-    return { mode, chosenByViewer: this.chosen === 'live', current: this.known, until, openRuns, people, needed: neededBy(crates), crates, rocket: this.rocket(now), thumbs: thumbsAt(this.thumbPieces(), now, SECOND), replay: null };
+    return { mode, chosenByViewer: this.chosen === 'live', current: this.known, until, openRuns, people, needed: neededBy(crates), crates, rocket: this.rocket(now), thumbs: thumbsAt(this.thumbPieces(), now, SECOND), replay: null, walk: null };
   }
 
   private thumbPieces(): Given[] {
@@ -308,11 +326,60 @@ export class Playback {
     };
   }
 
+  // @spec PLAY-060, PLAY-062
+  private walked(walk: Walking, now: number): Pick<Floor, 'crates' | 'needed' | 'rocket' | 'thumbs' | 'walk'> {
+    const { run, shelf, plan, paused } = walk;
+    const moment = this.walkMoment(walk, now);
+    const piece = plan.pieces.find((p) => p.from <= moment && moment < p.to);
+    const crates = shelfOf(moment < plan.length || piece ? shelf : [...shelf, run]);
+    if (piece) crates.unshift({ run, where: whereIn(piece, moment), arrived: false });
+    const launch = plan.pieces.find((p) => p.launch)?.from ?? Infinity;
+    return {
+      crates,
+      needed: neededBy(crates),
+      thumbs: thumbsAt(approvalsIn(plan), moment, 1),
+      rocket: moment >= launch && moment - launch < ROCKET ? moment - launch : null,
+      walk: { run, stop: plan.stops.find((s) => moment < s.to) ?? null, paused },
+    };
+  }
+  private walkMoment(walk: Walking, now: number): number {
+    return walk.paused || this.hiddenAt !== null ? walk.moment : walk.moment + Math.max(0, now - walk.since) / SECOND;
+  }
+  /** Begins the walk of the run that shipped last, also when one is on. */
+  // @spec PLAY-060, PLAY-064
+  startWalk(now: number): void {
+    const run = this.runs.filter((r) => r.outcome === 'shipped').sort(byEnd).at(-1);
+    if (!run) return;
+    // A replay stands still behind the walk.
+    if (!this.walk && this.mode(now) === 'replay') {
+      const loop = this.replaying(now);
+      loop.moment = this.momentOf(loop, now);
+    }
+    const shelf = this.runs.filter((r) => r.id !== run.id && !isOpen(r) && endOf(r) <= Date.parse(run.startedAt));
+    this.walk = { run, shelf, plan: planWalk(run, this.o.reducedMotion), moment: 0, since: now, paused: false };
+  }
+  // @spec PLAY-063
+  pauseWalk(now: number): void {
+    if (this.walk) Object.assign(this.walk, { moment: this.walkMoment(this.walk, now), paused: true });
+  }
+  resumeWalk(now: number): void {
+    if (this.walk?.paused) Object.assign(this.walk, { since: now, paused: false });
+  }
+  // @spec PLAY-064
+  leaveWalk(now: number): void {
+    if (!this.walk) return;
+    this.walk = null;
+    if (this.loop) this.loop.since = now;
+  }
+
+  // @spec PLAY-063
   hidden(now: number): void {
+    if (this.walk) this.walk.moment = this.walkMoment(this.walk, now);
     this.hiddenAt = now;
   }
   shown(now: number): void {
     if (this.hiddenAt !== null && now - this.hiddenAt > AWAY) this.place = true;
+    if (this.walk && this.hiddenAt !== null) this.walk.since = now;
     this.hiddenAt = null;
   }
 

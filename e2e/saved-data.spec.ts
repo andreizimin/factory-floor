@@ -86,6 +86,23 @@ test('a chosen run or step, the explanation and the made-up day save nothing on 
   await expectNothingSaved(page);
 });
 
+// @spec BOARD-051, BOARD-070
+test('the invitation and the guided walk save nothing on the device, so the walk is offered again', async ({ page, isMobile }) => {
+  // a lower screen has no room for the invitation
+  if (!isMobile) await page.setViewportSize({ width: 640, height: 500 });
+  await page.goto('/');
+  await button(page, 'Not now').press('Enter');
+  await expect(button(page, 'Start the walk')).toBeHidden();
+  await expectNothingSaved(page);
+  await button(page, 'Start the walk').press('Enter');
+  await button(page, 'Pause').press('Enter');
+  await button(page, 'Go on').press('Enter');
+  await button(page, 'Leave the walk').press('Enter');
+  await expect(button(page, 'Start the walk')).toBeHidden();
+  await expectNothingSaved(page);
+  await expect(button(page, 'Start the walk')).toBeVisible();
+});
+
 // What the tests above do not do could still save something, so the code may not even name a means of storing.
 // @spec BOARD-051
 test("the page's code names no means of storing", () => {

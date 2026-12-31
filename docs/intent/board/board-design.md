@@ -21,6 +21,8 @@ A visitor who wants more opens "How it works", which has one sentence for each p
 
 The header and the footer cover the upper and the lower edge of the picture. A panel, of a chosen run, a chosen step or "How it works", stands at the right on a wide screen. On a screen at least as high as it is wide it stands on the footer, so that the picture is free above it.
 
+Under the sentence for visitors stands an invitation to the guided walk, and beside "Steps" the button "Guided walk". Both are there only when a run has shipped.
+
 A phone, held upright or sideways, has little room between what stands above the scene and what stands below it. The page takes a screen for one when it is less than 30 rem high or less than 44 rem wide; a tablet, where the list of steps also makes way for a panel, has room for both the step and the tickets. While the list of steps is open or a step is chosen there, the sentence for visitors, the tickets and a replay's controls make way, and they come back afterwards. Without 3D they stay, because no picture needs the room.
 
 On every address other than production, a marker beside the title names the stage, such as "ZZF-110", so that several tickets open side by side can be told apart. There is also a switch to the made-up day there. While it is on, the page says that everything shown is made up.
@@ -84,6 +86,48 @@ Without 3D there is no machine to look at, so the step's panel has a small flat 
 
 Otherwise the list and the panel work without 3D as they do with it, and only the camera is missing. The tickets then move aside for the button and, on a wide screen, for the open list.
 
+## The guided walk
+
+The walk (`playback` § The guided walk) is offered to every visitor when the page opens, and can be started at any time from its button. The invitation goes away for good, until the page is loaded again, once a walk was started or the viewer said "Not now". On a narrow screen it takes the place of the sentence for visitors, so that the header hardly grows. A phone held sideways has no room for it and keeps only the button.
+
+At each stop the panel says one line, what happens there and why:
+
+| Stop | The line |
+|---|---|
+| Intake | A request for one of Andrei's projects comes in. It gets a copy to work on, so that nothing live can break. |
+| Change order | The factory writes down what will change, so that there is a plan to agree on before any work is done. |
+| Approve the plan | Andrei is asked to approve the plan. Without his yes, nothing is built. |
+| Build | AI makes the change and writes its tests first, so that the work can be checked. |
+| Gate | Every check must pass, so that faults stop here. A change that fails goes back to the build. |
+| Deploy to dev | The change is put where it can be tried, so that the live version stays untouched. |
+| Preview | AI reviewers who did not build the change look for faults, because fresh eyes see more. |
+| Approve the result | Andrei is asked to approve the result. Without his yes, nothing is released. |
+| Deploy to prod | Only now does the change go live, so that nobody gets anything untested. |
+| Check and record | The live version is checked, because a release can still go wrong. |
+
+Under it stands what happened to this ticket there. Every row that applies is shown, in this order, and where none applies nothing is added:
+
+| When | The words |
+|---|---|
+| The ticket went from here to an earlier place | "This ticket was sent back from here once.", "twice.", "3 times." and so on |
+| An approval is recorded here, and the ticket stood here at any time | "Andrei reviewed and approved this one.", "Andrei approved this one without looking." or, when the record does not say whether he looked, "Andrei approved this one." |
+| An approval is recorded here, and the ticket never stood here | "Andrei had already approved this one, so it did not wait here." |
+| The ticket never stood here, and no approval is recorded here | "This ticket did not stop here." |
+
+No approval is ever claimed that the record does not hold.
+
+The invitation says "New here? Follow one request for Andrei's projects through the factory, in about a minute." with the buttons "Start the walk" and "Not now". The panel's buttons are "Pause" or "Go on", and "Leave the walk"; at the end "Start again" and "Leave the walk". The line that says how things stand reads "Guided walk. This is how", the walk's ticket and "went through the factory", unless the factory cannot be reached or understood, which it then says instead.
+
+These lines are not the sentences of "How it works": they also say why, and they hold for a tool as well as for an app, because the run that shipped last can be either. Both are kept side by side in the code, since a change to what a step does concerns both.
+
+While the walk is on, the panel is the only thing to read and to press. The sentence for visitors, the tickets, a replay's controls and all other buttons make way, and only the title, the line that says how things stand and, on the made-up day, the word that all is made up stay. The panel stands where a step's does and has the ticket's identifier, project and title, the number of the stop, the place's name, the words above and its buttons. All of it is in sight without scrolling on a common phone. To that end a long title is cut to two lines for the eye, and a phone held sideways shows the title only at the first stop. Where there is still too little room, as with enlarged text, the panel scrolls, its buttons stay in sight, and each stop begins at the top.
+
+At the end the panel says "That is the whole line. This ticket went live." and how long the run took. It does not say that the ticket is live, because a release can be taken back later.
+
+Clicking a crate or a place's name in the scene leaves the walk and chooses it. Escape leaves the walk.
+
+One button pauses, goes on and starts again, so the keyboard's focus stays where it is through the whole walk. A screen reader is told each stop's words once.
+
 ## How things stand
 
 One line always says how current the page is:
@@ -93,6 +137,7 @@ One line always says how current the page is:
 | Live, with open runs | "Live. Last word from the factory at" and the time |
 | Live, just after the last run ended | The same |
 | Replay | "Nothing is running. Replaying recent runs." |
+| The guided walk | "Guided walk. This is how", the ticket and "went through the factory." |
 | A replay the viewer chose while a run is open | "Replay. A run is in progress now", with a way to go to it |
 | The factory cannot be reached | "Cannot reach the factory. This is how things stood at" and the time |
 | A file could not be understood | "The factory sent something this page does not understand. This is how things stood at" and the time |
@@ -127,6 +172,9 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 | Nothing to replay | An unavailable button with its reason always in sight | Hide the button; a message after it is pressed; a hint under the mouse | A hidden button leaves a visitor not knowing that there are replays. A message comes only after a press that seemed to fail, and a phone has no mouse to show a hint. |
 | An approval after which the step did not pass | "Did not go on" | "Sent back" | Andrei may have approved it and something else failed. The public file does not say which it was. |
 | A run that was just approved and already waits again | Its entry says that it waits | Say how the approval ended | That Andrei is needed must never be hidden. The panel and the screen reader still tell of the approval. |
+| Offering the walk | Each time the page opens | Only on the first visit | To know a first visit, the page would have to store something in the browser. |
+| The walk's words | Lines of their own | The sentences of "How it works" | Those say what happens but seldom why, and speak of an app where the ticket can be about a tool. |
+| The rest of the page during the walk | Left out | Kept | The list and the choice between Live and Replay speak of something other than what the picture then shows, and a phone has no room for them beside the panel. |
 | How old the information is | Always shown | A warning after some time without news | A run can wait a day for an approval without news. A warning would mostly be wrong. |
 
 ## Relies on
@@ -134,6 +182,7 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 - That there is something to replay once a run has ended, and not before (`playback` § Replay, PLAY-048). Pinned in `src/board/board.test.ts`.
 - What is shown at each moment, whether it is live or a replay, and a run's stays (`playback` § Places, § The past of a run, § Live, § Replay). Pinned in `src/board/board.test.ts`.
 - When a thumbs up is shown, for which run and of which kind (`playback` § Live, § Replay, PLAY-034, PLAY-036). Pinned in `src/board/board.test.ts`.
+- The walk's stops, and what happened to the run at each (`playback` § The guided walk, PLAY-060, PLAY-061, PLAY-065). Pinned in `src/board/board.test.ts`.
 - Where a person always decides (`playback` § Places, PLAY-008). Pinned in `src/board/board.test.ts`.
 - Whether Andrei reviewed a change he approved (`feed` § What it accepts, FEED-016). Pinned in `src/board/board.test.ts`.
 - How current the runs are (`feed` § What it says). Pinned in `src/board/board.test.ts`.
