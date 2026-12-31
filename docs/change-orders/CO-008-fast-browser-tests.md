@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Minor fix |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-30 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-30 |
+| Completed | 2026-12-30 |
 | Ticket | ZZF-217 |
 
 ## Request
@@ -80,4 +80,36 @@ None.
 
 ## Outcome
 
-Filled in after the change is complete.
+Written before the requester's check on the ticket's site.
+
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | none | none | |
+| LLDs | none | none | |
+| Specs | +0 ~0 −0 | +0 ~0 −0 | |
+| Tests | none | none | |
+| Code | 1 file | 1 file | |
+
+### Checks
+
+- The new step that reports the time was run on this Mac on the report of a real browser test of this app, once within a limit and once over it.
+- The factory's conformance check, run on this branch's files, finds nothing.
+
+### Surprises
+
+- The plan says that the tests of one file do not run side by side. In `e2e/floor.spec.ts` and `e2e/walk.spec.ts` they do, by a setting in the files themselves. The ticket for faster tests should look at drawing and at waiting for movement.
+- The ticket's site differs from the live one in more than the ticket's name: it also has the "Busy day" button, as every site but the live one has.
+
+### Commits
+
+One commit on this branch after the change order's.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 324 → 324, browser unchanged |
+| Lines changed | +59 −3 (workflow), +10 −0 (design and instructions) |
+| Deployed | the ticket's own site on push; production on merge |
