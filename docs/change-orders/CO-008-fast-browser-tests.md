@@ -101,15 +101,17 @@ Written before the requester's check on the ticket's site.
 
 - The plan says that the tests of one file do not run side by side. In `e2e/floor.spec.ts` and `e2e/walk.spec.ts` they do, by a setting in the files themselves. The ticket for faster tests should look at drawing and at waiting for movement.
 - The ticket's site differs from the live one in more than the ticket's name: it also has the "Busy day" button, as every site but the live one has.
+- The first run of this change on GitHub was ended by the job's limit of 25 minutes. Installing the test browsers took 21 of them, where it takes less than one otherwise, so the browser tests could not finish. Nothing here changes that step.
+- The unit test "stops at each place once, longer where there is more to see or to say" needs about 4 seconds of its limit of 5 on this Mac, and failed on time there while the Mac was busy. It passes when fewer tests run at once, and on GitHub.
 
 ### Commits
 
-One commit on this branch after the change order's.
+Two commits on this branch after the change order's: the change, and this record of the run that GitHub ended.
 
 ### Measurements
 
 | | |
 |---|---|
-| Tests before → after | unit 324 → 324, browser unchanged |
+| Tests before → after | unit 325 → 325, browser unchanged |
 | Lines changed | +59 −3 (workflow), +10 −0 (design and instructions) |
 | Deployed | the ticket's own site on push; production on merge |
