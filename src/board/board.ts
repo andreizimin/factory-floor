@@ -78,7 +78,8 @@ export class Board {
     ...PLACES.map((p) => el('div', { 'data-how': p }, el('h3', { text: PLACE_NAMES[p] }), this.decides.get(p)!, el('p', { text: HOW[p] }))));
   private readonly howButton = el('button', { text: 'How it works', class: 'plain', click: () => this.openHow() });
   private readonly stepItems = PLACES.map((p) => el('button', { text: PLACE_NAMES[p], 'data-step': p, click: () => this.chooseStep(p) }));
-  private readonly steps = el('nav', { id: 'steps', class: 'steps', hidden: true, 'aria-label': 'Steps' }, el('ol', {}, ...this.stepItems.map((b) => el('li', {}, b))));
+  private readonly goesOn = el('span', { class: 'goes-on', hidden: true, 'aria-hidden': 'true' });
+  private readonly steps = el('nav', { id: 'steps', class: 'steps', hidden: true, 'aria-label': 'Steps' }, el('ol', {}, ...this.stepItems.map((b) => el('li', {}, b))), this.goesOn);
   private readonly stepsButton = el('button', { text: 'Steps', class: 'plain steps-button', 'aria-expanded': 'false', 'aria-controls': 'steps', click: () => (this.steps.hidden ? this.showSteps() : this.hideSteps()) });
   private readonly stepName = el('h2', { id: 'step-name' });
   private readonly stepText = el('p');
@@ -113,6 +114,8 @@ export class Board {
   private readonly footer = el('footer');
   private readonly actions: Actions;
   private shownRun = '';
+  /** What a screen reader was last told of a chosen step; gone when the step is let go, so that it is heard again when it is chosen again. */
+  private toldStep = '';
 
   constructor(private readonly root: HTMLElement, private readonly o: { actions: Actions; madeUpDay: boolean; stage: string | null; small: () => boolean; color: (project: string) => string }) {
     this.actions = o.actions;
@@ -134,6 +137,7 @@ export class Board {
     }
     this.offerReplay([], 'waiting');
     this.reshaped();
+    this.steps.addEventListener('scroll', () => this.measured());
     buttons.append(el('div', {}, el('div', { class: 'choice', role: 'group', 'aria-label': 'What the floor shows' }, this.live, this.replay), this.noReplay));
     this.footer.append(this.list, this.controls);
     const name = el('div', { class: 'name' }, el('h1', { text: 'Factory floor' }));
@@ -356,11 +360,13 @@ export class Board {
     else this.choose(id, null);
     if (this.last?.floor.mode === 'replay') this.actions.seekRun(id);
   }
-  // @spec BOARD-004, BOARD-061, BOARD-062
+  // @spec BOARD-004, BOARD-061, BOARD-062, BOARD-084
   chooseStep(place: Place): void {
+    const again = place === this.place;
     this.closeHow();
     if (this.last?.floor.walk) this.leaveWalkFor(null, place);
     else this.choose(null, place);
+    if (!again) this.tellStep(place);
   }
   private choose(run: string | null, place: Place | null): void {
     [this.run, this.place] = [run, place];
@@ -368,6 +374,13 @@ export class Board {
     this.refresh();
     this.draw(true);
     this.makeWay();
+    if (!place && this.toldStep && this.spoken.textContent === this.toldStep) say(this.spoken, '');
+  }
+  /** Where the focus moves to the step's panel, a screen reader reads that by itself. */
+  private tellStep(place: Place): void {
+    if (this.stepPanel.contains(document.activeElement)) return;
+    this.toldStep = `${PLACE_NAMES[place]}. ${HOW[place]}`;
+    say(this.spoken, this.toldStep);
   }
   // @spec BOARD-021, BOARD-022, BOARD-063, BOARD-066
   private letGo(): void {
@@ -437,6 +450,12 @@ export class Board {
     this.steps.hidden = false;
     this.stepsButton.setAttribute('aria-expanded', 'true');
     this.putStepsFirst();
+  }
+  /** To be called when the list of steps may have got another size. */
+  // @spec BOARD-082
+  measured(): void {
+    const s = this.steps;
+    this.goesOn.hidden = s.scrollHeight - s.clientHeight - s.scrollTop < 8;
   }
   // @spec BOARD-066
   private hideSteps(): void {

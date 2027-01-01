@@ -35,4 +35,4 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | [CO-010](CO-010-live-runs-on-test-sites.md) | Test sites can load the live runs | Bug | Done | +2 ~1 | +2 ~1 |
 | [CO-011](CO-011-reviewer-progress.md) | The floor says how far a review is | Feature | Done | +3 ~3 | +3 ~3 |
 | [CO-014](CO-014-see-through-gate.md) | The Gate can be seen through from the front | Minor fix | Done | +1 | +1 |
-| [CO-016](CO-016-steps-list-leftovers.md) | The Steps list shows that it goes on, stays in reach and is heard | Minor fix | Proposed | +3 | |
+| [CO-016](CO-016-steps-list-leftovers.md) | The Steps list shows that it goes on, stays in reach and is heard | Minor fix | Done | +3 | +3 |

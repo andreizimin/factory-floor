@@ -82,6 +82,10 @@ Closing the panel or pressing Escape lets the step go. Choosing it again does no
 
 A wide screen has room for the list, the picture and a panel side by side, so the list stays open until the viewer hides it. On a screen that is taller than wide or narrower than 64 rem there is no such room. There the list lies over whatever is on the screen and makes way as soon as anything is chosen or "How it works" opens. The page has one rule for when the list makes way, and the board, the styles and the camera all go by it. A step's panel stands where a ticket's does.
 
+The list can be longer than the room it has. While its last step is not whole in sight, a small arrow over a fading lower edge shows that more follows. The mark lies over the last row in sight without taking its clicks, and the list keeps the step with the keyboard's focus clear of it.
+
+With text at twice its usual size the header and the footer would fill an upright phone. There the header takes at most 45% of the height, the footer leaves room for the button "Steps" between them, and both scroll when they hold more. At the usual size neither does. Without 3D the footer is the page itself and scrolls as a whole. On a sideways or a wide screen nothing keeps the button in reach with text that large.
+
 Escape closes one thing at a time, from the top: "How it works", a list that lies over a panel, the chosen step or run, the list.
 
 The keyboard's focus never stays on something that is hidden. When the list makes way for a step, the focus goes to the step's panel; from a panel that closes, it goes back to the step in the list, or to the button "Steps" while the list is hidden.
@@ -155,7 +159,7 @@ Times are in the viewer's own time zone. A time that is not today comes with its
 
 ## For everyone
 
-Everything can be done with a keyboard. A screen reader is told about a run's change of place or state once, in the words of the table above for where a run is, and never during a replay. When a thumbs up appears on the live floor, a screen reader is told the ticket, the place and how the approval ended, before anything else that is told at that moment. It is not told of each reviewer who is done; the count is there to be read in the entry and the panel. Text stands out clearly from what is behind it, stays readable at twice its size, and nothing makes a phone scroll sideways.
+Everything can be done with a keyboard. A screen reader is told about a run's change of place or state once, in the words of the table above for where a run is, and never during a replay. When a thumbs up appears on the live floor, a screen reader is told the ticket, the place and how the approval ended, before anything else that is told at that moment. When a step is chosen and the focus stays where it was, a screen reader is told the step's name and sentence, in a replay too; where the focus moves to the step's panel, it reads that by itself. It is not told of each reviewer who is done; the count is there to be read in the entry and the panel. Text stands out clearly from what is behind it, stays readable at twice its size, and nothing makes a phone scroll sideways.
 
 Text from the factory is shown as text and never read as page code.
 
@@ -173,6 +177,8 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 | What a chosen step opens | A small panel for that step | "How it works" at that step | The long explanation covers more of the floor than the one sentence that was asked for. |
 | A click on a step's name in the scene | The same as choosing it in the list | Open "How it works" there | Two ways to pick a step that do different things have to be learned. |
 | Choosing the chosen step again | Show it anew | Let it go, as with a run | On a phone the list closes after a choice, and someone who has turned the camera away picks the step to get back to it. |
+| That the list of steps goes on | A mark over its lower edge | A list cut in the middle of a row; a scroll bar that always shows | Where a row is cut depends on the height of the screen, and many systems hide scroll bars until something moves. |
+| A header that is too high with very large text | It scrolls | Leave parts of it out | What is left out is missing for the people who need large text, while what scrolls can still be reached. |
 | The drawing in a step's panel | Only without 3D | Always | With 3D the machine itself is in view beside the panel, and a second one would draw the eye from it and from the sentence. |
 | A held back title | Say that it is not public yet | Leave it empty | An empty place looks like a fault. |
 | Nothing to replay | An unavailable button with its reason always in sight | Hide the button; a message after it is pressed; a hint under the mouse | A hidden button leaves a visitor not knowing that there are replays. A message comes only after a press that seemed to fail, and a phone has no mouse to show a hint. |

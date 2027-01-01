@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Minor fix |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-31 |
-| Approved | |
-| Completed | |
+| Approved | 2027-01-01 |
+| Completed | 2027-01-01 |
 | Ticket | ZZF-202 |
 
 ## Request
@@ -100,4 +100,30 @@ None.
 
 ## Outcome
 
-Filled in before the work is handed over.
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | None | None | |
+| LLDs | `board` § Choosing a step, § For everyone, 2 decisions | As predicted | |
+| Specs | 3 added | 3 added | |
+| Tests | 2 files | 2 files | |
+| Code | 3 files | 3 files | |
+
+### Surprises
+
+- The mark goes one frame after the list has reached its end, because the page hears of scrolling only then. For that frame it lies over the last step.
+
+### Commits
+
+One commit on this branch after the change order's.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 339 → 341, browser 122 → 126, of which 24 are skipped because they are for the other device |
+| Checks | typecheck, unit tests, spec check, build and browser tests pass on a laptop. Both new browser tests and both new unit tests fail without the change |
+| Lines changed | see the pull request |
+| Agent time | not measured |
+| Deployed | on merge |

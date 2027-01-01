@@ -861,6 +861,97 @@ test('everything can be reached and used with a keyboard', async ({ page, isMobi
   await expect(stepsButton(page)).toBeFocused();
 });
 
+// @spec BOARD-082
+test('the list of steps shows that it goes on', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the sizes are the same on both');
+  await jump(page);
+  await open(page);
+  const mark = page.locator('.goes-on');
+  const list = stepList(page);
+  const end = () => list.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  const goesOn = async () => {
+    await expect(mark).toBeVisible();
+    await expect(mark).toHaveAttribute('aria-hidden', 'true');
+    await end();
+    await expect(mark).toBeHidden();
+    await expect(stepItem(page, PLACES.at(-1)!)).toBeInViewport({ ratio: 1 });
+    await list.evaluate((e) => e.scrollTo(0, 0));
+    await expect(mark).toBeVisible();
+  };
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await stepsButton(page).click();
+  await expect(stepItem(page, PLACES.at(-1)!)).toBeInViewport({ ratio: 1 });
+  await expect(mark).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await goesOn();
+  // the focused step is never under the mark
+  await stepItem(page, PLACES[0]!).focus();
+  for (const place of PLACES) {
+    await expect(stepItem(page, place)).toBeFocused();
+    // the mark goes in the frame after the list has scrolled
+    await expect.poll(() => page.evaluate(() => {
+      const [m, f] = [document.querySelector('.goes-on')!.getBoundingClientRect(), document.activeElement!.getBoundingClientRect()];
+      return m.height > 0 && f.bottom > m.top + 1;
+    }), { message: place, timeout: 2_000 }).toBe(false);
+    await page.keyboard.press('Tab');
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: 'Busy day' }).click();
+  await page.getByRole('button', { name: 'Replay', exact: true }).click();
+  await list.evaluate((e) => e.scrollTo(0, 0));
+  await goesOn();
+  // a click on the mark chooses the step beneath it
+  const box = (await mark.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const beneath = await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('[data-step]')?.getAttribute('data-step'), [x, y]);
+  expect(PLACES).toContain(beneath);
+  await page.mouse.click(x, y);
+  await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES[beneath as Place]);
+});
+
+// @spec BOARD-083
+test('the button for the steps stays in reach with text at twice its size', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the sizes are the same on both');
+  await jump(page);
+  await open(page);
+  await page.getByRole('button', { name: 'Busy day' }).click();
+  const sizes = [[360, 550], [390, 664], [390, 844]] as const;
+  const scrolls = () => page.evaluate(() => ['header', 'footer'].filter((s) => ((e) => e.scrollHeight > e.clientHeight + 1)(document.querySelector(s)!)));
+  const inReach = () => page.evaluate(() => {
+    const button = document.querySelector('.steps-button')!;
+    const b = button.getBoundingClientRect();
+    const top = (x: number, y: number) => button.contains(document.elementFromPoint(b.left + b.width * x, b.top + b.height * y));
+    return b.top >= 0 && b.bottom <= innerHeight && top(0.5, 0.5) && top(0.1, 0.15) && top(0.9, 0.85);
+  });
+  const whole = () => page.evaluate(() => {
+    const [header, list] = ['header', '#steps'].map((s) => document.querySelector(s)!.getBoundingClientRect());
+    return list!.top >= header!.bottom && [...document.querySelectorAll('#steps button')].some((e) => ((r) => r.top >= list!.top && r.bottom <= Math.min(list!.bottom, innerHeight))(e.getBoundingClientRect()));
+  });
+  const replay = page.getByRole('button', { name: 'Replay', exact: true });
+  for (const mode of ['live', 'replay']) {
+    if (mode === 'replay') await replay.click();
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(scrolls, `${mode}, ${width}`).toEqual([]);
+    }
+  }
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  for (const mode of ['replay', 'live']) {
+    if (mode === 'live') await page.getByRole('button', { name: 'Live', exact: true }).click();
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(inReach, `${mode}, ${width}`).toBe(true);
+      await stepsButton(page).click();
+      await expect.poll(whole, `${mode}, ${width}`).toBe(true);
+      await stepsButton(page).click();
+      for (const last of [replay, page.locator('button[data-run]').last()]) {
+        await last.scrollIntoViewIfNeeded();
+        await expect(last).toBeInViewport();
+      }
+    }
+  }
+});
+
 // @spec BOARD-043
 test('nothing scrolls sideways', async ({ page }) => {
   const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

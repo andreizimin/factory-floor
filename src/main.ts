@@ -100,9 +100,11 @@ if (import.meta.env.VITE_STAGE !== 'production' && scene) window.floorView = () 
 const measure = new ResizeObserver(() => {
   document.documentElement.style.setProperty('--top', `${header.offsetHeight}px`);
   document.documentElement.style.setProperty('--bottom', `${board.covered}px`);
+  board.measured();
 });
 measure.observe(header);
 measure.observe(document.querySelector('footer')!);
+measure.observe(byId('steps'));
 
 let frame = 0;
 let worded = 0;
