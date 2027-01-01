@@ -14,15 +14,15 @@ export default $config({
   // gives it, which the workflow reads from `url` below, and is removed with the ticket's branch.
   // @spec HOST-005, HOST-010, HOST-011, HOST-012, HOST-013, HOST-014, HOST-015, HOST-017, HOST-020, HOST-021, HOST-022
   async run() {
-    const { cacheRules, domainFor, hasRunData, SENDER, senderPolicy, senderTrust } = await import('./deploy/hosting');
+    const { cacheRules, domainFor, hasRunData, readableByAnySite, SENDER, senderPolicy, senderTrust } = await import('./deploy/hosting');
     const domain = domainFor($app.stage);
+    // It also covers answers with status 404, so that a test site can tell "no file yet" from "no answer".
+    const headers = new aws.cloudfront.ResponseHeadersPolicy('AnySite', readableByAnySite);
     const router = new sst.aws.Router('Address', {
       domain: domain ? { name: domain } : undefined,
       transform: {
         cdn: (args) => {
-          // AWS's own "SimpleCORS" rule: any page may read what is here, which is all public. It also covers
-          // answers with status 404, so that the dev page can tell "no file yet" from "no answer".
-          args.defaultCacheBehavior = { ...(args.defaultCacheBehavior as object), responseHeadersPolicyId: '60669652-455b-4ae9-85a4-c4c02393f86c' } as typeof args.defaultCacheBehavior;
+          args.defaultCacheBehavior = { ...(args.defaultCacheBehavior as object), responseHeadersPolicyId: headers.id } as typeof args.defaultCacheBehavior;
         },
       },
     });

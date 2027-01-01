@@ -17,7 +17,7 @@ Prefix `HOST`. Design: [hosting-design.md](hosting-design.md).
 - [ ] **HOST-012**: The content network shall keep a copy of `/data/runs.json` no longer than the object's own caching rule allows.
 - [ ] **HOST-013**: While the data bucket holds no `runs.json`, a request for `/data/runs.json` shall be answered with status 404.
 - [ ] **HOST-014**: The data bucket shall not be readable from outside other than through the production address.
-- [ ] **HOST-015**: The production address shall let pages of any origin read `/data/runs.json`.
+- [x] **HOST-015**: The production address shall let pages of any origin read `/data/runs.json` with a `GET` request to which they add no header of their own, whatever headers the browser adds.
 - [x] **HOST-016**: The page of every stage shall take the run data from the production address.
 - [ ] **HOST-017**: A deploy shall neither change nor remove `runs.json` in the data bucket.
 
@@ -38,3 +38,5 @@ Prefix `HOST`. Design: [hosting-design.md](hosting-design.md).
 - [ ] **HOST-042**: On the `production` stage, `test:live` shall fail if `/data/runs.json` at the production address answers with anything other than a file the feed accepts (FEED-010, FEED-011) or status 404.
 - [x] **HOST-043**: `test:live` shall fail if the made-up day cannot be chosen or the marker of BOARD-006 does not show the name of the deployed stage on a stage other than `production`, or if the made-up day or a marker is there on the `production` stage.
 - [x] **HOST-044**: The result of `test:live` shall not depend on which runs the run data holds.
+- [x] **HOST-045**: On the `production` stage, `test:live` shall fail if `/data/runs.json` at the production address, asked for with the `Origin` of another site and `Cache-Control: max-age=0`, answers without `access-control-allow-origin: *`, whether its status is 200 or 404.
+- [x] **HOST-046**: On every stage other than `production`, `test:live` shall fail if the page at the address in `LIVE_URL`, asked for with the `Origin` of another site and `Cache-Control: max-age=0`, answers without `access-control-allow-origin: *`, or with `access-control-allow-methods`, which shows that the site's bucket gave the permission and not the address's own rule.
