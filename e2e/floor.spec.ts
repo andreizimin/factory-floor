@@ -1099,6 +1099,24 @@ test('the button for the steps stays in reach with text at twice its size', asyn
   }
 });
 
+// Setting the room between header and footer while the browser still tells their sizes is an error in Safari, which fails any test here.
+// @spec BOARD-083
+test('the page follows the size of its text and of the screen without an error', async ({ page }) => {
+  await open(page);
+  const room = () => page.evaluate(() => {
+    const set = (name: string) => document.documentElement.style.getPropertyValue(name);
+    return set('--top') === `${document.querySelector<HTMLElement>('header')!.offsetHeight}px` && set('--bottom') !== '';
+  });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  for (const round of [1, 2]) {
+    for (const [width, height] of [[360, 550], [390, 664], [390, 844], [640, 340], [740, 340], [768, 1024], [1280, 600], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(room, `${width} × ${height}, round ${round}`).toBe(true);
+      await page.waitForTimeout(100);
+    }
+  }
+});
+
 // @spec BOARD-043
 test('nothing scrolls sideways', async ({ page }) => {
   const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

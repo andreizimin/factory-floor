@@ -97,10 +97,20 @@ const scene = Scene.start(byId('view'), byId('names'), {
 if (import.meta.env.VITE_STAGE !== 'production' && scene) window.floorView = () => scene.view();
 
 // The panels stand between the header and the footer, whose heights follow their text.
-const measure = new ResizeObserver(() => {
+const measured = () => {
   document.documentElement.style.setProperty('--top', `${header.offsetHeight}px`);
   document.documentElement.style.setProperty('--bottom', `${board.covered}px`);
   board.measured();
+};
+// The footer's height can follow from the header's. Setting it while the browser still tells the sizes is an error in Safari, so it waits a frame.
+let due = 0;
+const measure = new ResizeObserver((changes) => {
+  if (due) return;
+  if (!changes.some((c) => c.target === header)) return measured();
+  due = requestAnimationFrame(() => {
+    due = 0;
+    measured();
+  });
 });
 measure.observe(header);
 measure.observe(document.querySelector('footer')!);

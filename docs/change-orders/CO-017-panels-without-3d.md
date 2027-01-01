@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Bug |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-28 |
-| Approved | |
-| Completed | |
+| Approved | 2027-01-01 |
+| Completed | 2027-01-01 |
 | Ticket | ZZF-118 |
 
 ## Request
@@ -99,23 +99,28 @@ None.
 | HLD | None | None | |
 | LLDs | `board` § Choosing a step | As predicted | |
 | Specs | 1 added | 1 added | |
-| Tests | 1 file | 1 file | |
-| Code | 1 file | 1 file | |
+| Tests | 1 file | 1 file | Two tests added, one changed |
+| Code | 2 files | 2 files | `src/main.ts` waits a frame only when the header's height changed, not at every change of size |
 
 ### Surprises
 
-None.
+- The first build passed every test on this machine and failed in GitHub: with text at twice its size, Safari reports an error when the page changes the room between header and footer while it is still being told their sizes. That change stands in `src/main.ts`, which the change order did not declare, so it was amended and approved again. The new test shows the error on this machine too.
+- Waiting a frame at every change of size made the list of steps shrink just after it had been scrolled to its end, which the test of BOARD-082 noticed. Only the header's height can set off the error, so only its changes wait.
 
 ### Commits
 
-One commit on this branch after the change order's.
+| Hash | Message |
+|---|---|
+| `ce75d9f` | The panels without 3D: design, spec, test and style |
+| `5d37924` | Merge of main, with the specs of both tickets |
+| the last one | The room between header and footer, and this outcome |
 
 ### Measurements
 
 | | |
 |---|---|
-| Tests before → after | unit 365 → 365, browser 138 → 140, of which 26 are skipped because they are for the other device |
-| Checks | typecheck, unit tests, spec check, build and browser tests pass. The new browser test, and the changed one on a phone, fail without the change |
+| Tests before → after | unit 367 → 367, browser 142 → 146 over both devices, 28 of them skipped because they are for the other device |
+| Checks | Typecheck, unit tests, spec check, build and browser tests pass. Without the change in `src/main.ts` the new test fails on the phone every time (3 of 3) |
 | Lines changed | see the pull request |
 | Agent time | not measured |
 | Deployed | on merge |
