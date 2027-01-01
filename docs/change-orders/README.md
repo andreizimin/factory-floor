@@ -30,3 +30,4 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | [CO-006](CO-006-step-shows.md) | A little show at the step that is picked | Feature | Done | +8 ~2 | +8 ~2 |
 | [CO-008](CO-008-fast-browser-tests.md) | The time of the browser tests, and the rules that keep them fast | Minor fix | Done | none | none |
 | [CO-009](CO-009-browser-tests-in-two-halves.md) | The browser tests run in two halves, in Playwright's own image | Minor fix | Done | none | none |
+| [CO-012](CO-012-browser-tests-under-the-limit.md) | The browser tests stay under the 7-minute limit | Minor fix | Proposed | none | |
