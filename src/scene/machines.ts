@@ -7,6 +7,8 @@ import { AMBER, glide, positionOf, RED, rocketLook, STILL, type PlaceLook, type 
 /** `work` goes from 0 (still) to 1 (at work); `rocket` is seconds since it left. */
 type Move = (time: number, work: number, scan: PlaceLook['scan'], rocket: number | null) => void;
 export interface Machine {
+  /** All that stands there, without the light of a show. */
+  body: T.Group;
   /** The room it takes on the floor, whichever way its arm stands. */
   room: T.Box3;
   /** While a show is on, or its machine still comes to rest from it, `show` says how the machine stands; otherwise its work does. */
@@ -55,7 +57,7 @@ function withShow(scene: T.Scene, g: T.Group, room: T.Box3, { move, show, brough
     else move(time, work, scan, rocket);
   };
   set(0, 0, 'off', null);
-  return { room, move: set, signal };
+  return { body: g, room, move: set, signal };
 }
 
 function base(scene: T.Scene, place: Place, width: number) {

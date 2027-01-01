@@ -15,6 +15,7 @@ import { crateLook, distanceFor, paceOf, personAt, personLook, placeLook, positi
 import { buildMachine, type Machine } from './machines';
 import { placeNames, type Name } from './names';
 import { EYE, PersonModel, THUMB, ThumbModel } from './people';
+import { pickAt, type Picked } from './pick';
 import { Smooth, type Effect } from './smooth';
 import type { View } from './view';
 
@@ -486,24 +487,25 @@ export class Scene {
     for (const end of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(end, (e) => held.delete(e.pointerId));
   }
 
-  // @spec SCENE-035
+  // @spec SCENE-035, SCENE-057
   private listenForClicks(canvas: HTMLCanvasElement): void {
     const ray = new T.Raycaster();
-    const runAt = (e: PointerEvent): string | undefined => {
+    const picked = (e: PointerEvent): Picked => {
       ray.setFromCamera(new T.Vector2((e.clientX / this.size.width) * 2 - 1, 1 - (e.clientY / this.size.height) * 2), this.camera);
-      const shown = [...this.crates.values()].map((c) => c.group).filter((g) => g.visible);
-      return ray.intersectObjects(shown).find((h) => h.object.visible)?.object.userData['run'] as string | undefined;
+      return pickAt(ray, new Map([...this.crates].map(([run, c]) => [run, c.group])), this.machines);
     };
     let down: { x: number; y: number } | null = null;
-    canvas.addEventListener('pointerdown', (e) => (down = e.isPrimary ? { x: e.clientX, y: e.clientY } : null));
+    canvas.addEventListener('pointerdown', (e) => (down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY } : null));
     canvas.addEventListener('pointermove', (e) => {
       if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK) down = null;
-      if (e.pointerType === 'mouse' && !e.buttons) canvas.style.cursor = runAt(e) ? 'pointer' : 'grab';
+      if (e.pointerType === 'mouse' && !e.buttons) canvas.style.cursor = picked(e) ? 'pointer' : 'grab';
     });
     canvas.addEventListener('pointerup', (e) => {
-      const run = down && runAt(e);
+      const at = down && picked(e);
       down = null;
-      if (run) this.hooks.chooseRun(run);
+      if (!at) return;
+      if ('run' in at) this.hooks.chooseRun(at.run);
+      else this.hooks.chooseStep(at.place);
     });
   }
 
