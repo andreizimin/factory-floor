@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Minor fix |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-31 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-31 |
+| Completed | 2026-12-31 |
 | Ticket | ZZF-208 |
 
 ## Request
@@ -105,3 +105,30 @@ None.
 ## Outcome
 
 Filled in before the work is handed over.
+
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | none | none | |
+| LLDs | 3 sections | 3 sections | |
+| Specs | +1 ~3 | +1 ~3 | |
+| Tests | 3 files | 3 files | |
+| Code | 5 files | 5 files | |
+
+### Surprises
+
+None.
+
+### Commits
+
+One commit on this branch after the change order's.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 328 → 331, browser +2 (one test, on both devices) |
+| Lines changed | see the commit |
+| Agent time | not measured |
+| Released | the ticket's own site on push; production on merge |

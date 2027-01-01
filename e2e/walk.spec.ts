@@ -183,6 +183,24 @@ for (const [kind, sizes] of [['upright', [[360, 640], [390, 664], [820, 1180]]],
       }
     });
 
+// @spec BOARD-081
+test('the words about an approval come without moving anything', async ({ page, send }) => {
+  // Short words, and none before them: the room that is kept is then theirs alone.
+  send([shipped('b', 80)]);
+  await open(page);
+  await start(page);
+  // a plain run's first stops last seven seconds
+  await wait(page, 14.5);
+  await expect(heading(page)).toHaveText(PLACE_NAMES['intent-barrier']);
+  const places = () => panel(page).evaluate((e) => [e, ...e.querySelectorAll('h3, .decides, .keys, button')].map((x) => (({ top, left, width, height }) => [top, left, width, height])(x.getBoundingClientRect())));
+  const words = panel(page).getByText('Andrei approved this one.');
+  await expect(words).toBeHidden();
+  const before = await places();
+  await wait(page, 3.5);
+  await expect(words).toBeVisible();
+  expect(await places()).toEqual(before);
+});
+
 // @spec BOARD-043, BOARD-078
 test('with large text the panel scrolls and keeps its buttons in sight', async ({ page, isMobile, send }) => {
   test.skip(isMobile, 'the sizes are its own');

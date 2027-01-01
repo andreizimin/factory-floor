@@ -711,7 +711,9 @@ describe('the board', () => {
       draw();
     };
     const invitation = () => root.querySelector('.invitation');
-    const seen = () => [...panel()!.querySelectorAll('p, h2, h3')].filter(visible).map((e) => e.textContent);
+    /** What the panel shows; words that are kept back only take their room, which the browser tests look at. */
+    const seen = () => [...panel()!.querySelectorAll('p, h2, h3')].filter((e) => visible(e) && !e.matches('.later-on')).map((e) => e.textContent);
+    const keptBack = () => [...panel()!.querySelectorAll('.later-on')].map((e) => e.textContent);
     const spoken = () => root.querySelector('[aria-live]')!.textContent;
     const one = shipped('ZZF-1', 80, { title: '[app] [Feature] A better list', project: 'garden' });
 
@@ -774,7 +776,7 @@ describe('the board', () => {
       page([one], { approvals: ['change-order'] });
       button(/^Start the walk$/)!.click();
       expect(seen()).toEqual(['ZZF-1, garden', 'Stop 1 of 10', 'A better list', 'Intake', WALK.intake]);
-      later(15);
+      later(19);
       expect(seen()).toEqual(['ZZF-1, garden', 'Stop 3 of 10', 'A better list', 'Approve the plan', 'A person decides here', WALK['intent-barrier'], 'Andrei approved this one.']);
       later(23);
       expect(seen()).toEqual(['ZZF-1, garden', 'Stop 4 of 10', 'A better list', 'Build', WALK.build]);
@@ -789,6 +791,7 @@ describe('the board', () => {
       const facts = (run: Run) => {
         page([run]);
         button(/^Start the walk$/)!.click();
+        // the last thing a stop says, when its thumbs up has been there for a while
         const found: Record<string, string[]> = {};
         for (let s = 0; s < 90; s++) {
           later(s);
@@ -874,8 +877,48 @@ describe('the board', () => {
       button(/^Leave the walk$/)!.click();
       expect(document.activeElement).toBe(button(/^Guided walk$/));
     });
-    // @spec BOARD-077
-    it('tells a screen reader of each stop once', () => {
+    // @spec BOARD-081, BOARD-073
+    it('says that a stop was approved only from its thumbs up on, and keeps the room before', () => {
+      const first = shipped('a', 80).waits[0]!;
+      for (const [change, words] of [
+        [first, 'Andrei approved this one.'],
+        [looked('change-order', 14, 20, true), 'Andrei reviewed and approved this one.'],
+        [looked('change-order', 14, 20, false), 'Andrei approved this one without looking.'],
+        [looked('change-order', 14, 14, true), 'Andrei had already approved this one, so it did not wait here.'],
+      ] as const) {
+        page([{ ...one, waits: [change, one.waits[1]!] }]);
+        button(/^Start the walk$/)!.click();
+        for (const [begins, text] of [[14, words], [50, 'Andrei approved this one.']] as const) {
+          for (const before of [0.1, 2, 3.9]) later(begins + before), expect([before, seen().includes(text), keptBack()]).toEqual([before, false, [text]]);
+          for (const after of [4.1, 6, 7.9]) later(begins + after), expect([after, seen().at(-1), keptBack()]).toEqual([after, text, []]);
+          later(begins + 8.1);
+          expect([seen().includes(text), keptBack()]).toEqual([false, []]);
+        }
+      }
+      // nothing is kept back where no approval is recorded
+      page([{ ...one, waits: [] }]);
+      button(/^Start the walk$/)!.click();
+      later(14.5);
+      expect([seen().at(-1), keptBack()]).toEqual(['This ticket did not stop here.', []]);
+    });
+    // @spec BOARD-081
+    it('keeps the words back for as long as the walk is paused before the thumbs up', () => {
+      page([one]);
+      button(/^Start the walk$/)!.click();
+      later(16);
+      button(/^Pause$/)!.click();
+      later(60);
+      expect(keptBack()).toEqual(['Andrei approved this one.']);
+      send([{ ...one, title: null }]);
+      expect([seen().includes('Title not public yet'), keptBack()]).toEqual([true, ['Andrei approved this one.']]);
+      button(/^Go on$/)!.click();
+      later(61);
+      expect(keptBack()).toEqual(['Andrei approved this one.']);
+      later(62.5);
+      expect([seen().at(-1), keptBack()]).toEqual(['Andrei approved this one.', []]);
+    });
+    // @spec BOARD-077, BOARD-081
+    it('tells a screen reader of each stop once, and of an approval when its words appear', () => {
       page([one, reached('build', { id: 'b' })]);
       const said: string[] = [];
       const listen = () => spoken() !== said.at(-1) && said.push(spoken()!);
@@ -888,8 +931,9 @@ describe('the board', () => {
       send([one, reached('gate', { id: 'b' })]);
       expect(spoken()).toBe('not again');
       for (let s = 7; s < 85; s++) later(s), listen();
-      expect(said).toHaveLength(11);
-      expect(said[2]).toBe(`ZZF-1, garden. Stop 3 of 10. A better list. Approve the plan. ${WALK['intent-barrier']} Andrei approved this one.`);
+      // ten stops, two approvals and the end
+      expect(said).toHaveLength(13);
+      expect(said.slice(2, 4)).toEqual([`ZZF-1, garden. Stop 3 of 10. A better list. Approve the plan. ${WALK['intent-barrier']}`, 'Andrei approved this one.']);
       expect(said.at(-1)).toMatch(/That is the whole line\. This ticket went live\. It took 1 h 20 min/);
       // what moved meanwhile is not told afterwards
       button(/^Leave the walk$/)!.click();
