@@ -35,4 +35,5 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | [CO-011](CO-011-reviewer-progress.md) | The floor says how far a review is | Feature | Done | +3 ~3 | +3 ~3 |
 | [CO-015](CO-015-click-a-machine.md) | Clicking a machine picks its step | Feature | Done | +2 ~3 | +2 ~3 |
 | [CO-014](CO-014-see-through-gate.md) | The Gate can be seen through from the front | Minor fix | Done | +1 | +1 |
+| [CO-016](CO-016-steps-list-leftovers.md) | The Steps list shows that it goes on, stays in reach and is heard | Minor fix | Done | +3 | +3 |
 | [CO-012](CO-012-browser-tests-under-the-limit.md) | The browser tests stay under the 7-minute limit | Minor fix | Done | none | none |
