@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-28 |
-| Approved | |
-| Completed | |
+| Approved | 2027-01-01 |
+| Completed | 2027-01-01 |
 | Ticket | ZZF-117 |
 
 ## Request
@@ -106,33 +106,30 @@ None.
 
 ## Outcome
 
-Filled in after the change is complete. This section is the record of how intent turned into code.
-
 ### Predicted vs Actual
 
 | Level | Predicted | Actual | Notes |
 |---|---|---|---|
-| HLD | n changes | n changes | |
-| LLDs | n sections | n sections | |
-| Specs | +a ~r −d | +a ~r −d | |
-| Tests | n files | n files | |
-| Code | n files | n files | |
+| HLD | None | None | |
+| LLDs | `scene`: 3 sections, `board`: 3 sections | As predicted | |
+| Specs | 2 added, 2 revised | 2 added, 2 revised | |
+| Tests | 3 files | 3 files | Two unit tests and three browser tests added |
+| Code | 5 files | 5 files | |
 
 ### Surprises
 
-Anything the prediction missed or got wrong, and why: a hidden dependency, a spec that turned out ambiguous, a test that exposed a wrong assumption.
+- The first form of the browser test waited for the first crate on each of three screens and took 19 seconds. It now does so on one, and takes 8.
 
 ### Commits
 
-| Hash | Message |
-|---|---|
-| `abc1234` | ... |
+One commit on this branch after the change order's.
 
 ### Measurements
 
 | | |
 |---|---|
-| Tests before → after | unit n → n, browser n → n |
-| Lines changed | +n −n (code), +n −n (tests), +n −n (docs) |
-| Agent time | approximate active time |
-| Deployed | YYYY-MM-DD, or not deployed |
+| Tests before → after | unit 367 → 369, browser 146 → 152 over both devices, 28 of them skipped because they are for the other device |
+| Checks | Typecheck, unit tests, spec check, build and browser tests pass |
+| Lines changed | +42 −13 (code), +118 (tests), +12 −5 (design and specs) |
+| Agent time | not measured |
+| Deployed | on merge |

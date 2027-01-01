@@ -75,7 +75,7 @@ Each place has its name under it, and each crate on the line has its identifier 
 
 ## The camera
 
-The camera starts where the whole line is in view. On a screen taller than wide the line does not fit, so the camera shows the part around the crate that changed last.
+The camera starts where the whole line is in view. On a screen taller than wide the line does not fit, so the camera shows the part around the crate that changed last. With no crate on the floor it shows where the line begins: the open end of the belt, Intake above it and, below, the place where the line ends. When the viewer moves the camera for the first time, the scene tells the board, whose hint has then done its work.
 
 The viewer can turn, move closer and move away, within limits that keep the floor in view. When a run is chosen, the camera goes to its crate and stays with it, from whatever angle and distance the viewer gives it. When none is chosen any more, it goes back to the start. Without a chosen run or step, a camera the viewer has moved is left alone.
 
@@ -107,7 +107,8 @@ When the viewer's system asks for less motion, the camera goes to its places at 
 | The shape of the line | Two rows joined by a bend | One straight line; a ring | Ten places in one row are too small to read on a laptop. A ring has no beginning and no end. |
 | What says that a person is involved | A figure of a person | A color; a symbol on a sign | A color has to be learned, and amber and red are taken. A sign is one more thing on a machine. A person among machines needs no explanation. |
 | The two kinds of approval | One hand, with an open or a closed eye | Two different hands; two colors | Both are approvals, so the hand is the same. The eye says what differs, without color. |
-| Phones | Show the part where something changed last | Shrink the whole line | On a narrow screen the whole line is a few millimeters high. |
+| Phones | Show the part where something changed last, and without a crate the part where the line begins | Shrink the whole line | On a narrow screen the whole line is a few millimeters high. |
+| The first view without a crate | Stand at Intake | Ride along the line once, then stop | A ride takes time, moves the picture under the viewer's finger and has to be left out for viewers who ask for less motion. |
 | The view of a chosen step | From the front each time | From the angle the viewer had | From behind or from the side a machine hides behind itself or another one. From the front each step is found in the same way. |
 | A crate that stands in a machine | The click is on the crate, also where the machine covers it | On whichever is nearer to the viewer | A post or a welding arm before the crate would take the click from the ticket, which is what moves and what is small. The machine has enough other room to be clicked. |
 | The gaps of a machine | A click there is on the machine | Only what is drawn counts | A finger is wider than a post, and the arch of the Gate is mostly gap. |
@@ -123,6 +124,7 @@ When the viewer's system asks for less motion, the camera goes to its places at 
 - Where the guided walk is and whether it is paused (`playback` § The guided walk, PLAY-061, PLAY-063). Pinned in `src/scene/scene.test.ts`.
 - How much room the guided walk's panel takes (`board` § The guided walk, BOARD-078). Pinned in `e2e/walk.spec.ts`.
 - Which run is chosen, and that a crate's click chooses one (`board` § Choosing a run). Pinned in `e2e/floor.spec.ts`.
+- Where the board's hint lies over the picture (`board` § The page, BOARD-086). Pinned in `e2e/floor.spec.ts`.
 - Which step is chosen, how much of the screen the board covers, and on which screens the list of steps makes way (`board` § Choosing a step, § The page, BOARD-001, BOARD-061, BOARD-064, BOARD-067). Pinned in `e2e/floor.spec.ts`.
 
 ## References

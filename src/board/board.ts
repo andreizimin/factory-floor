@@ -103,6 +103,9 @@ export class Board {
   private readonly walkWords = el('div');
   private readonly walkPanel = el('aside', { class: 'sheet walk', hidden: true, 'aria-label': 'Guided walk' }, this.walkWords, el('div', { class: 'keys' }, this.walkPlay, el('button', { text: 'Leave the walk', class: 'plain', click: () => this.actions.leaveWalk() })));
   private readonly corner = el('div', { class: 'corner' }, this.stepsButton, this.walkButton);
+  /** How the picture is moved, on a tall screen, until the viewer has done it. */
+  private readonly hint = el('p', { class: 'hint', 'aria-hidden': 'true', text: 'Drag to look around' });
+  private hints = true;
   /** What the guided walk leaves out besides what has its own reason to be there. */
   private readonly besides: HTMLElement[] = [];
   /** The stop the walk's panel shows; null while no walk is on. */
@@ -144,7 +147,7 @@ export class Board {
     if (o.stage) name.append(el('span', { text: o.stage, 'data-stage': '' }));
     root.append(
       el('header', {}, el('div', { class: 'title' }, name, this.sentence, this.invitation), buttons),
-      this.corner, this.steps, this.how, this.panel, this.stepPanel, this.walkPanel, this.footer, this.spoken,
+      this.hint, this.corner, this.steps, this.how, this.panel, this.stepPanel, this.walkPanel, this.footer, this.spoken,
     );
     this.besides.push(this.sentence, buttons, this.list, this.corner);
     document.addEventListener('keydown', (e) => {
@@ -162,9 +165,9 @@ export class Board {
     const open = [this.panel, this.stepPanel, this.walkPanel].find((p) => !p.hidden);
     return open?.getBoundingClientRect() ?? null;
   }
-  /** Where the buttons stand that lie over the picture; empty while they are left out. */
-  get overPicture(): DOMRect {
-    return this.corner.getBoundingClientRect();
+  /** Where the buttons and the hint stand that lie over the picture; empty while they are left out. */
+  get overPicture(): DOMRect[] {
+    return [this.corner, this.hint].map((e) => e.getBoundingClientRect());
   }
   /** How far an open panel that stands on the footer reaches above it. */
   // @spec SCENE-025, SCENE-038
@@ -204,8 +207,20 @@ export class Board {
     this.showPanel();
     this.restDrawing(floor, now);
     this.showWalk(floor.walk, canWalk(feed.runs));
+    this.showHint();
     // @spec BOARD-008
     for (const [place, mark] of this.decides) mark.hidden = !floor.people.includes(place);
+  }
+
+  // @spec BOARD-086
+  private showHint(): void {
+    const open = this.last!.floor.walk || this.run || this.place || !this.steps.hidden || !this.how.hidden;
+    this.hint.hidden = !this.hints || !!open || !this.noPicture.hidden;
+  }
+  /** The viewer has moved the picture, so they know how. */
+  cameraMoved(): void {
+    this.hints = false;
+    this.hint.hidden = true;
   }
 
   // @spec BOARD-070, BOARD-071, BOARD-072, BOARD-076
@@ -525,6 +540,7 @@ export class Board {
   // @spec BOARD-034
   cannotDraw(): void {
     this.noPicture.hidden = false;
+    this.hint.hidden = true;
     this.root.classList.add('no-3d');
     this.draw(false);
   }

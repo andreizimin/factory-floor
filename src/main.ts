@@ -80,7 +80,8 @@ const scene = Scene.start(byId('view'), byId('names'), {
   chooseRun: (id) => board.chooseRun(id),
   chooseStep: (place) => board.chooseStep(place),
   cannotDraw: () => board.cannotDraw(),
-  buttons: () => board.overPicture,
+  over: () => board.overPicture,
+  cameraMoved: () => board.cameraMoved(),
   // On a tall screen an open panel stands under the picture, not beside it.
   // @spec SCENE-025, SCENE-038
   covered: () => {

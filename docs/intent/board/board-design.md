@@ -23,6 +23,8 @@ The header and the footer cover the upper and the lower edge of the picture. A p
 
 Under the sentence for visitors stands an invitation to the guided walk, and beside "Steps" the button "Guided walk". Both are there only when a run has shipped.
 
+A screen that is at least as high as it is wide shows only a part of the line, and nothing in the picture says that it can be moved. So "Drag to look around" stands there just above the footer until the visitor has moved the picture, by turning it or by coming closer or going away. Then it goes, and comes back only when the page is loaded again, because the page remembers no one. It makes way while a panel, "How it works", the list of steps or the guided walk is open, and it is not there without 3D. It lies over the picture on a dark ground of its own, and a tap goes through it to what is beneath.
+
 A phone, held upright or sideways, has little room between what stands above the scene and what stands below it. The page takes a screen for one when it is less than 30 rem high or less than 44 rem wide; a tablet, where the list of steps also makes way for a panel, has room for both the step and the tickets. While the list of steps is open or a step is chosen there, the sentence for visitors, the tickets and a replay's controls make way, and they come back afterwards. Without 3D they stay, because no picture needs the room.
 
 On every address other than production, a marker beside the title names the stage, such as "ZZF-110", so that several tickets open side by side can be told apart. There is also a switch to the made-up day there. While it is on, the page says that everything shown is made up.
@@ -159,7 +161,7 @@ Times are in the viewer's own time zone. A time that is not today comes with its
 
 ## For everyone
 
-Everything can be done with a keyboard. A screen reader is told about a run's change of place or state once, in the words of the table above for where a run is, and never during a replay. When a thumbs up appears on the live floor, a screen reader is told the ticket, the place and how the approval ended, before anything else that is told at that moment. When a step is chosen and the focus stays where it was, a screen reader is told the step's name and sentence, in a replay too; where the focus moves to the step's panel, it reads that by itself. It is not told of each reviewer who is done; the count is there to be read in the entry and the panel. Text stands out clearly from what is behind it, stays readable at twice its size, and nothing makes a phone scroll sideways.
+Everything can be done with a keyboard. A screen reader is told about a run's change of place or state once, in the words of the table above for where a run is, and never during a replay. When a thumbs up appears on the live floor, a screen reader is told the ticket, the place and how the approval ended, before anything else that is told at that moment. Screen readers pass over the hint about dragging, as they do over the picture it is about. When a step is chosen and the focus stays where it was, a screen reader is told the step's name and sentence, in a replay too; where the focus moves to the step's panel, it reads that by itself. It is not told of each reviewer who is done; the count is there to be read in the entry and the panel. Text stands out clearly from what is behind it, stays readable at twice its size, and nothing makes a phone scroll sideways.
 
 Text from the factory is shown as text and never read as page code.
 
@@ -206,6 +208,7 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 - When a title is missing from the file (`andreizimin/software-factory-andrei`, `floor` § When a title is public, FLOOR-010, FLOOR-011). Pinned in `src/board/board.test.ts`.
 - The places of the line and their order (`playback` § Places, PLAY-001). Pinned in `src/board/board.test.ts`.
 - That a click on a place's name, its machine or its barrier chooses the step, and that the camera goes to a chosen step (`scene` § The camera, SCENE-035, SCENE-037, SCENE-056). Pinned in `e2e/floor.spec.ts`.
+- When the viewer has moved the camera (`scene` § The camera, SCENE-058). Pinned in `e2e/floor.spec.ts`.
 - What the show of each step is and which signs it leaves out (`scene` § Shows, SCENE-050, SCENE-053), and the colors that are signals (`scene` § Crates, SCENE-013). The signal colors are pinned in `src/board/board.test.ts`; what the drawings show is unpinned.
 - When a place is free for a show (`playback` § Places, PLAY-053). Pinned in `src/board/board.test.ts`.
 - Each project's color, that a crate can be clicked, and that the scene says when it cannot draw (`scene` § Crates, § The camera, § Staying smooth). Pinned in `e2e/floor.spec.ts`.

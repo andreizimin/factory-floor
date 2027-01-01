@@ -14,6 +14,8 @@ export interface View {
   show: string | null;
   camera: Point;
   target: Point;
+  /** Where the line begins: the open end of the belt, and what the machine of `intake` takes of the screen. */
+  start: { belt: { x: number; y: number }; machine: { left: number; right: number; top: number; bottom: number } };
   /** What the chosen step's machine or barrier takes of the screen. */
   chosenStep: { left: number; right: number; top: number; bottom: number } | null;
   frames: number;
