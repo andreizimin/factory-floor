@@ -1,6 +1,6 @@
 // Everything the board says.
 import type { FeedView } from '../feed/feed';
-import type { Outcome, Run } from '../feed/format';
+import { STEPS, type Outcome, type Run } from '../feed/format';
 import { changedAt, type Crate, type Floor } from '../playback/playback';
 import { staysOf, type Place, type Stay } from '../playback/stays';
 import type { WalkStop } from '../playback/walk';
@@ -124,6 +124,31 @@ export function panelStays(run: Run, until: number): PanelStay[] {
     const unseen = s.approval && !s.approval.waited ? s.approval : null;
     return unseen ? [stay, { place: PLACE_NAMES[unseen.place], ended: approvedAs(unseen.reviewed), took: null, present: false }] : [stay, ...reviewers(s)];
   });
+}
+export interface Headline { number: string; words: string }
+const span = (from: string, to: string) => Date.parse(to) - Date.parse(from);
+/** What sums a run up: each number with its words. */
+// @spec BOARD-089
+export function headlines(run: Run, until: number): Headline[] {
+  const way = [...run.steps.map((s) => s.step), run.step].map((s) => STEPS.indexOf(s));
+  const iterations = 1 + way.filter((s, i) => i > 0 && s < way[i - 1]!).length;
+  const approvals = run.waits.filter((w) => w.kind === 'approval');
+  return [
+    run.endedAt ? { number: length(span(run.startedAt, run.endedAt)), words: 'Took' } : { number: length(until - Date.parse(run.startedAt)), words: 'So far' },
+    { number: `${iterations}`, words: iterations === 1 ? 'Iteration' : 'Iterations' },
+    { number: `${run.waits.length}`, words: run.waits.length === 1 ? 'Time a person stepped in' : 'Times a person stepped in' },
+    ...(approvals.length > 0 ? [{ number: length(approvals.reduce((sum, w) => sum + span(w.shownAt, w.dealtAt), 0)), words: 'For approvals' }] : []),
+    ...(typeof run.tokens === 'number' ? [{ number: tokensAs(run.tokens), words: 'Tokens' }] : []),
+  ];
+}
+// @spec BOARD-091
+export const tokensAs = (n: number): string => (n < 1000 ? `${n}` : n < 999_500 ? `${Math.round(n / 1000)}K` : `${(n / 1_000_000).toFixed(1)}M`);
+/** Where an open run is, by its record; null once it has ended. */
+// @spec BOARD-090
+export function nowAt(run: Run): string | null {
+  const stay = staysOf(run).find((s) => s.present);
+  if (!stay) return null;
+  return PLACE_NAMES[stay.place] + (stay.state === 'waiting' || stay.state === 'asking' ? ', waiting for Andrei' : stay.state === 'stopped' ? ', stopped' : '');
 }
 // @spec BOARD-027
 export const approvedAs = (reviewed: boolean | null): string => (reviewed === null ? 'Approved' : reviewed ? 'Reviewed and approved' : 'Approved without looking');

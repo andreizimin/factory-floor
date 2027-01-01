@@ -69,6 +69,10 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
 .sheet li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: 0.2rem 0; border-top: 1px solid #0a323722; }
 .sheet li span:last-child { text-align: right; }
 .sheet .now { font-weight: 700; }
+.sheet .at { color: var(--deep); font-weight: 700; margin-top: 0.4rem; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr)); gap: 0.5rem 0.9rem; margin-top: 0.6rem; }
+.sheet .numbers p { font-size: 0.85rem; line-height: 1.2; }
+.numbers strong { display: block; font-size: 1.3rem; line-height: 1.15; color: var(--deep); }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* How the picture is moved, where only a part of the line fits. It takes no tap. */

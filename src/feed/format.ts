@@ -37,6 +37,8 @@ export interface Run {
   waits: Wait[];
   /** The review under way. Missing or null where there is none or the file does not say. */
   review?: Review | null;
+  /** How many the run used in all. Missing or null where the file does not say. */
+  tokens?: number | null;
 }
 export interface PublicFile { format: 1; sentAt: string; runs: Run[]; factory?: unknown }
 
@@ -63,13 +65,15 @@ const isReview: Check = (v) => {
   return time(startedAt) && Number.isInteger(of) && Number.isInteger(done) && (of as number) >= 1 && (done as number) >= 0 && (done as number) <= (of as number);
 };
 
+const isCount: Check = (v) => Number.isInteger(v) && (v as number) >= 0;
+
 /** The file, if everything in it can be used; otherwise null. */
-// @spec FEED-010, FEED-011, FEED-012, FEED-014, FEED-016, FEED-017
+// @spec FEED-010, FEED-011, FEED-012, FEED-014, FEED-016, FEED-017, FEED-018
 export function accept(raw: unknown): PublicFile | null {
   if (!isFile(raw)) return null;
   const file = raw as PublicFile;
   const known = (w: Wait): Wait => (!('reviewed' in w) || (w.kind === 'approval' && yesNo(w.reviewed)) ? w : { ...w, reviewed: undefined });
-  return { ...file, runs: file.runs.map((r) => ({ ...r, waits: r.waits.map(known), ...('review' in r && !isReview(r.review) ? { review: null } : {}) })) };
+  return { ...file, runs: file.runs.map((r) => ({ ...r, waits: r.waits.map(known), ...('review' in r && !isReview(r.review) ? { review: null } : {}), ...('tokens' in r && !isCount(r.tokens) ? { tokens: null } : {}) })) };
 }
 
 const isObject: Check = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);

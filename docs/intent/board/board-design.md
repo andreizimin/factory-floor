@@ -58,7 +58,21 @@ Tags in square brackets at the start of a title, such as "[folding-app] [Bug]", 
 
 Choosing an entry, or its crate in the scene, opens the run's panel. A ticket with several runs has an entry for each, and each has a panel of its own. Choosing it again, closing the panel or pressing Escape lets it go. At most one run is chosen, and choosing one lets a chosen step go. If it leaves the page's data, it is let go. A chosen run that is not part of the replay keeps its panel while the replay goes on.
 
-The panel has the title, the identifier, the project, the size, whether it is a must-stop change, and the run's stays in order. Each stay says how it ended and how long it took, and the present one how long it has lasted so far. Where the record does not hold a time, none is given. An approval that was given before it was shown has no stay. It has a line of its own after the last stay of its attempt, without a length.
+The panel has the title, the identifier, the project, the size, whether it is a must-stop change, the run's headline numbers, and its stays in order.
+
+The numbers sum the run up, so that nobody has to add up its stays. Each is large, with its words under it:
+
+| Words | The number |
+|---|---|
+| "Took", or "So far" while the run is open | The time from the run's start to its end, or to now |
+| "Iterations" | One, and one more for each time the run went back to an earlier step, as from Gate to Build |
+| "Times a person stepped in" | The approvals, questions and stops that Andrei has dealt with |
+| "For approvals" | From when he was shown each approval to his answer, added up; left out when the run has none |
+| "Tokens" | What the public file gives, shortened as in "640K" and "21.3M"; left out when it gives none |
+
+Of an open run a line above them says where it is, such as "Now: Approve the result, waiting for Andrei". A wait that is going on is in none of the numbers, because the public file does not say since when Andrei is waited for. In a replay the numbers are those of the whole record, like the lengths of the stays.
+
+Each stay says how it ended and how long it took, and the present one how long it has lasted so far. Where the record does not hold a time, none is given. An approval that was given before it was shown has no stay. It has a line of its own after the last stay of its attempt, without a length.
 
 | The stay | How it ended |
 |---|---|
@@ -186,6 +200,9 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 | Nothing to replay | An unavailable button with its reason always in sight | Hide the button; a message after it is pressed; a hint under the mouse | A hidden button leaves a visitor not knowing that there are replays. A message comes only after a press that seemed to fail, and a phone has no mouse to show a hint. |
 | An approval after which the step did not pass | "Did not go on" | "Sent back" | Andrei may have approved it and something else failed. The public file does not say which it was. |
 | A run that was just approved and already waits again | Its entry says that it waits | Say how the approval ended | That Andrei is needed must never be hidden. The panel and the screen reader still tell of the approval. |
+| The headline numbers | Above the stays | In place of them | The stays say where the time went, which visitors can see today. The numbers come first, because they answer what most ask. |
+| What counts as an iteration | Each time through the line from a step the run went back to | Each attempt at Build; each attempt at any step | A run also goes back to the change order, and a step that is only tried again after a stop is not another round. |
+| A number that is not known | Left out | A dash in its place | A dash makes a visitor look for a reason that the page does not have. |
 | For how long a review has been under way | In the panel only | In the list too | In the list it would change every second beside tickets where nothing else does, and make every such entry longer. |
 | A reviewer who is done | Not told to a screen reader | Told each time | With several tickets under review it would interrupt again and again, for something nobody has to act on. |
 | Offering the walk | Each time the page opens | Only on the first visit | To know a first visit, the page would have to store something in the browser. |
@@ -203,6 +220,8 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 - Where a person always decides (`playback` § Places, PLAY-008). Pinned in `src/board/board.test.ts`.
 - Whether Andrei reviewed a change he approved (`feed` § What it accepts, FEED-016). Pinned in `src/board/board.test.ts`.
 - The review under way, and that there is none where the file does not say (`feed` § What it accepts, FEED-017). Pinned in `src/board/board.test.ts`.
+- A run's tokens, and that they are unknown where the file does not say (`feed` § What it accepts, FEED-018). Pinned in `src/board/board.test.ts`.
+- The order of the factory's steps (`feed` § What it accepts, FEED-011). Pinned in `src/board/board.test.ts`.
 - How current the runs are (`feed` § What it says). Pinned in `src/board/board.test.ts`.
 - The name of the stage, and that production has none (`hosting` § Addresses, HOST-004). Pinned in `e2e/live.spec.ts`.
 - When a title is missing from the file (`andreizimin/software-factory-andrei`, `floor` § When a title is public, FLOOR-010, FLOOR-011). Pinned in `src/board/board.test.ts`.

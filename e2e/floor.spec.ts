@@ -994,6 +994,45 @@ test('without 3D a ticket and "How it works" open within the screen', async ({ p
     }
   }
 });
+// @spec BOARD-089, BOARD-092
+test('the headline numbers of a ticket can be read at every size', async ({ page, factory }) => {
+  await jump(page);
+  // the longest forms: days, two digits, every number there is
+  const waits = Array.from({ length: 12 }, (_, i) => looked('change-order', 11 + i / 4, 11 + i / 4 + 220, true));
+  factory.send([shipped('a', 80, { startedAt: at(-40_000), tokens: 1_234_500_000, waits })]);
+  await open(page);
+  for (const text of ['usual', 'twice as large']) {
+    if (text !== 'usual') await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+    for (const [width, height] of [[360, 640], [640, 340], [1280, 800]] as const) {
+      const where = `${width} × ${height}, ${text}`;
+      await page.setViewportSize({ width, height });
+      await entry(page, 'a').press('Enter');
+      const numbers = page.locator('.numbers');
+      await expect(numbers, where).toBeVisible();
+      const { said, cut, over } = await numbers.evaluate((e) => {
+        const all = [...e.querySelectorAll('p')];
+        const panel = e.closest('aside')!.getBoundingClientRect();
+        const range = document.createRange();
+        const texts = all.flatMap((p) => [...p.querySelectorAll('strong, span')].map((t) => (range.selectNodeContents(t), range.getBoundingClientRect())));
+        const meet = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 3 && b.top < a.bottom - 3;
+        return {
+          said: all.map((p) => p.textContent),
+          cut: texts.some((t) => t.left < panel.left || t.right > panel.right) || all.some((p) => p.scrollWidth > p.clientWidth),
+          over: texts.some((a, i) => texts.slice(i + 1).some((b) => meet(a, b))),
+        };
+      });
+      expect({ said, cut, over }, where).toEqual({ said: ['27 d 20 h Took', '1 Iteration', '12 Times a person stepped in', '1 d 20 h For approvals', '1234.5M Tokens'], cut: false, over: false });
+      await page.keyboard.press('Escape');
+      await expect(numbers, where).toBeHidden();
+    }
+  }
+  await entry(page, 'a').press('Enter');
+  await expect(page.locator('.numbers')).toMatchAriaSnapshot(`
+    - paragraph:
+      - strong: 27 d 20 h
+      - text: Took
+  `);
+});
 // @spec SCENE-043, BOARD-034
 test('when 3D is lost the list stands in', { tag: '@painted-on-phone' }, async ({ page }) => {
   await open(page);

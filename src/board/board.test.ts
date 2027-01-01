@@ -7,7 +7,7 @@ import { Playback, type Where } from '../playback/playback';
 import { AMBER, RED } from '../scene/look';
 import { PLACES, type Place } from '../playback/stays';
 import { Board, type Actions } from './board';
-import { entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, WALK, whereabouts } from './words';
+import { entries, headlines, HOW, nowAt, panelStays, tokensAs, PLACE_NAMES, standing, titleOf, WALK, whereabouts } from './words';
 
 const live = (runs: Run[], now: number, over: Partial<FeedView> = {}) => {
   const p = new Playback({ reducedMotion: false });
@@ -215,6 +215,50 @@ describe('the panel', () => {
   });
 });
 
+describe('the headline numbers', () => {
+  const said = (r: Run, now = ms(99)) => headlines(r, now).map((h) => `${h.number} ${h.words}`);
+  // Pins feed § What it accepts: a run's tokens, and the order of the steps.
+  // @spec BOARD-089
+  it('sum up an open run so far', () => {
+    expect(said(run(), ms(3))).toEqual(['3 min So far', '1 Iteration', '0 Times a person stepped in']);
+    expect(said(reached('gate'), ms(35))).toEqual(['35 min So far', '1 Iteration', '1 Time a person stepped in', '6 min For approvals']);
+  });
+  // @spec BOARD-089
+  it('sum up a run that has ended, whatever the moment', () => {
+    for (const now of [ms(81), ms(5000)]) expect(said(shipped('s', 80, { tokens: 21_260_000 }), now)).toEqual(['1 h 20 min Took', '1 Iteration', '2 Times a person stepped in', '12 min For approvals', '21.3M Tokens']);
+    expect(said(shipped('s', 80, { tokens: null }))).toHaveLength(4);
+    expect(said(shipped('s', 80, { tokens: 0 }))).toContain('0 Tokens');
+    expect(said(shipped('s', 80, { waits: [] }))).toEqual(['1 h 20 min Took', '1 Iteration', '0 Times a person stepped in']);
+  });
+  // @spec BOARD-089
+  it('count every kind of step-in, and the time of approvals alone', () => {
+    const waits = [wait('question', 'change-order', 1, 5), wait('approval', 'change-order', 6, 8), looked('change-order', 20, 20, true), wait('rescue', 'gate', 30, 50)];
+    expect(said(run({ step: 'build', waits }))).toEqual(['1 h 39 min So far', '1 Iteration', '4 Times a person stepped in', '2 min For approvals']);
+    expect(said(run({ step: 'build', waits: waits.slice(2, 3) }))).toContain('0 s For approvals');
+  });
+  // @spec BOARD-089
+  it('count an iteration each time the run went back, not each attempt', () => {
+    const iterations = (step: Run['step'], ...steps: Run['step'][]) => said(run({ step, steps: steps.map((s, i) => attempt(s, i, i + 1)) }))[1];
+    expect(iterations('gate', 'intake', 'change-order', 'build')).toBe('1 Iteration');
+    expect(iterations('build', 'build', 'gate')).toBe('2 Iterations');
+    expect(iterations('preview', 'build', 'gate', 'build', 'gate', 'deploy-dev', 'preview', 'change-order', 'build', 'gate', 'deploy-dev')).toBe('3 Iterations');
+    expect(iterations('gate', 'build', 'gate')).toBe('1 Iteration');
+  });
+  // Pins playback § The past of a run: the present stay and its state.
+  // @spec BOARD-090
+  it('say where an open run is, and that it waits', () => {
+    expect(nowAt(reached('build'))).toBe('Build');
+    expect(nowAt(reached('preview', { status: 'waiting-approval' }))).toBe(`${PLACE_NAMES['behavior-barrier']}, waiting for Andrei`);
+    expect(nowAt(reached('change-order', { status: 'waiting-answer' }))).toBe('Change order, waiting for Andrei');
+    expect(nowAt(reached('gate', { status: 'stopped' }))).toBe('Gate, stopped');
+    for (const outcome of ['shipped', 'rejected', 'abandoned', 'reverted'] as const) expect(nowAt(ended(outcome))).toBeNull();
+  });
+  // @spec BOARD-091
+  it.each([[0, '0'], [999, '999'], [1000, '1K'], [1499, '1K'], [1500, '2K'], [999_499, '999K'], [999_500, '1.0M'], [21_260_000, '21.3M'], [1_200_000_000, '1200.0M']])('%i tokens are %s', (n, words) => {
+    expect(tokensAs(n)).toBe(words);
+  });
+});
+
 describe('how things stand', () => {
   const zone = { zone: 'UTC' };
   const say = (runs: Run[], over: Partial<FeedView> = {}, act: (p: Playback) => void = () => {}, now = ms(45)) => {
@@ -302,6 +346,29 @@ describe('the board', () => {
     expect(root.textContent).toContain('Last word from the factory');
     for (const text of ['T-1', 'First', 'Gate']) expect(entry('a').textContent).toContain(text);
     expect(entry('a').outerHTML).toContain('rgb(1, 2, 3)');
+  });
+  const numbers = () => [...panel()!.querySelectorAll('.numbers p')].map((p) => p.textContent);
+  // @spec BOARD-089, BOARD-090
+  it('opens a ticket with its headline numbers, above its steps', () => {
+    show([reached('gate', { id: 'a' })], ms(35));
+    entry('a').click();
+    expect(numbers()).toEqual(['35 min So far', '1 Iteration', '1 Time a person stepped in', '6 min For approvals']);
+    expect(panel()!.textContent).toContain('Now: Gate');
+    const order = (q: string) => [...panel()!.querySelectorAll('*')].indexOf(panel()!.querySelector(q)!);
+    expect(order('.at')).toBeLessThan(order('.numbers'));
+    expect(order('.numbers')).toBeLessThan(order('ol'));
+    show([reached('gate', { id: 'a' })], ms(36));
+    expect(numbers()[0]).toBe('36 min So far');
+    const f = live([reached('gate', { id: 'a' })], ms(60), { state: 'unreachable', knownUntil: ms(40) });
+    board.show(f.f, f.floor, ms(60));
+    expect(numbers()[0]).toBe('40 min So far');
+  });
+  // @spec BOARD-089
+  it('gives the numbers of the whole record in a replay', () => {
+    show([shipped('s', 80, { tokens: 640_000 })], ms(95), (p) => p.choose('replay', ms(95)));
+    entry('s').click();
+    expect(numbers()).toEqual(['1 h 20 min Took', '1 Iteration', '2 Times a person stepped in', '12 min For approvals', '640K Tokens']);
+    expect(panel()!.querySelector('.at')).toBeNull();
   });
   const replay = () => button(/^Replay$/)!;
   /** What the page shows and what a screen reader hears of the button. */

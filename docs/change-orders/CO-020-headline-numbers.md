@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-28 |
-| Approved | |
-| Completed | |
+| Approved | 2027-01-01 |
+| Completed | 2027-01-01 |
 | Ticket | ZZF-149 |
 
 ## Request
@@ -118,4 +118,31 @@ None
 
 ## Outcome
 
-Filled in after the change is complete.
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | 1 section | 1 section | § The same in words |
+| LLDs | 6 sections in `board` and `feed` | 7 sections | `board` § Relies on as well: two entries, for the run's tokens and for the order of the steps |
+| Specs | +5 ~2 | +5 ~2 | as listed |
+| Tests | 3 files | 3 files | as listed |
+| Code | 5 files | 5 files | as listed |
+
+### Surprises
+
+- The board now uses two decisions of other components that it did not use before, so its design names them under Relies on. The change order listed that section only for `feed`.
+- Nothing else. The numbers fit at every size on the first look, also with the longest forms and text at twice its size.
+
+### Commits
+
+| Hash | Message |
+|---|---|
+| this commit | CO-020: A chosen ticket shows its headline numbers |
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 369 → 386, browser 152 → 154 (of these 28 are skipped on the device they are not for, as before) |
+| Lines changed | +52 −13 (code), +121 −1 (tests), +34 −8 (docs, without this change order) |
+| Released | on merge |
