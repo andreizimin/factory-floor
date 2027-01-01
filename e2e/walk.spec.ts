@@ -368,6 +368,21 @@ test("a click on a place's name leaves the walk for that step", async ({ page, i
   await expect(page.locator('aside.step')).toBeFocused();
 });
 
+// @spec BOARD-074, SCENE-035
+test('a click on a machine leaves the walk for that step', async ({ page, isMobile, send }) => {
+  test.skip(isMobile, 'once is enough');
+  send(runs);
+  await page.setViewportSize({ width: 900, height: 600 });
+  await open(page);
+  await start(page);
+  await wait(page, 2);
+  // the walk's first stop shows Intake large, with the place on the belt before it
+  const at = (await view(page)).places['intake']!;
+  await page.mouse.click(at.x, at.y - 60);
+  await expect(page.locator('aside.step').getByRole('heading')).toHaveText(PLACE_NAMES.intake);
+  await expect(panel(page)).toBeHidden();
+});
+
 // @spec BOARD-045
 test("the walk's text stands out from what is behind it", async ({ page, send }) => {
   send(runs);

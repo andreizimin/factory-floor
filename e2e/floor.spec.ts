@@ -322,6 +322,105 @@ test("a click on a place's name chooses that step", async ({ page }) => {
   await expectShown(page, place);
 });
 
+/** A point of the picture where a place's machine stands. The place itself is on the belt before it, so the machine is a little higher on the screen. */
+const onMachine = async (page: Page, place: Place) => {
+  const { places } = await view(page);
+  const between = Math.abs(places['change-order']!.x - places['intake']!.x);
+  return { x: places[place]!.x, y: places[place]!.y - between * 0.45 };
+};
+const pointer = (page: Page) => page.locator('canvas').first().evaluate((c) => getComputedStyle(c).cursor);
+
+// @spec SCENE-035, SCENE-056, SCENE-057, BOARD-004
+test('a click on a machine does the same as one on its name, and one on a crate there chooses the ticket', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone has no mouse');
+  await page.clock.install();
+  await open(page);
+  await settled(page);
+  await stopClock(page);
+  const { x, y } = await onMachine(page, 'build');
+  await page.mouse.move(x, y);
+  expect(await pointer(page)).toBe('pointer');
+  await page.mouse.click(x, y);
+  await expect(stepPanel(page)).toContainText(HOW.build);
+  expect(await showAfter(page, 100)).toBe('build');
+  const byMachine = await stepPanel(page).innerText();
+  await page.keyboard.press('Escape');
+  await expect(stepPanel(page)).toBeHidden();
+  await arrive(page);
+  await page.locator('[data-place="build"]').dispatchEvent('click');
+  await expect(stepPanel(page)).toBeVisible();
+  expect(await stepPanel(page).innerText()).toBe(byMachine);
+  expect(await showAfter(page, 100)).toBe('build');
+  await page.keyboard.press('Escape');
+  await arrive(page);
+  const crate = (await view(page)).crates['a']!;
+  await page.mouse.move(crate.x, crate.y);
+  expect(await pointer(page)).toBe('pointer');
+  await page.mouse.click(crate.x, crate.y);
+  await expect(page.locator('aside:visible')).toContainText('APP-1');
+  await expect(stepPanel(page)).toBeHidden();
+});
+
+// @spec SCENE-035, SCENE-057
+test('a drag that begins on a machine, the right button and a click beside the line choose nothing', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone has no mouse');
+  await open(page);
+  await settled(page);
+  const { x, y } = await onMachine(page, 'build');
+  await page.mouse.click(x, y, { button: 'right' });
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  const beside = { x: 5, y: page.viewportSize()!.height / 2 };
+  await page.mouse.move(beside.x, beside.y);
+  expect(await pointer(page)).toBe('grab');
+  await page.mouse.click(beside.x, beside.y);
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y, { steps: 4 });
+  await page.mouse.move(x, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  // the same point without all that is a click
+  await settled(page);
+  const again = await onMachine(page, 'build');
+  await page.mouse.click(again.x, again.y);
+  await expect(stepPanel(page)).toContainText(HOW.build);
+});
+
+// @spec SCENE-035, SCENE-056, BOARD-004
+test('a tap on a machine chooses its step, one on a crate its ticket, and a second finger chooses nothing', async ({ page, isMobile, factory }) => {
+  test.skip(!isMobile, 'the mouse has its own tests');
+  await jump(page);
+  factory.send([reached('gate', { id: 'a', ticket: 'APP-1' }), shipped('c', 30)]);
+  await open(page);
+  await settled(page);
+  const gate = await onMachine(page, 'gate');
+  await page.touchscreen.tap(gate.x, gate.y);
+  await expect(stepPanel(page)).toContainText(HOW.gate);
+  await page.keyboard.press('Escape');
+  await expect(stepPanel(page)).toBeHidden();
+  await settled(page);
+  const crate = (await view(page)).crates['a']!;
+  await page.touchscreen.tap(crate.x, crate.y);
+  await expect(page.locator('aside:visible')).toContainText('APP-1');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  await settled(page);
+  // the fingers are made up, because a test can put only one on the screen
+  const fingers = (at: { x: number; y: number }, second: boolean) => page.locator('canvas').first().evaluate((canvas, [{ x, y }, second]) => {
+    canvas.setPointerCapture = canvas.releasePointerCapture = () => undefined;
+    const finger = (type: string, pointerId: number) => canvas.dispatchEvent(new PointerEvent(type, { pointerId, isPrimary: pointerId === 1, pointerType: 'touch', button: 0, clientX: x, clientY: y, bubbles: true }));
+    finger('pointerdown', 1);
+    if (second) for (const type of ['pointerdown', 'pointerup']) finger(type, 2);
+    finger('pointerup', 1);
+  }, [at, second] as const);
+  await fingers(await onMachine(page, 'gate'), true);
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  await settled(page);
+  await fingers(await onMachine(page, 'gate'), false);
+  await expect(stepPanel(page)).toContainText(HOW.gate);
+});
+
 // Pins playback's order of the places, and what board and scene say of a chosen step, against each other.
 // @spec BOARD-060, BOARD-061, BOARD-064, SCENE-022, SCENE-033, SCENE-037, SCENE-038
 for (const half of [PLACES.slice(0, 5), PLACES.slice(5)]) {

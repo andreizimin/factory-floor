@@ -85,7 +85,9 @@ During the guided walk the camera goes from stop to stop, to each as to a chosen
 
 The board covers parts of the screen: above, below, and at the sides with the list of steps and the panels. On a tall screen an open panel stands under the picture, so the picture moves up for it, and for "How it works" too. Everything the camera shows has its middle in the middle of what is left free, and the whole line, where it is shown, fits into it. On a screen where the list only lies over the picture for a moment, the picture does not move for it.
 
-Clicking or tapping a crate chooses its run, and a place's name its step. A drag is not a click.
+Clicking or tapping a crate chooses its run, and a place's name, its machine or its barrier the place's step. A drag is not a click, nor is a press with two fingers or with another button of the mouse than the main one. Over what a click would choose, the pointer of a computer is the one for links.
+
+What the viewer sees at a point is what a click there is on. Two things go beyond that. A crate that stands in a machine, or nearer to it than half its own width, is found also where a part of that machine is before it; a crate behind another machine is not. And the gaps of a machine, such as the arch of the Gate or the room in which a barrier's arm swings, belong to it, unless another machine is seen there. People, a thumbs up, light, smoke and what only a show brings are not in the way of a click.
 
 ## Staying smooth
 
@@ -107,6 +109,8 @@ When the viewer's system asks for less motion, the camera goes to its places at 
 | The two kinds of approval | One hand, with an open or a closed eye | Two different hands; two colors | Both are approvals, so the hand is the same. The eye says what differs, without color. |
 | Phones | Show the part where something changed last | Shrink the whole line | On a narrow screen the whole line is a few millimeters high. |
 | The view of a chosen step | From the front each time | From the angle the viewer had | From behind or from the side a machine hides behind itself or another one. From the front each step is found in the same way. |
+| A crate that stands in a machine | The click is on the crate, also where the machine covers it | On whichever is nearer to the viewer | A post or a welding arm before the crate would take the click from the ticket, which is what moves and what is small. The machine has enough other room to be clicked. |
+| The gaps of a machine | A click there is on the machine | Only what is drawn counts | A finger is wider than a post, and the arch of the Gate is mostly gap. |
 | What marks a show | A white spotlight over the place | A word on the picture; no mark | A word has to be read while the panel is being read too, and covers something. Without a mark a show looks like work on a ticket that is not there. |
 | A chosen step with a crate | No show | A show beside the crate | The crate would seem to be what the machine moves for. A machine that works on a crate moves anyway. |
 | Losing quality | Step down once, never up | Adjust all the time | Going up again brings the slowness back and starts over. |

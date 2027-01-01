@@ -5,6 +5,7 @@ import { PLACES, type Place } from '../playback/stays';
 import { AMBER, Colors, crateLook, distanceFor, paceOf, personLook, placeLook, positionOf, RED, rocketLook, Shows, STILL, thumbHeight, thumbLook, type ShowLook } from './look';
 import { buildMachine } from './machines';
 import { PersonModel, ThumbModel } from './people';
+import { pickAt } from './pick';
 import * as T from 'three';
 import { Scene as Stage } from 'three';
 import { placeNames, type Name } from './names';
@@ -539,5 +540,117 @@ describe('a show', () => {
     const mixed = named('stamp')[0]!.position.y;
     machine.move(0.37, 1, 'pass', null);
     expect(named('stamp')[0]!.position.y).toBe(mixed);
+  });
+});
+
+describe('a click', () => {
+  const stage = new Stage();
+  const machines = new Map(PLACES.map((p) => [p, buildMachine(stage, p)] as const));
+  stage.updateMatrixWorld(true);
+  const centre = (place: Place) => machines.get(place)!.room.getCenter(new T.Vector3());
+  /** A crate without its label, which takes a browser to draw. */
+  const crateIn = (x: number, z: number) => {
+    const group = new T.Group();
+    group.add(new T.Mesh(new T.BoxGeometry(1.12, 1.12, 1.12)));
+    group.position.set(x, positionOf('intake').y, z);
+    group.updateMatrixWorld(true);
+    return group;
+  };
+  const crateAt = (place: Place) => crateIn(positionOf(place).x, positionOf(place).z);
+  /** What the middle of the picture is on for a camera at `from` that looks at `to`. */
+  const on = (from: T.Vector3, to: T.Vector3, crates: Record<string, T.Object3D> = {}, all = machines) => {
+    const camera = new T.PerspectiveCamera();
+    camera.position.copy(from);
+    camera.lookAt(to);
+    camera.updateMatrixWorld(true);
+    const ray = new T.Raycaster();
+    ray.setFromCamera(new T.Vector2(0, 0), camera);
+    return pickAt(ray, new Map(Object.entries(crates)), all);
+  };
+  const before = (to: T.Vector3, side = 0, up = 4, away = 11) => new T.Vector3(to.x + side, to.y + up, to.z + away);
+
+  // @spec SCENE-056
+  it.each(PLACES)('from the front on %s is on that place', (place) => {
+    expect(on(before(centre(place)), centre(place))).toEqual({ place });
+  });
+  // @spec SCENE-056
+  it('through the arch of the Gate is on the Gate', () => {
+    // the belt runs through the arch, so its opening is seen from along the belt
+    const arch = new T.Vector3(positionOf('gate').x, 1.9, positionOf('gate').z);
+    const from = new T.Vector3(arch.x + 9, arch.y, arch.z);
+    const solid: T.Object3D[] = [];
+    machines.get('gate')!.body.traverseVisible((o) => o.name !== 'sheet' && solid.push(o));
+    expect(new T.Raycaster(from, new T.Vector3(-1, 0, 0), 0, 18).intersectObjects(solid, false)).toEqual([]);
+    expect(on(from, arch)).toEqual({ place: 'gate' });
+  });
+  // @spec SCENE-056
+  it.each(PLACES)('on a crate at %s is on the crate, from the front and the sides, and from behind where the crate stands in the machine', (place) => {
+    const crate = crateAt(place);
+    const inside = ['intent-barrier', 'build', 'gate', 'behavior-barrier', 'check-and-record'].includes(place);
+    for (let turn = -180; turn < 180; turn += 15) for (const up of [3, 6, 12]) {
+      if (!inside && Math.abs(turn) > 90) continue;
+      const a = (turn * Math.PI) / 180;
+      const from = new T.Vector3(crate.position.x + 9 * Math.sin(a), up, crate.position.z + 9 * Math.cos(a));
+      // only its own machine: at a low angle one of the others can hide it
+      expect([turn, up, on(from, crate.position, { a: crate }, new Map([[place, machines.get(place)!]]))]).toEqual([turn, up, { run: 'a' }]);
+    }
+    expect(on(before(crate.position, 0, 8), crate.position, { a: crate })).toEqual({ run: 'a' });
+  });
+  // @spec SCENE-056
+  it('on a crate in the Gate is on the crate where a post of the Gate is before it', () => {
+    const crate = crateAt('gate');
+    let covered = 0;
+    for (let side = -12; side <= 12; side += 0.5) {
+      const from = before(crate.position, side, 1);
+      const ray = new T.Raycaster(from, crate.position.clone().sub(from).normalize());
+      const [first] = ray.intersectObjects([crate, machines.get('gate')!.body], true);
+      if (first!.object.parent !== crate && first!.object.name !== 'sheet') covered++;
+      expect([side, on(from, crate.position, { a: crate }, new Map([['gate', machines.get('gate')!]]))]).toEqual([side, { run: 'a' }]);
+    }
+    expect(covered).toBeGreaterThan(0);
+  });
+  // @spec SCENE-056
+  it('on a machine that hides a crate behind it is on the machine', () => {
+    // the line turns back at its end, so Preview's row stands before the one of Build
+    const build = crateAt('build');
+    const hiding = PLACES.slice(5).filter((p) => {
+      const through = centre(p);
+      const from = through.clone().sub(build.position).setLength(9).add(through);
+      const ray = new T.Raycaster(from, build.position.clone().sub(from).normalize());
+      const hit = ray.intersectObject(machines.get(p)!.body, true)[0];
+      if (!hit || hit.distance > from.distanceTo(build.position)) return false;
+      expect([p, on(from, build.position, { a: build })]).toEqual([p, { place: p }]);
+      return true;
+    });
+    expect(hiding.length).toBeGreaterThan(0);
+  });
+  // @spec SCENE-056
+  it('is on the nearest of two crates, and not on one that is not shown', () => {
+    const [near, far] = [crateIn(0, 30), crateIn(0, 27)];
+    const from = new T.Vector3(0, near.position.y, 40);
+    expect(on(from, far.position, { far, near })).toEqual({ run: 'near' });
+    near.visible = false;
+    expect(on(from, far.position, { far, near })).toEqual({ run: 'far' });
+  });
+  // @spec SCENE-056, SCENE-054
+  it('during a show is on what it is on without one', () => {
+    const points = PLACES.flatMap((p) => [-3, -2, -1, 0, 1, 2, 3].flatMap((x) => [0.5, 2, 3.5, 5].map((y) => new T.Vector3(centre(p).x + x, y, centre(p).z))));
+    const look = () => points.map((to) => on(before(to), to));
+    const still = look();
+    for (const place of PLACES) {
+      const { move } = machines.get(place)!;
+      // only what the show brings and its light, with the machine itself standing still
+      for (const seconds of [0, 1]) {
+        move(0, 0, 'off', null, { on: true, seconds, amount: 0 });
+        stage.updateMatrixWorld(true);
+        expect([place, look()]).toEqual([place, still]);
+      }
+      move(0, 0, 'off', null);
+    }
+    stage.updateMatrixWorld(true);
+  });
+  // @spec SCENE-056
+  it('beside the line is on nothing', () => {
+    for (const to of [new T.Vector3(0, 0, 40), new T.Vector3(-60, 0, 0), new T.Vector3(0, 30, -30)]) expect(on(new T.Vector3(to.x, 20, to.z + 20), to)).toBeNull();
   });
 });

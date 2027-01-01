@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-31 |
-| Approved | |
-| Completed | |
+| Approved | 2027-01-01 |
+| Completed | 2027-01-01 |
 | Ticket | ZZF-204 |
 
 ## Request
@@ -98,4 +98,32 @@ None.
 
 ## Outcome
 
-Filled in before the work is handed over.
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | None | None | |
+| LLDs | `scene` § The camera, 2 decisions; `board` § The page, § The guided walk, Decisions, Relies on | As predicted | |
+| Specs | 2 added, 3 revised | 2 added, 3 revised | |
+| Tests | 3 files | 3 files | |
+| Code | 3 files | 3 files | |
+
+### Surprises
+
+- Three machines have light or smoke that the scene draws as a shape: the scanner's light at the Gate, the ring of Deploy to dev and the steam of the rocket. The scanner's light is there even when it is dark, and wider than the arch. None of it counts as a part of a machine; the design says so, and a test holds it for the Gate and Deploy to dev.
+- A crate at Intake, Change order, Deploy to dev, Preview or Deploy to prod stands before its machine and not in it. Seen from behind, that machine hides it, and the click is on the machine, as SCENE-056 says.
+- A browser test can put only one finger on the phone's screen. The second finger is made up in the page.
+
+### Commits
+
+One commit on this branch after the change order's.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 338 → 364, browser 130 → 138, of which 26 are skipped because they are for the other device |
+| Checks | typecheck, unit tests, spec check, build and browser tests pass on a laptop. The new tests for clicks on machines fail without the change |
+| Lines changed | code +56 −9, tests +227, docs +14 −8 without this change order |
+| Agent time | not measured |
+| Deployed | on merge |
