@@ -64,5 +64,10 @@ export function planWalk(run: Run, reducedMotion: boolean): WalkPlan {
   if (at !== 'entrance' && !reducedMotion) add(length, length + WAY, seats.length, { kind: 'to-shelf', from: at }, at === 'deploy-prod');
   return { stops, pieces, length };
 }
+/** When the thumbs up of a stop's approval appears. */
+const thumbAt = (stop: WalkStop): number => stop.from + MIDDLE;
 /** The approvals with the moments at which their thumbs up appear. */
-export const approvalsIn = (plan: WalkPlan): Pick<Piece, 'from' | 'approval'>[] => plan.stops.filter((s) => s.approval).map((s) => ({ from: s.from + MIDDLE, approval: s.approval }));
+export const approvalsIn = (plan: WalkPlan): Pick<Piece, 'from' | 'approval'>[] => plan.stops.filter((s) => s.approval).map((s) => ({ from: thumbAt(s), approval: s.approval }));
+/** Whether the thumbs up of the stop's approval has appeared by now. */
+// @spec PLAY-065
+export const approvedBy = (stop: WalkStop | null, moment: number): boolean => !!stop?.approval && moment >= thumbAt(stop);

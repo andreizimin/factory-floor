@@ -845,6 +845,26 @@ describe('the guided walk', () => {
     expect(stop('behavior-barrier')).toMatchObject({ stood: true, sentBack: 1, approval: { reviewed: false } });
     expect(stop('preview')).toMatchObject({ stood: true, sentBack: 0, approval: null });
   });
+  // @spec PLAY-065, PLAY-062
+  it('says whether the thumbs up of a stop has appeared, from the same moment as the picture shows it', () => {
+    for (const o of [{}, { reducedMotion: true }]) for (const run of [plain, messy]) {
+      const p = walking([run], o);
+      const moments: number[] = [];
+      let was = false;
+      for (let x = 0; x < 90; x += 0.1) {
+        const { walk, thumbs } = p.floor(s(x));
+        if (walk!.approved && !was) moments.push(Math.round(x * 10) / 10);
+        was = walk!.approved;
+        if (thumbs.length && thumbs[0]!.place === walk!.stop?.place) expect([x, walk!.approved]).toEqual([x, true]);
+        if (walk!.approved) expect([walk!.stop!.place, walk!.stop!.approval]).toEqual([expect.stringMatching('barrier'), expect.anything()]);
+      }
+      expect([run === messy, moments.length]).toEqual([run === messy, 2]);
+    }
+    const p = walking([plain]);
+    expect([14, 17.9, 18.1, 21.9, 22.1].map((x) => p.floor(s(x)).walk!.approved)).toEqual([false, false, true, true, false]);
+    const without = walking([{ ...plain, waits: [] }]);
+    for (let x = 0; x < 80; x += 0.5) expect(without.floor(s(x)).walk!.approved).toBe(false);
+  });
   // @spec PLAY-066
   it('changes place without a way in between when less motion is asked for', () => {
     const p = walking([plain], { reducedMotion: true });

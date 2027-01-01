@@ -41,10 +41,15 @@ export const WALK: Record<Place, string> = {
 export function happened({ stood, sentBack, approval }: WalkStop): string[] {
   const times = sentBack === 1 ? 'once' : sentBack === 2 ? 'twice' : `${sentBack} times`;
   const said: string[] = sentBack ? [`This ticket was sent back from here ${times}.`] : [];
-  if (approval && !stood) said.push('Andrei had already approved this one, so it did not wait here.');
-  else if (approval) said.push(approval.reviewed === null ? 'Andrei approved this one.' : approval.reviewed ? 'Andrei reviewed and approved this one.' : 'Andrei approved this one without looking.');
-  else if (!stood) said.push('This ticket did not stop here.');
+  if (!approval && !stood) said.push('This ticket did not stop here.');
   return said;
+}
+/** What the walk says of an approval recorded at a stop, once its thumbs up is there. */
+// @spec BOARD-081
+export function approvedHere({ stood, approval }: WalkStop): string | null {
+  if (!approval) return null;
+  if (!stood) return 'Andrei had already approved this one, so it did not wait here.';
+  return approval.reviewed === null ? 'Andrei approved this one.' : approval.reviewed ? 'Andrei reviewed and approved this one.' : 'Andrei approved this one without looking.';
 }
 /** What the walk says at its end. */
 // @spec BOARD-075

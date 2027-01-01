@@ -120,6 +120,8 @@ Under it stands what happened to this ticket there. Every row that applies is sh
 
 No approval is ever claimed that the record does not hold.
 
+The words about a recorded approval appear with its thumbs up, in the middle of the stop, so that they do not give away the answer while the visitor still sees a person being asked. Until then their room is kept free, and nothing in the panel moves when they appear. Everything else stands there from the beginning of the stop.
+
 The invitation says "New here? Follow one request for Andrei's projects through the factory, in about a minute." with the buttons "Start the walk" and "Not now". The panel's buttons are "Pause" or "Go on", and "Leave the walk"; at the end "Start again" and "Leave the walk". The line that says how things stand reads "Guided walk. This is how", the walk's ticket and "went through the factory", unless the factory cannot be reached or understood, which it then says instead.
 
 These lines are not the sentences of "How it works": they also say why, and they hold for a tool as well as for an app, because the run that shipped last can be either. Both are kept side by side in the code, since a change to what a step does concerns both.
@@ -130,7 +132,7 @@ At the end the panel says "That is the whole line. This ticket went live." and h
 
 Clicking a crate or a place's name in the scene leaves the walk and chooses it. Escape leaves the walk.
 
-One button pauses, goes on and starts again, so the keyboard's focus stays where it is through the whole walk. A screen reader is told each stop's words once.
+One button pauses, goes on and starts again, so the keyboard's focus stays where it is through the whole walk. A screen reader is told each stop's words once: what stands there at first when the stop begins, and the words about an approval when they appear.
 
 ## How things stand
 
@@ -180,6 +182,7 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 | A reviewer who is done | Not told to a screen reader | Told each time | With several tickets under review it would interrupt again and again, for something nobody has to act on. |
 | Offering the walk | Each time the page opens | Only on the first visit | To know a first visit, the page would have to store something in the browser. |
 | The walk's words | Lines of their own | The sentences of "How it works" | Those say what happens but seldom why, and speak of an app where the ticket can be about a tool. |
+| When a screen reader hears of an approval in the walk | When the thumbs up appears | With the rest of the stop's words, when the stop begins | It would give away the answer that the picture still holds back. |
 | The rest of the page during the walk | Left out | Kept | The list and the choice between Live and Replay speak of something other than what the picture then shows, and a phone has no room for them beside the panel. |
 | How old the information is | Always shown | A warning after some time without news | A run can wait a day for an approval without news. A warning would mostly be wrong. |
 
