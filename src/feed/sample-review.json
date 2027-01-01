@@ -1,0 +1,513 @@
+{
+  "format": 1,
+  "sentAt": "2027-01-01T01:57:31.651Z",
+  "factory": {
+    "format": 1,
+    "steps": [
+      {
+        "id": "intake",
+        "after": null,
+        "name": "Intake",
+        "description": "A ticket is picked up from the queue and gets a first guess at its size.",
+        "forTool": null,
+        "required": false,
+        "gate": false,
+        "backTo": null,
+        "review": null,
+        "approval": null
+      },
+      {
+        "id": "change-order",
+        "after": "intake",
+        "name": "Change order",
+        "description": "The change is written down before anything is built: what was asked for, what will be different, and what could go wrong. Reviewers read it, then the owner decides whether to build it.",
+        "forTool": null,
+        "required": true,
+        "gate": false,
+        "backTo": null,
+        "review": "change-order",
+        "approval": {
+          "kind": "intent",
+          "name": "Intent approval",
+          "description": "The owner agrees to what will be built. Nothing is built before that."
+        }
+      },
+      {
+        "id": "build",
+        "after": "change-order",
+        "name": "Build",
+        "description": "Claude Code makes the change: first the design documents, then the tests, then the code.",
+        "forTool": null,
+        "required": false,
+        "gate": false,
+        "backTo": null,
+        "review": null,
+        "approval": null
+      },
+      {
+        "id": "gate",
+        "after": "build",
+        "name": "Gate",
+        "description": "Scripts check that the change does what was approved and nothing else, and that all tests pass. If not, the change goes back to the build with a report. If it needs something that was never approved, it goes back to the change order. After too many failures the run stops for the owner.",
+        "forTool": null,
+        "required": true,
+        "gate": true,
+        "backTo": "build",
+        "review": null,
+        "approval": null
+      },
+      {
+        "id": "deploy-dev",
+        "after": "gate",
+        "name": "Trial version",
+        "description": "The change is put on a web address of its own, apart from the live site, and that address is checked.",
+        "forTool": "A separate copy of the changed tool is set up on made-up data, apart from the one in use.",
+        "required": false,
+        "gate": false,
+        "backTo": null,
+        "review": null,
+        "approval": null
+      },
+      {
+        "id": "preview",
+        "after": "deploy-dev",
+        "name": "Preview",
+        "description": "Reviewers try the change, then the owner does. If something is wrong, it goes back to the build or the change order. If another ticket is released in the meantime, the change takes that in and goes through the gate, the review and the owner's approval with it. Changes that wait for this do it one at a time, in the order in which their first review was done, unless the owner puts one first.",
+        "forTool": null,
+        "required": true,
+        "gate": false,
+        "backTo": "build",
+        "review": "dev",
+        "approval": {
+          "kind": "behavior",
+          "name": "Behavior approval",
+          "description": "The owner has tried the change and agrees that it goes live. This holds for exactly the version that was tried."
+        }
+      },
+      {
+        "id": "deploy-prod",
+        "after": "preview",
+        "name": "Release",
+        "description": "The change is merged and the live site is updated.",
+        "forTool": "The change is merged and tried once more, and then the copy in use is updated.",
+        "required": false,
+        "gate": false,
+        "backTo": null,
+        "review": null,
+        "approval": null
+      },
+      {
+        "id": "check-and-record",
+        "after": "deploy-prod",
+        "name": "Check and record",
+        "description": "The live version is checked and the run is closed. If the check fails, the harm is written down and a change that undoes the release is prepared for the owner to approve.",
+        "forTool": null,
+        "required": true,
+        "gate": false,
+        "backTo": null,
+        "review": null,
+        "approval": null
+      }
+    ],
+    "reviews": [
+      {
+        "id": "change-order",
+        "parallel": true,
+        "teams": {
+          "basic": [
+            "sanity"
+          ],
+          "light": [
+            "sanity",
+            "risk"
+          ],
+          "team": [
+            "product",
+            "architect",
+            "tester"
+          ],
+          "full": [
+            "product",
+            "architect",
+            "tester",
+            "risk"
+          ]
+        }
+      },
+      {
+        "id": "dev",
+        "parallel": true,
+        "teams": {
+          "basic": [
+            "sanity"
+          ],
+          "light": [
+            "sanity",
+            "risk"
+          ],
+          "team": [
+            "designer",
+            "product",
+            "behavior",
+            "architect"
+          ],
+          "full": [
+            "designer",
+            "product",
+            "behavior",
+            "architect",
+            "risk",
+            "breaker"
+          ]
+        }
+      }
+    ],
+    "reviewers": [
+      {
+        "id": "sanity",
+        "name": "Quick look",
+        "role": "Gives a small change one sensible look",
+        "question": "You give a small change one quick, sensible look. Does it do what the ticket asks, and is anything plainly wrong? Do not go looking for work beyond that.",
+        "model": "sonnet",
+        "readsCode": false
+      },
+      {
+        "id": "product",
+        "name": "Product manager",
+        "role": "Asks whether it solves the real problem",
+        "question": "You are an experienced product manager. Does this solve the problem behind the request, or only its wording? Is anything missing that a user will need, or anything extra that nobody asked for?",
+        "model": "session",
+        "readsCode": false
+      },
+      {
+        "id": "architect",
+        "name": "Architect",
+        "role": "Asks whether it fits the design",
+        "question": "You are a systems architect. Does this fit the design in the project's docs/high-level-design.md and docs/intent/? Does it copy, bypass or contradict something that exists? What will it make harder to change later?",
+        "model": "session",
+        "readsCode": true
+      },
+      {
+        "id": "tester",
+        "name": "Tester",
+        "role": "Asks whether every promise can be tested",
+        "question": "You are a tester. Can each spec line be checked by a test as it is written, and read in only one way? Which cases, states and devices does nobody mention?",
+        "model": "sonnet",
+        "readsCode": false
+      },
+      {
+        "id": "designer",
+        "name": "Designer",
+        "role": "Asks whether it is clear and readable for everyone",
+        "question": "You are a designer. Is it clear what to do, consistent with the rest of the app, and readable? Does it work with a keyboard, a screen reader and enlarged text? Judge what you see, on a phone and on a desktop.",
+        "model": "session",
+        "readsCode": false
+      },
+      {
+        "id": "behavior",
+        "name": "Behavior scientist",
+        "role": "Asks whether people will notice it, understand it and use it",
+        "question": "You are a behavior scientist. Will the people this is for notice it, understand it at once and want to use it again? Where will they hesitate or give up? Count anything that pushes or tricks them as a fault.",
+        "model": "session",
+        "readsCode": false
+      },
+      {
+        "id": "risk",
+        "name": "Risk reviewer",
+        "role": "Looks only for harm",
+        "question": "You look only for harm. What could this lose, leak, lock out or cost? What happens to the data of people who already use the app? Can it be taken back once it is in production?",
+        "model": "session",
+        "readsCode": true
+      },
+      {
+        "id": "breaker",
+        "name": "Breaker",
+        "role": "Tries to break it",
+        "question": "You try to break it. Use it wrongly, twice, too fast, half-way, after a reload, offline, with empty, huge and odd input. Report what you did and what happened.",
+        "model": "sonnet",
+        "readsCode": false
+      }
+    ],
+    "settings": [
+      {
+        "id": "open-runs",
+        "name": "Open tickets at a time",
+        "description": "How many tickets of one project can be under way at once. It depends on whether the project is a web app or a tool; a project that is only joining the factory has one. After a release, only the first of the reviewed ones is brought up to date and checked again; the others wait for their turn.",
+        "appliesTo": "kind",
+        "step": "intake",
+        "values": {
+          "web": 3,
+          "tool": 3,
+          "onboarding": 1
+        }
+      },
+      {
+        "id": "build-retries",
+        "name": "Retries of a build",
+        "description": "How often the build may try again after the gate turned it down, before the run stops for the owner. The count starts afresh after the owner steps in or another release is taken in.",
+        "appliesTo": "fleet",
+        "step": "build",
+        "values": 2
+      },
+      {
+        "id": "review-fixes",
+        "name": "Rounds of fixes",
+        "description": "How often the reviewers may send a change back in one review before the owner decides, knowing what is still open.",
+        "appliesTo": "fleet",
+        "step": null,
+        "values": 2
+      },
+      {
+        "id": "recipe",
+        "name": "Steps of a project",
+        "description": "Which of the steps a project goes through. The required ones cannot be left out. Set for each project in the factory's registry.",
+        "appliesTo": "project",
+        "step": null,
+        "values": null
+      },
+      {
+        "id": "must-stop-paths",
+        "name": "Sensitive parts",
+        "description": "The parts of a project's code where a mistake could do real harm. A change there gets the full review team, and the owner looks at the code changes themselves. Set for each project in the factory's registry.",
+        "appliesTo": "project",
+        "step": "change-order",
+        "values": null
+      },
+      {
+        "id": "size",
+        "name": "Size of a change",
+        "description": "Small or medium. First guessed from the kind of ticket, then worked out by a script from what the change order says will change.",
+        "appliesTo": "ticket",
+        "step": "change-order",
+        "values": null
+      },
+      {
+        "id": "review-level",
+        "name": "Level of review",
+        "description": "How many reviewers look: basic for a small change, team for a medium one, full for one that touches a sensitive part, the overall design or several parts of it. The owner can set a ticket to light before it starts: then one quick look and the risk reviewer are enough, unless it touches a sensitive part. A reviewer can raise the level, and the risk reviewer stays on a light ticket at every level. After another ticket's release, one quick look is enough at any level, as long as the two changes did not conflict. A corrected change order that still lists the same things is read only by those who had something serious against it, or gets one quick look.",
+        "appliesTo": "ticket",
+        "step": null,
+        "values": null
+      }
+    ]
+  },
+  "runs": [
+    {
+      "id": "factory-floor-ZZF-236-1",
+      "project": "factory-floor",
+      "ticket": "ZZF-236",
+      "title": null,
+      "size": "medium",
+      "mustStop": false,
+      "step": "change-order",
+      "status": "running",
+      "outcome": null,
+      "startedAt": "2027-01-01T01:32:13.566Z",
+      "stepStartedAt": "2027-01-01T01:32:13.566Z",
+      "endedAt": null,
+      "steps": [
+        {
+          "step": "intake",
+          "attempt": 1,
+          "startedAt": "2027-01-01T01:32:13.566Z",
+          "endedAt": "2027-01-01T01:32:13.566Z",
+          "passed": true
+        }
+      ],
+      "waits": [],
+      "review": {
+        "startedAt": "2027-01-01T01:57:30.336Z",
+        "of": 2,
+        "done": 0
+      }
+    },
+    {
+      "id": "factory-floor-ZZF-230-1",
+      "project": "factory-floor",
+      "ticket": "ZZF-230",
+      "title": "[factory-floor] Follow the software factory's contract again",
+      "size": "small",
+      "mustStop": true,
+      "step": "check-and-record",
+      "status": "ended",
+      "outcome": "shipped",
+      "startedAt": "2027-01-01T00:07:15.767Z",
+      "stepStartedAt": "2027-01-01T01:01:59.612Z",
+      "endedAt": "2027-01-01T01:02:09.510Z",
+      "steps": [
+        {
+          "step": "intake",
+          "attempt": 1,
+          "startedAt": "2027-01-01T00:07:15.767Z",
+          "endedAt": "2027-01-01T00:07:15.767Z",
+          "passed": true
+        },
+        {
+          "step": "change-order",
+          "attempt": 1,
+          "startedAt": "2027-01-01T00:07:15.767Z",
+          "endedAt": "2027-01-01T00:18:43.200Z",
+          "passed": true
+        },
+        {
+          "step": "build",
+          "attempt": 1,
+          "startedAt": "2027-01-01T00:18:43.200Z",
+          "endedAt": "2027-01-01T00:20:34.408Z",
+          "passed": true
+        },
+        {
+          "step": "gate",
+          "attempt": 1,
+          "startedAt": "2027-01-01T00:20:34.408Z",
+          "endedAt": "2027-01-01T00:28:04.835Z",
+          "passed": true
+        },
+        {
+          "step": "deploy-dev",
+          "attempt": 1,
+          "startedAt": "2027-01-01T00:28:04.835Z",
+          "endedAt": "2027-01-01T00:31:37.204Z",
+          "passed": true
+        },
+        {
+          "step": "preview",
+          "attempt": 1,
+          "startedAt": "2027-01-01T00:31:37.204Z",
+          "endedAt": "2027-01-01T00:54:19.298Z",
+          "passed": true
+        },
+        {
+          "step": "deploy-prod",
+          "attempt": 1,
+          "startedAt": "2027-01-01T00:54:19.298Z",
+          "endedAt": "2027-01-01T01:01:59.612Z",
+          "passed": true
+        },
+        {
+          "step": "check-and-record",
+          "attempt": 1,
+          "startedAt": "2027-01-01T01:01:59.612Z",
+          "endedAt": "2027-01-01T01:02:09.510Z",
+          "passed": true
+        }
+      ],
+      "waits": [
+        {
+          "kind": "approval",
+          "step": "change-order",
+          "shownAt": "2027-01-01T00:12:20.445Z",
+          "dealtAt": "2027-01-01T00:18:41Z"
+        },
+        {
+          "kind": "approval",
+          "step": "preview",
+          "shownAt": "2027-01-01T00:48:20.710Z",
+          "dealtAt": "2027-01-01T00:54:14Z"
+        }
+      ],
+      "review": null
+    },
+    {
+      "id": "learn-mandalorian-ZZF-219-1",
+      "project": "learn-mandalorian",
+      "ticket": "ZZF-219",
+      "title": "[learn-mandalorian] [Improvement] Bring the browser tests under the 7-minute limit",
+      "size": "medium",
+      "mustStop": false,
+      "step": "check-and-record",
+      "status": "ended",
+      "outcome": "shipped",
+      "startedAt": "2026-12-31T08:56:32.594Z",
+      "stepStartedAt": "2026-12-31T21:00:43.161Z",
+      "endedAt": "2026-12-31T21:00:53.357Z",
+      "steps": [
+        {
+          "step": "intake",
+          "attempt": 1,
+          "startedAt": "2026-12-31T08:56:32.594Z",
+          "endedAt": "2026-12-31T08:56:32.594Z",
+          "passed": true
+        },
+        {
+          "step": "change-order",
+          "attempt": 1,
+          "startedAt": "2026-12-31T08:56:32.594Z",
+          "endedAt": "2026-12-31T17:48:25.680Z",
+          "passed": true
+        },
+        {
+          "step": "build",
+          "attempt": 1,
+          "startedAt": "2026-12-31T17:48:25.680Z",
+          "endedAt": "2026-12-31T17:51:54.813Z",
+          "passed": true
+        },
+        {
+          "step": "gate",
+          "attempt": 1,
+          "startedAt": "2026-12-31T17:51:54.813Z",
+          "endedAt": "2026-12-31T19:45:03.477Z",
+          "passed": false
+        },
+        {
+          "step": "build",
+          "attempt": 2,
+          "startedAt": "2026-12-31T19:45:03.477Z",
+          "endedAt": "2026-12-31T20:17:50.149Z",
+          "passed": true
+        },
+        {
+          "step": "gate",
+          "attempt": 2,
+          "startedAt": "2026-12-31T20:17:50.149Z",
+          "endedAt": "2026-12-31T20:23:55.748Z",
+          "passed": true
+        },
+        {
+          "step": "deploy-dev",
+          "attempt": 1,
+          "startedAt": "2026-12-31T20:23:55.748Z",
+          "endedAt": "2026-12-31T20:25:20.278Z",
+          "passed": true
+        },
+        {
+          "step": "preview",
+          "attempt": 1,
+          "startedAt": "2026-12-31T20:25:20.278Z",
+          "endedAt": "2026-12-31T20:42:47.407Z",
+          "passed": true
+        },
+        {
+          "step": "deploy-prod",
+          "attempt": 1,
+          "startedAt": "2026-12-31T20:42:47.407Z",
+          "endedAt": "2026-12-31T21:00:43.161Z",
+          "passed": true
+        },
+        {
+          "step": "check-and-record",
+          "attempt": 1,
+          "startedAt": "2026-12-31T21:00:43.161Z",
+          "endedAt": "2026-12-31T21:00:53.357Z",
+          "passed": true
+        }
+      ],
+      "waits": [
+        {
+          "kind": "approval",
+          "step": "change-order",
+          "shownAt": "2026-12-31T17:43:57.819Z",
+          "dealtAt": "2026-12-31T17:48:24Z"
+        },
+        {
+          "kind": "approval",
+          "step": "preview",
+          "shownAt": "2026-12-31T20:41:07.024Z",
+          "dealtAt": "2026-12-31T20:42:41Z"
+        }
+      ],
+      "review": null
+    }
+  ]
+}

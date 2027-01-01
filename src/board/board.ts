@@ -300,7 +300,7 @@ export class Board {
   private showList(list: Entry[]): void {
     const ids = new Set(list.map((e) => e.run.id));
     for (const [id, item] of this.items) if (!ids.has(id)) this.items.delete(id), item.remove();
-    list.forEach(({ run, title, words, approved, needsAndrei }, i) => {
+    list.forEach(({ run, title, words, approved, reviewers, needsAndrei }, i) => {
       let item = this.items.get(run.id);
       if (!item) {
         const swatch = el('i');
@@ -311,7 +311,7 @@ export class Board {
       const [, ticket, name, where] = item.children as unknown as HTMLElement[];
       say(ticket!, run.ticket);
       say(name!, title);
-      say(where!, approved ?? words);
+      say(where!, approved ?? (reviewers ? `${words}, ${reviewers}` : words));
       item.classList.toggle('needs', needsAndrei && !this.last!.floor.replay);
       press(item, run.id === this.run);
       if (this.list.children[i] !== item) this.list.insertBefore(item, this.list.children[i] ?? null);

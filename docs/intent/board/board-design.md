@@ -48,6 +48,8 @@ Each entry has the project's color, the ticket's identifier, its title and where
 
 While the scene shows a thumbs up for a run, its entry says how the approval ended instead, in the words of the panel. If the run waits for Andrei again, asks or has stopped, the entry says that, because it is what he has to know. In a replay a run whose turn is over says how the run ended.
 
+While reviewers look at a run, its entry also says how many of them are done: "Preview, 3 of 4 reviewers done". It does so once the crate has arrived where the reviewers are. Until then the entry says where the crate is, and nothing else.
+
 Tags in square brackets at the start of a title, such as "[folding-app] [Bug]", are left off, because the project has its own place in the entry. A title that is held back is replaced by "Title not public yet".
 
 ## Choosing a run
@@ -65,6 +67,8 @@ The panel has the title, the identifier, the project, the size, whether it is a 
 | A question | "Answered" |
 | A stop | "Dealt with" |
 | The present one | "Now" |
+
+While reviewers look at the run, a line "Reviewers" right under the present stay says how many of them are done, "3 of 4 done", and for how long the review has been under way.
 
 A must-stop change is explained in a sentence: "This change touches something sensitive, so Andrei is asked to review it in full."
 
@@ -151,7 +155,7 @@ Times are in the viewer's own time zone. A time that is not today comes with its
 
 ## For everyone
 
-Everything can be done with a keyboard. A screen reader is told about a run's change of place or state once, in the words of the table above for where a run is, and never during a replay. When a thumbs up appears on the live floor, a screen reader is told the ticket, the place and how the approval ended, before anything else that is told at that moment. Text stands out clearly from what is behind it, stays readable at twice its size, and nothing makes a phone scroll sideways.
+Everything can be done with a keyboard. A screen reader is told about a run's change of place or state once, in the words of the table above for where a run is, and never during a replay. When a thumbs up appears on the live floor, a screen reader is told the ticket, the place and how the approval ended, before anything else that is told at that moment. It is not told of each reviewer who is done; the count is there to be read in the entry and the panel. Text stands out clearly from what is behind it, stays readable at twice its size, and nothing makes a phone scroll sideways.
 
 Text from the factory is shown as text and never read as page code.
 
@@ -174,6 +178,8 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 | Nothing to replay | An unavailable button with its reason always in sight | Hide the button; a message after it is pressed; a hint under the mouse | A hidden button leaves a visitor not knowing that there are replays. A message comes only after a press that seemed to fail, and a phone has no mouse to show a hint. |
 | An approval after which the step did not pass | "Did not go on" | "Sent back" | Andrei may have approved it and something else failed. The public file does not say which it was. |
 | A run that was just approved and already waits again | Its entry says that it waits | Say how the approval ended | That Andrei is needed must never be hidden. The panel and the screen reader still tell of the approval. |
+| For how long a review has been under way | In the panel only | In the list too | In the list it would change every second beside tickets where nothing else does, and make every such entry longer. |
+| A reviewer who is done | Not told to a screen reader | Told each time | With several tickets under review it would interrupt again and again, for something nobody has to act on. |
 | Offering the walk | Each time the page opens | Only on the first visit | To know a first visit, the page would have to store something in the browser. |
 | The walk's words | Lines of their own | The sentences of "How it works" | Those say what happens but seldom why, and speak of an app where the ticket can be about a tool. |
 | When a screen reader hears of an approval in the walk | When the thumbs up appears | With the rest of the stop's words, when the stop begins | It would give away the answer that the picture still holds back. |
@@ -188,6 +194,7 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 - The walk's stops, and what happened to the run at each (`playback` § The guided walk, PLAY-060, PLAY-061, PLAY-065). Pinned in `src/board/board.test.ts`.
 - Where a person always decides (`playback` § Places, PLAY-008). Pinned in `src/board/board.test.ts`.
 - Whether Andrei reviewed a change he approved (`feed` § What it accepts, FEED-016). Pinned in `src/board/board.test.ts`.
+- The review under way, and that there is none where the file does not say (`feed` § What it accepts, FEED-017). Pinned in `src/board/board.test.ts`.
 - How current the runs are (`feed` § What it says). Pinned in `src/board/board.test.ts`.
 - The name of the stage, and that production has none (`hosting` § Addresses, HOST-004). Pinned in `e2e/live.spec.ts`.
 - When a title is missing from the file (`andreizimin/software-factory-andrei`, `floor` § When a title is public, FLOOR-010, FLOOR-011). Pinned in `src/board/board.test.ts`.

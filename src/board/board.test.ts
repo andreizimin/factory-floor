@@ -126,6 +126,43 @@ describe('an approval', () => {
   });
 });
 
+describe('a review under way', () => {
+  const review = (done: number, of = 4) => ({ startedAt: at(51), of, done });
+  // Pins feed § What it accepts: how many reviewers there are and are done.
+  // @spec BOARD-079
+  it('is counted in the entry of its run, where the crate is worked on', () => {
+    const said = (over: Partial<Run>, step: Run['step'] = 'preview') => {
+      const r = reached(step, over);
+      return entries(live([r], ms(55)).floor, [r])[0]!.reviewers;
+    };
+    expect([0, 3, 4].map((done) => said({ review: review(done) }))).toEqual(['0 of 4 reviewers done', '3 of 4 reviewers done', '4 of 4 reviewers done']);
+    expect(said({ review: review(0, 1) })).toBe('0 of 1 reviewer done');
+    expect(said({ review: review(2) }, 'change-order')).toBe('2 of 4 reviewers done');
+    for (const none of [{}, { review: null }, { review: review(4), status: 'waiting-approval' }, { review: review(1), status: 'waiting-answer' }, { review: review(1), status: 'stopped' }] as const) expect(said(none)).toBeNull();
+  });
+  // @spec BOARD-079
+  it('is not counted before the crate is there, nor in a replay', () => {
+    const now = ms(55);
+    const { p } = live([reached('build')], now);
+    const next = [reached('preview', { review: review(1) })];
+    p.update(feed(next, now), now);
+    const later = (s: number) => entries(p.floor(now + s * 1000), next)[0]!;
+    expect(later(0.3)).toMatchObject({ words: 'Moving to Gate', reviewers: null });
+    expect(later(20)).toMatchObject({ words: 'Preview', reviewers: '1 of 4 reviewers done' });
+    const old = [shipped('s1', 0, { review: review(1) })];
+    const q = live(old, ms(900)).p;
+    for (let t = 0; t < 60_000; t += 500) expect(entries(q.floor(ms(900) + t), old)[0]!.reviewers).toBeNull();
+  });
+  // @spec BOARD-080
+  it('has a line in the panel right after the present stay, with its time', () => {
+    const lines = (over: Partial<Run>, now = ms(55)) => panelStays(reached('preview', over), now).slice(-2).map((s) => [s.place, s.ended, s.took, s.present]);
+    for (const done of [0, 3, 4]) expect(lines({ review: review(done) })).toEqual([['Preview', 'Now', '5 min', true], ['Reviewers', `${done} of 4 done`, '4 min', false]]);
+    expect(lines({ review: review(0, 1) })[1]).toEqual(['Reviewers', '0 of 1 done', '4 min', false]);
+    expect(lines({ review: review(0) }, ms(50.5))[1]).toEqual(['Reviewers', '0 of 4 done', '0 s', false]);
+    for (const none of [{}, { review: null }, { review: review(4), status: 'waiting-approval' }, { review: review(4), status: 'stopped' }, { review: review(4), status: 'ended', outcome: 'abandoned', endedAt: at(54) }] as const) expect(panelStays(reached('preview', none), ms(55)).map((s) => s.place)).not.toContain('Reviewers');
+  });
+});
+
 describe('the panel', () => {
   // Pins playback § The past of a run: an approval nobody waited for has no stay.
   // @spec BOARD-028
@@ -645,6 +682,41 @@ describe('the board', () => {
       listen();
     }
     expect(said).toEqual([]);
+  });
+  // @spec BOARD-012, BOARD-041, BOARD-079, BOARD-080
+  it('shows how many reviewers are done, and tells a screen reader of none of them', () => {
+    const said: string[] = [];
+    const where = () => entry('app-T-1-1').querySelector('small')!.textContent;
+    const now = ms(55);
+    const { p, f } = live([reached('deploy-dev')], now);
+    board.show(f, p.floor(now), now);
+    board.chooseRun('app-T-1-1');
+    const shown = new Set<string | null>();
+    for (const done of [0, 1, 2]) {
+      const from = now + done * 10_000;
+      const next = feed([reached('preview', { review: { startedAt: at(51), of: 2, done } })], from);
+      p.update(next, from);
+      for (let t = from; t < from + 10_000; t += 100) {
+        board.show(next, p.floor(t), t);
+        const text = root.querySelector('[aria-live=polite]')!.textContent!;
+        if (text && text !== said.at(-1)) said.push(text);
+        shown.add(where());
+      }
+      expect(where()).toBe(`Preview, ${done} of 2 reviewers done`);
+      expect(panel()!.textContent).toContain(`Reviewers${done} of 2 done`);
+    }
+    expect(said).toEqual(['T-1: Preview.']);
+  });
+  // @spec BOARD-016, BOARD-079
+  it('puts how an approval ended before the count', () => {
+    const now = ms(45);
+    const { p } = live([reached('change-order', { status: 'waiting-approval' })], now);
+    const next = feed([reached('build', { review: { startedAt: at(21), of: 2, done: 1 } })], now);
+    p.update(next, now);
+    const at3 = p.floor(now + 3000);
+    board.show(next, at3, now + 3000);
+    expect(entries(at3, next.runs)[0]).toMatchObject({ approved: 'Approved', reviewers: '1 of 2 reviewers done' });
+    expect(entry('app-T-1-1').querySelector('small')!.textContent).toBe('Approved');
   });
   // @spec BOARD-016, BOARD-041, BOARD-046
   it('tells of an approval once, then of the arrival, each in its own words', () => {
