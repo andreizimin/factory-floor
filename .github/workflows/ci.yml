@@ -24,10 +24,93 @@ env:
   TICKET_BRANCH: '^([a-z]+-[0-9]+)(-|$)'
 
 jobs:
-  test:
+  checks:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      playwright: ${{ steps.playwright.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      # The image of the browser tests has to be the one for the project's version of Playwright.
+      - id: playwright
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test']?.version")
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::package-lock.json names no released version of @playwright/test: $version"; exit 1; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run check:specs
+      - run: npm run build
+
+  # Each half on a machine of its own, in the image that has the browsers and their system packages:
+  # installing those asks Ubuntu's package server, which is sometimes so slow that it takes 20 minutes.
+  browsers:
+    needs: checks
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.checks.outputs.playwright }}-resolute
+      options: --ipc=host
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # The image has no Python, and an app with a server may need it. GitHub's own copy is made for the
+      # system of its machine and not for the image's, so with a folder of its own the step fetches the right one.
+      - uses: actions/setup-python@v5
+        env:
+          AGENT_TOOLSDIRECTORY: ${{ runner.temp }}/tools
+          RUNNER_TOOL_CACHE: ${{ runner.temp }}/tools
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm run build
+      - id: e2e
+        run: npm run test:e2e -- --reporter=list,json --shard=${{ matrix.half }}/2
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ github.workspace }}/browser-tests/report.json
+      # Tests that GitHub ends can leave a report that looks normal, so their outcome is asked of GitHub.
+      - name: Hand over the times
+        if: always() && contains(fromJSON('["success", "failure", "cancelled"]'), steps.e2e.outcome)
+        env:
+          OUTCOME: ${{ steps.e2e.outcome }}
+        run: mkdir -p browser-tests && echo "$OUTCOME" > browser-tests/outcome
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(fromJSON('["success", "failure", "cancelled"]'), steps.e2e.outcome)
+        with:
+          name: browser-tests-${{ matrix.half }}
+          path: browser-tests/
+          retention-days: 7
+          # A half that is started again hands over its new times.
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results-${{ matrix.half }}
+          path: test-results/
+          retention-days: 7
+          overwrite: true
+
+  # The factory reads this job and its log. Without "always" it would be skipped when another one fails.
+  test:
+    needs: [checks, browsers]
+    if: always() && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       stage: ${{ steps.stage.outputs.stage }}
     steps:
@@ -39,34 +122,22 @@ jobs:
           elif [[ "$BRANCH" =~ $TICKET_BRANCH ]]; then stage="${BASH_REMATCH[1]}"
           else stage=dev; fi
           echo "stage=$stage" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run check:specs
-      - run: npm run build
-      - run: npx playwright install --with-deps webkit chromium
-      - id: e2e
-        run: npm run test:e2e -- --reporter=list,json
-        env:
-          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/browser-tests.json
-      # Tests that GitHub ends can leave a report that looks normal, so their outcome is asked of GitHub.
+          pattern: browser-tests-*
+          path: ${{ runner.temp }}/halves
       # The factory reads the line that begins with factory-browser-tests.
       - name: The time of the browser tests
-        if: always() && contains(fromJSON('["success", "failure", "cancelled"]'), steps.e2e.outcome)
+        if: always()
         continue-on-error: true
         env:
           LIMIT_SECONDS: 420
-          REPORT: ${{ runner.temp }}/browser-tests.json
-          OUTCOME: ${{ steps.e2e.outcome }}
+          HALVES: ${{ runner.temp }}/halves
         run: |
           node --input-type=module <<'EOF'
           import { readFileSync } from 'node:fs';
-          const { REPORT, OUTCOME } = process.env;
+          const { HALVES } = process.env;
           const limitSeconds = Number(process.env.LIMIT_SECONDS);
           const up = (ms) => Math.ceil(ms / 1000);
           const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -78,13 +149,22 @@ jobs:
             }))),
             ...(suite.suites ?? []).flatMap((s) => all(s, [...path, s.title])),
           ];
-          const read = () => {
-            if (OUTCOME === 'cancelled') return { result: 'ended by GitHub' };
+          const outcome = (half) => {
             try {
-              const report = JSON.parse(readFileSync(REPORT, 'utf8'));
-              const seconds = up(report.stats.duration);
+              return readFileSync(`${HALVES}/browser-tests-${half}/outcome`, 'utf8').trim();
+            } catch {
+              return null;
+            }
+          };
+          const read = () => {
+            const outcomes = [1, 2].map(outcome);
+            if (outcomes.every((o) => o === null)) return null;
+            if (outcomes.includes('cancelled')) return { result: 'ended by GitHub' };
+            try {
+              const reports = [1, 2].map((half) => JSON.parse(readFileSync(`${HALVES}/browser-tests-${half}/report.json`, 'utf8')));
+              const seconds = up(Math.max(...reports.map((r) => r.stats.duration)));
               if (!Number.isFinite(seconds)) throw new Error('no duration');
-              const ran = all(report, []).filter((t) => t.ran).sort((a, b) => b.ms - a.ms);
+              const ran = reports.flatMap((r) => all(r, [])).filter((t) => t.ran).sort((a, b) => b.ms - a.ms);
               if (ran.length === 0) return { result: 'no test ran' };
               return { result: 'measured', tests: ran.length, seconds, limitSeconds, slowest: ran.slice(0, 5).map(({ test, device, ms }) => ({ test, device, seconds: up(ms) })) };
             } catch {
@@ -92,22 +172,25 @@ jobs:
             }
           };
           const time = read();
-          console.log(`factory-browser-tests ${JSON.stringify(time)}`);
+          if (time) console.log(`factory-browser-tests ${JSON.stringify(time)}`);
           const why = {
             'ended by GitHub': 'GitHub ended the browser tests before they were through.',
             'no report': 'Playwright left no report of the browser tests that can be read.',
             'no test ran': 'No browser test ran.',
-          }[time.result] ?? (time.seconds > limitSeconds
+          }[time?.result] ?? (time?.seconds > limitSeconds
             ? [`${time.tests} browser ${time.tests === 1 ? 'test' : 'tests'} took ${minutes(time.seconds)} minutes, longer than the limit of ${minutes(limitSeconds)} minutes. The slowest:`, ...time.slowest.map((t) => `- ${t.test}${t.device ? ` on ${t.device}` : ''}, ${clock(t.seconds)}`)].join('\n')
             : '');
           if (why) console.log(`::warning title=Browser tests::${why.replaceAll('%', '%25').replaceAll('\n', '%0A')}`);
           EOF
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-results
-          path: test-results/
-          retention-days: 7
+      - name: The result
+        if: always()
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          BROWSERS: ${{ needs.browsers.result }}
+        run: |
+          echo "checks: $CHECKS, the two halves of the browser tests together: $BROWSERS"
+          if [ "$CHECKS" != success ]; then echo '::error::The job "checks" did not succeed. Its log says why.'; exit 1; fi
+          if [ "$BROWSERS" != success ]; then echo '::error::A half of the browser tests did not succeed. Its log is in the jobs named "browsers" of this run.'; exit 1; fi
 
   deploy:
     needs: test
@@ -160,7 +243,7 @@ jobs:
           if [[ "$url" != https://* ]]; then echo "The deploy gave no address: $url"; exit 1; fi
           echo "url=${url%/}" >> "$GITHUB_OUTPUT"
       - if: steps.branch.outputs.there == 'yes'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Live-site check
         if: steps.branch.outputs.there == 'yes'
         run: npm run test:live
