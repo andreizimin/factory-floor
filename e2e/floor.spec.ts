@@ -250,6 +250,82 @@ test('the camera starts with the whole line, or on a tall screen with the crate 
   else expect(inside(v.crates['b']!)).toBe(true);
 });
 
+const hint = (page: Page) => page.getByText('Drag to look around');
+const upright = [[360, 550], [390, 664], [768, 1024]] as const;
+/** The names shown on the picture, with where they are. */
+const shownNames = (page: Page): Promise<Record<string, Box>> => page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('[data-name]')].filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => [e.dataset['name'], e.getBoundingClientRect().toJSON() as DOMRect])));
+const apartFrom = (a: Box, b: Box) => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
+
+// Pins board § The page and scene § The camera against each other.
+// @spec SCENE-030, SCENE-022, BOARD-086
+test('without a crate a tall screen opens where the line begins, and says how to move it', async ({ page, factory }) => {
+  await jump(page);
+  for (const [width, height] of upright) {
+    await page.setViewportSize({ width, height });
+    factory.send([]);
+    await page.goto('/');
+    await expect(hint(page)).toBeVisible();
+    await expect(page.getByText('No runs yet.')).toBeVisible();
+    await settled(page);
+    const free = await freePart(page);
+    const { start } = await view(page);
+    expectInside(`the belt's beginning at ${width}`, { left: start.belt.x, right: start.belt.x, top: start.belt.y, bottom: start.belt.y }, free);
+    const names = await shownNames(page);
+    expect(Object.keys(names)).toEqual(expect.arrayContaining(['intake', ...(width >= 375 ? ['check-and-record'] : [])]));
+    const [told, steps] = await Promise.all([hint(page), stepsButton(page)].map((e) => e.evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect)));
+    expect([width, apartFrom(start.machine, steps!)]).toEqual([width, true]);
+    expectInside('the hint', told!, free);
+    expect([width, ...Object.entries({ ...names, steps: steps! }).filter(([, b]) => !apartFrom(told!, b)).map(([name]) => name)]).toEqual([width]);
+  }
+  // the first crate to come takes the camera along
+  factory.send([reached('preview', { id: 'first' })]);
+  await expect.poll(async () => 'first' in (await view(page)).crates, { timeout: 30_000 }).toBe(true);
+  await settled(page);
+  const { x, y } = (await view(page)).crates['first']!;
+  expectInside('the first crate', { left: x, right: x, top: y, bottom: y }, await freePart(page));
+  await expect(hint(page)).toBeVisible();
+});
+
+// @spec BOARD-086, SCENE-058
+test('a drag takes the hint away for good; a tap, a choice and a wide screen do not bring it back', async ({ page, isMobile }) => {
+  await jump(page);
+  if (!isMobile) {
+    await open(page);
+    await expect(hint(page)).toBeHidden();
+  }
+  await page.setViewportSize({ width: 390, height: 664 });
+  await open(page);
+  await expect(hint(page)).toBeVisible();
+  await settled(page);
+  // a tap on the hint is a tap on the picture beneath it
+  const told = (await hint(page).boundingBox())!;
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.tagName, [told.x + told.width / 2, told.y + told.height / 2])).toBe('CANVAS');
+  const { x, y } = (await view(page)).crates['b']!;
+  await page.mouse.click(x, y);
+  await expect(page.locator('aside:visible')).toBeVisible();
+  await expect(hint(page)).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(hint(page)).toBeVisible();
+  await pick(page, 'gate');
+  await expect(hint(page)).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(hint(page)).toBeVisible();
+  await page.mouse.move(told.x + 20, told.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(told.x + 120, told.y + 5, { steps: 5 });
+  await page.mouse.up();
+  await expect(hint(page)).toBeHidden();
+  await pick(page, 'gate');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Busy day' }).click();
+  await settled(page);
+  await expect(hint(page)).toBeHidden();
+  await page.reload();
+  await expect(hint(page)).toBeVisible();
+  await page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+  await expect(hint(page)).toBeHidden();
+});
+
 // Pins board § Choosing a run and scene § The camera against each other.
 // @spec SCENE-032, SCENE-033, SCENE-034, SCENE-035, BOARD-020
 test('a click chooses, a drag does not, and the camera follows and returns', async ({ page }) => {

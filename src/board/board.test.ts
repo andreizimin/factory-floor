@@ -336,6 +336,37 @@ describe('the board', () => {
       expect(offered().unavailable).toBe(p.floor(ms(95)).mode === 'live');
     }
   });
+  // @spec BOARD-086
+  it('says how the picture is moved until the viewer has done it, and makes way for whatever is open', () => {
+    const hint = () => [...root.querySelectorAll<HTMLElement>('p')].filter((e) => visible(e) && e.textContent === 'Drag to look around');
+    const there = (runs = several) => (show(runs), hint().length === 1);
+    make(true);
+    expect(there([])).toBe(true);
+    expect(there()).toBe(true);
+    expect(hint()[0]!.getAttribute('aria-hidden')).toBe('true');
+    for (const what of [/^How it works$/, /^Steps$/]) {
+      button(what)!.click();
+      expect(there()).toBe(false);
+      escape();
+      expect(there()).toBe(true);
+    }
+    for (const choose of [() => board.chooseStep('gate'), () => board.chooseRun('a')]) {
+      choose();
+      expect(there()).toBe(false);
+      escape();
+      expect(there()).toBe(true);
+    }
+    board.cameraMoved();
+    expect(there()).toBe(false);
+    button(/^Busy day$/)!.click();
+    expect(there()).toBe(false);
+  });
+  // @spec BOARD-086
+  it('does not say how the picture is moved where there is none', () => {
+    board.cannotDraw();
+    show(several);
+    expect([...root.querySelectorAll('p')].filter((e) => visible(e) && e.textContent === 'Drag to look around')).toEqual([]);
+  });
   // @spec BOARD-002
   it('has controls for a replay, and only then', () => {
     show(several);

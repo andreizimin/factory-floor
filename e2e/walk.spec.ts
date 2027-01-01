@@ -293,6 +293,17 @@ test('the next stop takes back a camera that the viewer has turned', async ({ pa
   expect(Math.abs((await angle()) - front)).toBeLessThan(0.01);
 });
 
+// @spec BOARD-086
+test('how to move the picture is not said during the walk', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await open(page);
+  const hint = page.getByText('Drag to look around');
+  await page.clock.runFor(400);
+  await expect(hint).toBeVisible();
+  await start(page);
+  await expect(hint).toBeHidden();
+});
+
 // @spec SCENE-022
 test('no name stands under the buttons at the left edge', async ({ page, isMobile, send }) => {
   test.skip(isMobile, 'the sizes are its own');
