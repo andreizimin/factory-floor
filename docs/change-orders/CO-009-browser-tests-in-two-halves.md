@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Minor fix |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-31 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-31 |
+| Completed | 2026-12-31 |
 | Ticket | ZZF-230 |
 
 ## Request
@@ -82,33 +82,37 @@ None.
 
 ## Outcome
 
-Filled in after the change is complete. This section is the record of how intent turned into code.
+Written before the change ran on GitHub.
 
 ### Predicted vs Actual
 
 | Level | Predicted | Actual | Notes |
 |---|---|---|---|
-| HLD | n changes | n changes | |
-| LLDs | n sections | n sections | |
-| Specs | +a ~r −d | +a ~r −d | |
-| Tests | n files | n files | |
-| Code | n files | n files | |
+| HLD | none | none | |
+| LLDs | none | none | |
+| Specs | +0 ~0 −0 | +0 ~0 −0 | |
+| Tests | none | none | |
+| Code | 1 file | 1 file | |
+
+### Checks
+
+- The factory's conformance check of the files, run on this branch, finds nothing.
+- Typecheck, unit tests, the spec check and the build pass.
 
 ### Surprises
 
-Anything the prediction missed or got wrong, and why: a hidden dependency, a spec that turned out ambiguous, a test that exposed a wrong assumption.
+- The plan does not name one more change in the contract's workflow: for the live-site check, the job `deploy` now installs Chromium without its system packages. On `main` that step runs after the deploy, so a missing package would fail the run with the new version already live. The ticket's own branch runs the same step first. The factory tried it on GitHub's plain machine, where it worked.
+- The plan wants the time of the whole run set beside the last one here. That time exists only after the push, so the requester gets it with the question for the approval on the ticket's site.
 
 ### Commits
 
-| Hash | Message |
-|---|---|
-| `abc1234` | ... |
+One commit on this branch after the change order's.
 
 ### Measurements
 
 | | |
 |---|---|
-| Tests before → after | unit n → n, browser n → n |
-| Lines changed | +n −n (code), +n −n (tests), +n −n (docs) |
-| Agent time | approximate active time |
-| Deployed | YYYY-MM-DD, or not deployed |
+| Tests before → after | unit 325 → 325, browser 128 → 128 |
+| Lines changed | +113 −30 (workflow) |
+| Agent time | not measured |
+| Deployed | the ticket's own site on push; production on merge |
