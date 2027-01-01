@@ -88,7 +88,7 @@ The keyboard's focus never stays on something that is hidden. When the list make
 
 Without 3D there is no machine to look at, so the step's panel has a small flat drawing of it beside the sentence. When the step is chosen, the drawing goes once through the same action as the machine in the scene's table of shows, for between two and three seconds, and then stands as it did before. It keeps to the rules of the scene's shows: it moves only when the place is free, goes back to rest at once when the place no longer is, and does not move again until the step is chosen again. It shows no sign that says something about a run: no lowered barrier, no lit lamp, no raised hand, no crate, no launch or flame, no amber and no red, and it does not flash. While the viewer's system asks for less motion it stands still. When 3D is lost while a step is chosen, the drawing appears at rest. Screen readers pass over it, because the sentence says the same.
 
-Otherwise the list and the panel work without 3D as they do with it, and only the camera is missing. The tickets then move aside for the button and, on a wide screen, for the open list.
+Otherwise the list and the panel work without 3D as they do with it, and only the camera is missing. The tickets then move aside for the button and, on a wide screen, for the open list. The list of tickets fills the page, so there is no place above the footer for a panel: every panel, a ticket's, a step's, the walk's and "How it works", stands at the lower edge of the screen and covers the tickets behind it until it is closed.
 
 ## The guided walk
 

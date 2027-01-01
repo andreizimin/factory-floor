@@ -871,6 +871,53 @@ test('without 3D the list stands in', async ({ page }) => {
   await entry(page, 'a').click();
   await expect(page.locator('aside:visible')).toHaveCount(1);
 });
+// @spec BOARD-085
+test('without 3D a ticket and "How it works" open within the screen', async ({ page }) => {
+  await no3d(page);
+  await page.goto('/');
+  await expect(page.getByText(cannotDraw)).toBeVisible();
+  await page.getByRole('button', { name: 'Busy day' }).click();
+  const lies = (name: string) => page.evaluate((label) => {
+    const panel = document.querySelector<HTMLElement>(`.sheet[aria-label="${label}"]`)!;
+    const close = panel.querySelector<HTMLElement>('.close')!;
+    const [header, button, p, c] = ['header', '.steps-button'].map((s) => document.querySelector(s)!).concat(panel, close).map((e) => e.getBoundingClientRect());
+    const whole = (r: DOMRect) => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+    return {
+      whole: whole(p!) && whole(c!),
+      closable: close.contains(document.elementFromPoint(c!.left + c!.width / 2, c!.top + c!.height / 2)),
+      offHeader: p!.top >= header!.bottom,
+      offButton: p!.top >= button!.bottom || p!.left >= button!.right,
+      roomy: p!.height + 1 >= Math.min(0.3 * innerHeight, panel.scrollHeight),
+    };
+  }, name);
+  const panels = [
+    ['The chosen ticket', () => page.locator('button[data-run]').first(), 'Close the ticket'],
+    ['How it works', () => page.getByRole('button', { name: 'How it works' }), 'Close the explanation'],
+  ] as const;
+  for (const text of ['usual', 'twice as large']) {
+    if (text !== 'usual') await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+    for (const [width, height] of [[360, 550], [390, 664], [390, 844], [640, 340], [740, 340], [768, 1024], [1280, 600], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      for (const [name, opener, close] of panels) {
+        const where = `${name}, ${width} × ${height}, ${text}`;
+        // very large text makes the header cover what a phone held sideways could tap; the keyboard gets there
+        if (text === 'usual') await opener().click();
+        else await opener().press('Enter');
+        await expect.poll(async () => {
+          const l = await lies(name);
+          return text === 'usual' ? l : { ...l, offHeader: true, offButton: true };
+        }, where).toEqual({ whole: true, closable: true, offHeader: true, offButton: true, roomy: true });
+        const panel = page.locator(`.sheet[aria-label="${name}"]`);
+        await panel.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+        await expect(panel.locator(':scope > :last-child'), where).toBeInViewport();
+        await panel.evaluate((e) => e.scrollTo(0, 0));
+        if (width === 390) await page.keyboard.press('Escape');
+        else await page.getByRole('button', { name: close }).click();
+        await expect(panel, where).toBeHidden();
+      }
+    }
+  }
+});
 // @spec SCENE-043, BOARD-034
 test('when 3D is lost the list stands in', { tag: '@painted-on-phone' }, async ({ page }) => {
   await open(page);
@@ -878,6 +925,7 @@ test('when 3D is lost the list stands in', { tag: '@painted-on-phone' }, async (
   await expect(page.getByText(cannotDraw)).toBeVisible();
   await entry(page, 'a').click();
   await expect(page.locator('aside:visible')).toHaveCount(1);
+  await expect(page.locator('aside:visible')).toBeInViewport({ ratio: 1 });
 });
 
 // The browser says that 3D is lost only after a frame may have been drawn without it.

@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Bug |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-28 |
-| Approved | |
-| Completed | |
+| Approved | 2027-01-01 |
+| Completed | 2027-01-01 |
 | Ticket | ZZF-118 |
 
 ## Request
@@ -87,35 +87,30 @@ None.
 
 ---
 
-## Outcome
-
-Filled in after the change is complete. This section is the record of how intent turned into code.
-
 ### Predicted vs Actual
 
 | Level | Predicted | Actual | Notes |
 |---|---|---|---|
-| HLD | n changes | n changes | |
-| LLDs | n sections | n sections | |
-| Specs | +a ~r −d | +a ~r −d | |
-| Tests | n files | n files | |
-| Code | n files | n files | |
+| HLD | None | None | |
+| LLDs | `board` § Choosing a step | As predicted | |
+| Specs | 1 added | 1 added | |
+| Tests | 1 file | 1 file | |
+| Code | 1 file | 1 file | |
 
 ### Surprises
 
-Anything the prediction missed or got wrong, and why: a hidden dependency, a spec that turned out ambiguous, a test that exposed a wrong assumption.
+None.
 
 ### Commits
 
-| Hash | Message |
-|---|---|
-| `abc1234` | ... |
+One commit on this branch after the change order's.
 
 ### Measurements
 
 | | |
 |---|---|
-| Tests before → after | unit n → n, browser n → n |
-| Lines changed | +n −n (code), +n −n (tests), +n −n (docs) |
-| Agent time | approximate active time |
-| Deployed | YYYY-MM-DD, or not deployed |
+| Tests before → after | unit 365 → 365, browser 138 → 140, of which 26 are skipped because they are for the other device |
+| Checks | typecheck, unit tests, spec check, build and browser tests pass. The new browser test, and the changed one on a phone, fail without the change |
+| Lines changed | see the pull request |
+| Agent time | not measured |
+| Deployed | on merge |
