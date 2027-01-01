@@ -489,6 +489,31 @@ describe('a show', () => {
     });
     return all;
   };
+  /** The direction from a chosen step to the camera, as `FROM` in scene.ts. */
+  const FROM = new T.Vector3(-0.13, 0.74, 0.95).normalize();
+  /** What share of some points the camera sees past all parts of the machine together, from where it looks at a chosen step. */
+  const inSight = (stage: T.Object3D, scanned: T.Object3D[], points: T.Vector3[]): number => {
+    const machine: T.Object3D[] = [];
+    stage.traverseVisible((o) => void (o instanceof T.Mesh && o.name !== 'cone' && !scanned.includes(o) && machine.push(o)));
+    const ray = new T.Raycaster();
+    return points.filter((p) => (ray.set(p.clone().addScaledVector(FROM, 0.01), FROM), ray.intersectObjects(machine, false).length === 0)).length / points.length;
+  };
+  const grid = [-0.4, -0.2, 0, 0.2, 0.4].flatMap((a) => [-0.4, -0.2, 0, 0.2, 0.4].map((b) => [a, b] as const));
+  // @spec SCENE-055
+  it('at gate lets the camera see the sheet of light all the way, and a crate that stands there', () => {
+    const { stage, named, play, set } = staged('gate');
+    const least = { sheet: 1 };
+    play((_, on) => {
+      if (!on) return;
+      const sheet = named('sheet')[0]!;
+      least.sheet = Math.min(least.sheet, inSight(stage, [sheet], grid.map(([a, b]) => new T.Vector3(0, a * 2.2, b * 1.9).applyMatrix4(sheet.matrixWorld))));
+    });
+    expect(least.sheet).toBeGreaterThanOrEqual(1 / 3);
+    set(STILL);
+    const { x, y, z } = look(at('gate')).at;
+    const faces = grid.flatMap(([a, b]) => [new T.Vector3(x + a, y + b, z + 0.57), new T.Vector3(x + a, y + 0.57, z + b)]);
+    expect(inSight(stage, named('sheet'), faces)).toBeGreaterThanOrEqual(0.5);
+  });
   /** How often a value goes down to its lowest and up again. */
   const dips = (values: number[]) => {
     const middle = (Math.max(...values) + Math.min(...values)) / 2;

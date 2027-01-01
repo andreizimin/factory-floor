@@ -32,4 +32,4 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | [CO-009](CO-009-browser-tests-in-two-halves.md) | The browser tests run in two halves, in Playwright's own image | Minor fix | Done | none | none |
 | [CO-010](CO-010-live-runs-on-test-sites.md) | Test sites can load the live runs | Bug | Done | +2 ~1 | +2 ~1 |
 | [CO-011](CO-011-reviewer-progress.md) | The floor says how far a review is | Feature | Done | +3 ~3 | +3 ~3 |
-| [CO-014](CO-014-see-through-gate.md) | The Gate can be seen through from the front | Minor fix | Proposed | +1 | |
+| [CO-014](CO-014-see-through-gate.md) | The Gate can be seen through from the front | Minor fix | Done | +1 | +1 |

@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Minor fix |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-31 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-31 |
+| Completed | 2026-12-31 |
 | Ticket | ZZF-205 |
 
 ## Request
@@ -87,4 +87,29 @@ None.
 
 ## Outcome
 
-Filled in before the work is handed over.
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | none | none | |
+| LLDs | 1 node | 1 node | |
+| Specs | +1 | +1 | |
+| Tests | 1 file | 1 file | |
+| Code | 1 file | 1 file | |
+
+### Surprises
+
+None. The test measures all parts of the machine together, which is how SCENE-055 is meant.
+
+### Commits
+
+One commit on this branch after the change order's.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 335 → 336, browser unchanged |
+| Lines changed | +5 −3 (code), +25 −0 (tests), +2 −1 (design and specs) |
+| Agent time | not measured |
+| Deployed | the ticket's own site on push; production on merge |

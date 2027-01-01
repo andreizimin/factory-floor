@@ -19,7 +19,7 @@ The belt runs from left to right along the back, turns at the right end and come
 | Change order | A plotter with a large sheet | It writes lines on the sheet |
 | Approve the plan, Approve the result | A barrier with a lamp | While a crate waits, the barrier is down and the lamp pulses |
 | Build | Two robot arms | They weld, with sparks |
-| Gate | A scanner arch over the belt | A sheet of light sweeps the crate, and red light when the gate fails |
+| Gate | A scanner arch over the belt, open towards the camera, so that what is scanned stays in sight | A sheet of light sweeps the crate, and red light when the gate fails |
 | Deploy to dev | A glass dome with a mast | Rings leave the mast |
 | Preview | A large screen with three small robots, the reviewers | The robots look about |
 | Deploy to prod | A rocket on its pad | It steams, and leaves when the deploy has passed |
