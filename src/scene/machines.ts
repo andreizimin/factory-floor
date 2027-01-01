@@ -182,9 +182,11 @@ const BUILDERS: Record<Exclude<Place, 'intent-barrier' | 'behavior-barrier'>, [n
       },
     };
   }],
-  /** A scanner arch over the belt. */
+  /** A scanner arch over the belt. Its front is two slim posts, so that the camera sees between them what is scanned. */
+  // @spec SCENE-055
   gate: [3, (g) => {
-    for (const z of [1.05, 3.25]) add(g, box(1.5, 3.1, 0.32, 0.12), M.bone, 0, 1.7, z);
+    add(g, box(1.5, 3.1, 0.32, 0.12), M.bone, 0, 1.7, 1.05);
+    for (const x of [-0.84, 0.84]) add(g, box(0.16, 3.1, 0.32, 0.06), M.bone, x, 1.7, 3.25);
     add(g, box(1.8, 0.55, 2.8, 0.15), M.coral, 0, 3.35, 2.15);
     add(g, box(2.2, 2, 1.2, 0.12), M.bone, 0, 1.3, -0.1);
     add(g, box(1.5, 0.9, 0.1, 0.04), M.dark, 0, 1.65, 0.52);
@@ -205,7 +207,7 @@ const BUILDERS: Record<Exclude<Place, 'intent-barrier' | 'behavior-barrier'>, [n
     return {
       move,
       show: ({ on, seconds, amount }) => {
-        // wider than in work and turned a little, so that the arch's front post does not hide it from the camera
+        // wider than in work and turned a little, so that the camera sees its face, not its edge
         sheet.position.x = -1.45 * Math.cos((seconds / 2.1) * TURN);
         sheet.rotation.y = 0.6;
         light.color.setRGB(0.6, 3, 3.4);

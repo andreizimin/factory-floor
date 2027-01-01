@@ -8,9 +8,9 @@ import { at, describedWith, looked, reached, shipped } from '../src/testing/runs
 /** The page with the runs a test gives it; nothing else is reachable. */
 const test = base.extend<{ factory: { send: (runs: Run[], ...approvals: string[]) => void; asked: number; elsewhere: string[] } }>({
   factory: async ({ page, baseURL, isMobile }, use, { tags }) => {
-    // Painting takes most of the time where there is no graphics chip, and few tests look at the picture. So on the
-    // laptop everything runs but the painting, except in tests tagged @painted; on the phone every test paints.
-    if (!isMobile && !tags.includes('@painted')) await page.addInitScript(() => {
+    // Painting takes most of the time where there is no graphics chip, and few tests are about the picture. So everything
+    // runs but the painting, except in tests tagged @painted, and on the phone also in those tagged @painted-on-phone.
+    if (!tags.includes('@painted') && !(isMobile && tags.includes('@painted-on-phone'))) await page.addInitScript(() => {
       for (const draw of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements'] as const) WebGL2RenderingContext.prototype[draw] = () => undefined;
     });
     let sent = 0;
@@ -152,7 +152,7 @@ test('a person stands at the approvals, also when no run is open, and nowhere el
 });
 
 // @spec SCENE-009, SCENE-018
-test('a person comes to a step that asks and goes when work goes on', async ({ page, factory }) => {
+test('a person comes to a step that asks and goes when work goes on', { tag: '@painted-on-phone' }, async ({ page, factory }) => {
   await open(page);
   expect((await view(page)).people).toEqual({ 'behavior-barrier': 'calls' });
   factory.send([reached('gate', { id: 'a', ticket: 'APP-1', status: 'waiting-answer' }), ...several.slice(1)]);
@@ -164,7 +164,7 @@ test('a person comes to a step that asks and goes when work goes on', async ({ p
 // Both rows, because the one at the back is close to the header.
 // @spec SCENE-019, SCENE-024, SCENE-025, PLAY-034, BOARD-016
 for (const [step, next, place] of [['change-order', 'build', 'intent-barrier'], ['preview', 'deploy-prod', 'behavior-barrier']] as const)
-  test(`a thumbs up is in sight above ${place}`, async ({ page, factory }) => {
+  test(`a thumbs up is in sight above ${place}`, { tag: '@painted-on-phone' }, async ({ page, factory }) => {
     await page.clock.install();
     factory.send([reached(step, { id: 'a', ticket: 'APP-1', status: 'waiting-approval' })]);
     await open(page);
@@ -700,7 +700,7 @@ const arrive = async (page: Page) => {
 };
 
 // @spec SCENE-050, SCENE-051
-test('a picked step puts on its show, from the list, from its name and again, but not where a crate is', async ({ page }) => {
+test('a picked step puts on its show, from the list, from its name and again, but not where a crate is', { tag: '@painted-on-phone' }, async ({ page }) => {
   await page.clock.install();
   await open(page);
   await stopClock(page);
@@ -732,11 +732,11 @@ test('a crate that comes ends the show of its place', async ({ page, factory }) 
   await page.clock.install();
   await open(page);
   await stopClock(page);
-  // to just after the page has asked, so that it asks next in the middle of the show
-  let asked = factory.asked;
-  while (factory.asked === asked) await page.clock.fastForward(100);
+  // To just after the page has taken in an answer, which the list shows by a crate's new ticket: it asks next in the middle of the show.
+  factory.send([reached('gate', { id: 'a', ticket: 'APP-9' }), ...several.slice(1)]);
+  while (!(await entry(page, 'a').textContent())!.includes('APP-9')) await page.clock.fastForward(100);
   await page.clock.fastForward(ASKS - 1000);
-  asked = factory.asked;
+  const asked = factory.asked;
   // a new ticket comes in through Intake
   factory.send([...several, reached('build', { id: 'd', ticket: 'APP-4' })]);
   await pick(page, 'intake');
@@ -872,7 +872,7 @@ test('without 3D the list stands in', async ({ page }) => {
   await expect(page.locator('aside:visible')).toHaveCount(1);
 });
 // @spec SCENE-043, BOARD-034
-test('when 3D is lost the list stands in', { tag: '@painted' }, async ({ page }) => {
+test('when 3D is lost the list stands in', { tag: '@painted-on-phone' }, async ({ page }) => {
   await open(page);
   await page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
   await expect(page.getByText(cannotDraw)).toBeVisible();
@@ -902,7 +902,7 @@ test('losing 3D just before a frame is drawn raises no error', { tag: '@painted'
 });
 
 // @spec FEED-030, FEED-035, BOARD-005
-test('the made-up day replaces the real runs and gives them back', async ({ page }) => {
+test('the made-up day replaces the real runs and gives them back', { tag: '@painted-on-phone' }, async ({ page }) => {
   await open(page);
   const day = page.getByRole('button', { name: /busy day/i });
   await day.click();
