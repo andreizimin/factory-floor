@@ -33,8 +33,8 @@ const run = (page: Page) => page.locator('button[data-run="a"]');
 test.beforeEach(async ({ page, baseURL, isMobile }) => {
   // a smaller picture is drawn faster where there is no graphics chip, and its size does not matter here
   if (!isMobile) await page.setViewportSize({ width: 640, height: 400 });
-  // nor does its painting, which the phone's tests do
-  if (!isMobile) await page.addInitScript(() => {
+  // nor does its painting, on either device
+  await page.addInitScript(() => {
     for (const draw of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements'] as const) WebGL2RenderingContext.prototype[draw] = () => undefined;
   });
   const runs = [reached('gate', { id: 'a', ticket: 'APP-1' }), shipped('b', 10), shipped('c', 30)];
