@@ -104,7 +104,8 @@ const measure = new ResizeObserver(() => {
 });
 measure.observe(header);
 measure.observe(document.querySelector('footer')!);
-measure.observe(byId('steps'));
+// The list of steps is not observed itself: its room follows from the heights above, and Safari reports a loop.
+addEventListener('resize', () => board.measured());
 
 let frame = 0;
 let worded = 0;

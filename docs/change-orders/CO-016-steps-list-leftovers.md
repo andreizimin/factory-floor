@@ -113,16 +113,17 @@ None.
 ### Surprises
 
 - The mark goes one frame after the list has reached its end, because the page hears of scrolling only then. For that frame it lies over the last step.
+- The first version watched the list's size while it changed that size. Safari reports this as an error, which fails eight of the phone's browser tests. They had failed in the first local run too, but the end of the output was read and not the failures above it, so GitHub found it. The list is now measured when it opens and when the header, the footer or the window changes.
 
 ### Commits
 
-One commit on this branch after the change order's.
+Two commits on this branch after the change order's, the second with the fix for Safari.
 
 ### Measurements
 
 | | |
 |---|---|
-| Tests before → after | unit 339 → 341, browser 122 → 126, of which 24 are skipped because they are for the other device |
+| Tests before → after | unit 365 → 367, browser 138 → 142, of which 28 are skipped because they are for the other device |
 | Checks | typecheck, unit tests, spec check, build and browser tests pass on a laptop. Both new browser tests and both new unit tests fail without the change |
 | Lines changed | see the pull request |
 | Agent time | not measured |

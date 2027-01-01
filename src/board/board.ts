@@ -450,6 +450,7 @@ export class Board {
     this.steps.hidden = false;
     this.stepsButton.setAttribute('aria-expanded', 'true');
     this.putStepsFirst();
+    this.measured();
   }
   /** To be called when the list of steps may have got another size. */
   // @spec BOARD-082
