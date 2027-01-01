@@ -19,6 +19,17 @@ export const domainFor = (stage: string): string | undefined => ({ production: D
 export const stageName = (stage: string | undefined): string | null => (stage === 'production' ? null : (stage || 'local').toUpperCase());
 // @spec HOST-010
 export const hasRunData = (stage: string): boolean => stage === 'production';
+/** What an address adds to every answer: any page may read what is here, which is all public, whatever headers its browser sends. */
+// @spec HOST-015
+export const readableByAnySite = {
+  corsConfig: {
+    accessControlAllowOrigins: { items: ['*'] },
+    accessControlAllowHeaders: { items: ['*'] },
+    accessControlAllowMethods: { items: ['GET', 'HEAD'] },
+    accessControlAllowCredentials: false,
+    originOverride: true,
+  },
+};
 const policy = (statement: object) => ({ Version: '2012-10-17', Statement: [{ Effect: 'Allow', ...statement }] });
 /** The name of Andrei's own user in the AWS account the page is in. */
 export const SENDER = 'admin';

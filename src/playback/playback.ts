@@ -3,7 +3,7 @@ import type { FeedView } from '../feed/feed';
 import type { Run, Step } from '../feed/format';
 import { barrierOf, PLACES, staysOf, type Approval, type Place, type Stay, type StayState } from './stays';
 import { travel, whereIn, type Piece, type Timing } from './travel';
-import { approvalsIn, planWalk, type WalkPlan, type WalkStop } from './walk';
+import { approvalsIn, approvedBy, planWalk, type WalkPlan, type WalkStop } from './walk';
 
 export type Where =
   | { kind: 'at'; place: Place; state: StayState | 'failed'; queue: number }
@@ -37,6 +37,8 @@ export interface Walk {
   run: Run;
   /** Null at the walk's end. */
   stop: WalkStop | null;
+  /** Whether the thumbs up of the stop's approval has appeared. */
+  approved: boolean;
   paused: boolean;
 }
 export interface Floor {
@@ -333,13 +335,14 @@ export class Playback {
     const piece = plan.pieces.find((p) => p.from <= moment && moment < p.to);
     const crates = shelfOf(moment < plan.length || piece ? shelf : [...shelf, run]);
     if (piece) crates.unshift({ run, where: whereIn(piece, moment), arrived: false });
+    const stop = plan.stops.find((s) => moment < s.to) ?? null;
     const launch = plan.pieces.find((p) => p.launch)?.from ?? Infinity;
     return {
       crates,
       needed: neededBy(crates),
       thumbs: thumbsAt(approvalsIn(plan), moment, 1),
       rocket: moment >= launch && moment - launch < ROCKET ? moment - launch : null,
-      walk: { run, stop: plan.stops.find((s) => moment < s.to) ?? null, paused },
+      walk: { run, stop, approved: approvedBy(stop, moment), paused },
     };
   }
   private walkMoment(walk: Walking, now: number): number {

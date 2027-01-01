@@ -4,7 +4,7 @@ import type { Run } from '../feed/format';
 import { canReplay, canWalk, isFree, type Floor, type Speed, type Walk } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
 import { drawingOf } from './drawings';
-import { approvedAs, DECIDES, entries, happened, HOW, panelStays, PLACE_NAMES, standing, titleOf, WALK, walked, type Entry } from './words';
+import { approvedAs, approvedHere, DECIDES, entries, happened, HOW, panelStays, PLACE_NAMES, standing, titleOf, WALK, walked, type Entry } from './words';
 
 export interface Actions {
   choose(mode: 'live' | 'replay'): void;
@@ -107,6 +107,8 @@ export class Board {
   /** The stop the walk's panel shows; null while no walk is on. */
   private walkAt: string | null = null;
   private walkShown = '';
+  /** Whether the words about the stop's approval were there when the panel was last written. */
+  private walkApproved = false;
   private readonly spoken = el('p', { class: 'spoken', 'aria-live': 'polite' });
   private readonly footer = el('footer');
   private readonly actions: Actions;
@@ -220,14 +222,15 @@ export class Board {
     this.walkShown = '';
     if (was && !this.run && !this.place) this.focusWalkButton();
   }
-  // @spec BOARD-073, BOARD-074, BOARD-075, BOARD-077, BOARD-078
-  private showStop({ run, stop, paused }: Walk): void {
+  // @spec BOARD-073, BOARD-074, BOARD-075, BOARD-077, BOARD-078, BOARD-081
+  private showStop({ run, stop, approved, paused }: Walk): void {
     say(this.walkPlay, !stop ? 'Start again' : paused ? 'Go on' : 'Pause');
     const at = `${run.id} ${stop?.number ?? 'end'}`;
     const decides = !!stop && this.last!.floor.people.includes(stop.place);
-    const now = JSON.stringify([at, run.title, decides]);
+    const now = JSON.stringify([at, run.title, decides, approved]);
     if (now === this.walkShown) return;
     this.walkShown = now;
+    const approval = stop && approvedHere(stop);
     const which = `${run.ticket}, ${run.project}`;
     const number = stop ? [`Stop ${stop.number} of ${PLACES.length}`] : [];
     const told = stop ? [WALK[stop.place], ...happened(stop)] : walked(run);
@@ -236,14 +239,21 @@ export class Board {
       el('h2', { text: titleOf(run), ...(stop && stop.number > 1 ? { class: 'later' } : {}) }),
       ...(stop ? [el('div', { class: 'where' }, el('h3', { text: PLACE_NAMES[stop.place] }), ...(decides ? [el('p', { class: 'decides', text: DECIDES })] : []))] : []),
       ...told.map((text, i) => el('p', { text, ...(i && stop ? { class: 'happened' } : {}) })),
+      // Its room is there from the beginning, so that nothing moves when it appears.
+      ...(approval ? [el('p', { text: approval, class: approved ? 'happened' : 'happened later-on' })] : []),
     );
-    if (at === this.walkAt) return;
+    if (at === this.walkAt) {
+      if (approval && approved && !this.walkApproved) say(this.spoken, approval);
+      this.walkApproved = approved;
+      return;
+    }
+    this.walkApproved = approved;
     this.walkAt = at;
     this.walkPanel.scrollTop = 0;
     // What moved on the floor meanwhile is not told afterwards.
     this.heard = null;
     this.told.clear();
-    say(this.spoken, `${[which, ...number, titleOf(run), ...(stop ? [PLACE_NAMES[stop.place]] : [])].join('. ')}. ${told.join(' ')}`);
+    say(this.spoken, `${[which, ...number, titleOf(run), ...(stop ? [PLACE_NAMES[stop.place]] : [])].join('. ')}. ${[...told, ...(approval && approved ? [approval] : [])].join(' ')}`);
   }
   // @spec BOARD-070, BOARD-071
   private startWalk(): void {
@@ -290,7 +300,7 @@ export class Board {
   private showList(list: Entry[]): void {
     const ids = new Set(list.map((e) => e.run.id));
     for (const [id, item] of this.items) if (!ids.has(id)) this.items.delete(id), item.remove();
-    list.forEach(({ run, title, words, approved, needsAndrei }, i) => {
+    list.forEach(({ run, title, words, approved, reviewers, needsAndrei }, i) => {
       let item = this.items.get(run.id);
       if (!item) {
         const swatch = el('i');
@@ -301,7 +311,7 @@ export class Board {
       const [, ticket, name, where] = item.children as unknown as HTMLElement[];
       say(ticket!, run.ticket);
       say(name!, title);
-      say(where!, approved ?? words);
+      say(where!, approved ?? (reviewers ? `${words}, ${reviewers}` : words));
       item.classList.toggle('needs', needsAndrei && !this.last!.floor.replay);
       press(item, run.id === this.run);
       if (this.list.children[i] !== item) this.list.insertBefore(item, this.list.children[i] ?? null);

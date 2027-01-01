@@ -17,6 +17,7 @@ What happens to a run has a place in the picture:
 | In the factory | On the floor |
 |---|---|
 | A step is being worked on | The step's machine runs, with the crate in front of it |
+| Reviewers look at a change | The same, and the list and the ticket's panel say how many of them are done |
 | A person decides at the end of a step | A small figure of a person always stands there |
 | An approval is asked for | The barrier is down and its lamp is lit, with the crate before it, and the person has a hand raised |
 | An approval is given | A big thumbs up appears above the place. It shows whether Andrei reviewed the change or approved without looking, when the record says so. The list and the ticket's panel say the same in words |

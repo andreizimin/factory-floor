@@ -5,6 +5,7 @@ import { accept, approvalsOf, KINDS, OUTCOMES, STATUSES, STEPS, type PublicFile,
 import { askMadeUpDay, fileAt, LENGTH, moments } from './made-up-day';
 import { PLACES, staysOf } from '../playback/stays';
 import sample from './sample.json';
+import sampleReview from './sample-review.json';
 
 const file = (sent = 0, runs: Run[] = [run()]): PublicFile => ({ format: 1, sentAt: at(sent), runs });
 const with_ = (over: object) => ({ ...file(), runs: [{ ...reached('gate'), ...over }] });
@@ -49,6 +50,27 @@ describe('what the feed accepts', () => {
     expect([true, false].map(read)).toEqual([true, false]);
     for (const other of [undefined, null, 'yes', 1, {}]) expect(read(other)).toBeUndefined();
     expect(accept({ ...file(), runs: [run({ waits: [looked('preview', 1, 2, false)] })] })!.runs[0]!.waits[0]).toEqual(looked('preview', 1, 2, false));
+  });
+
+  // Pins the factory's floor § The public file (FLOOR-018): a file it sent while reviewers looked at a run.
+  // @spec FEED-011, FEED-017
+  it('takes the review under way from a file the factory made', () => {
+    const { runs } = accept(sampleReview)!;
+    expect(runs).toEqual(sampleReview.runs);
+    expect(runs.map((r) => r.review).filter(Boolean)).toEqual([{ startedAt: expect.stringMatching(/^20.*Z$/), of: 2, done: 0 }]);
+  });
+  // @spec FEED-017
+  it('takes a review only as a whole, and no review in place of one it cannot use', () => {
+    const read = (over: object) => {
+      const taken = accept({ ...file(), runs: [{ ...run(), ...over }] });
+      expect(taken).not.toBeNull();
+      return taken!.runs[0]!.review ?? null;
+    };
+    const good = { startedAt: at(1), of: 4, done: 3 };
+    for (const review of [good, { ...good, done: 0 }, { ...good, done: 4 }, { ...good, of: 1, done: 0 }]) expect(read({ review })).toEqual(review);
+    expect(read({})).toBeNull();
+    const bad = [null, undefined, 'x', 3, true, [], {}, { ...good, startedAt: 'soon' }, { ...good, startedAt: undefined }, { ...good, of: 0, done: 0 }, { ...good, of: 2.5 }, { ...good, of: '4' }, { ...good, done: 5 }, { ...good, done: -1 }, { ...good, done: 1.5 }, { ...good, done: null }];
+    for (const review of bad) expect(read({ review })).toBeNull();
   });
 
   // @spec FEED-014
@@ -248,6 +270,8 @@ describe('the made-up day', () => {
     expect(all.some((r) => r.mustStop)).toBe(true);
     expect(all.some((r) => r.title === null)).toBe(true);
     expect(new Set(all.flatMap((r) => r.waits.filter((w) => w.kind === 'approval').map((w) => w.reviewed)))).toEqual(new Set([true, false, undefined]));
+    const reviews = all.flatMap((r) => r.review ?? []);
+    for (const done of ['none', 'some', 'all']) expect(reviews.some((r) => (r.done === 0 ? 'none' : r.done < r.of ? 'some' : 'all') === done)).toBe(true);
     for (const f of files()) expect(approvalsOf(f)).toEqual(['change-order', 'preview']);
     expect(present.some((stays) => new Set(stays.map((s) => s.place)).size < stays.length)).toBe(true);
   });

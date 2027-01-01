@@ -18,6 +18,8 @@ export interface Wait {
   /** On an approval: whether Andrei reviewed the change. Missing where the file does not say. */
   reviewed?: boolean;
 }
+/** Reviewers at work on the run. */
+export interface Review { startedAt: string; of: number; done: number }
 export interface Run {
   id: string;
   project: string;
@@ -33,6 +35,8 @@ export interface Run {
   endedAt: string | null;
   steps: Attempt[];
   waits: Wait[];
+  /** The review under way. Missing or null where there is none or the file does not say. */
+  review?: Review | null;
 }
 export interface PublicFile { format: 1; sentAt: string; runs: Run[]; factory?: unknown }
 
@@ -54,13 +58,18 @@ const isRun = parts({
 });
 const isFile = parts({ format: (v) => v === 1, sentAt: time, runs: listOf(isRun) });
 
+const isReview: Check = (v) => {
+  const { startedAt, of, done } = (v ?? {}) as Record<string, unknown>;
+  return time(startedAt) && Number.isInteger(of) && Number.isInteger(done) && (of as number) >= 1 && (done as number) >= 0 && (done as number) <= (of as number);
+};
+
 /** The file, if everything in it can be used; otherwise null. */
-// @spec FEED-010, FEED-011, FEED-012, FEED-014, FEED-016
+// @spec FEED-010, FEED-011, FEED-012, FEED-014, FEED-016, FEED-017
 export function accept(raw: unknown): PublicFile | null {
   if (!isFile(raw)) return null;
   const file = raw as PublicFile;
   const known = (w: Wait): Wait => (!('reviewed' in w) || (w.kind === 'approval' && yesNo(w.reviewed)) ? w : { ...w, reviewed: undefined });
-  return { ...file, runs: file.runs.map((r) => ({ ...r, waits: r.waits.map(known) })) };
+  return { ...file, runs: file.runs.map((r) => ({ ...r, waits: r.waits.map(known), ...('review' in r && !isReview(r.review) ? { review: null } : {}) })) };
 }
 
 const isObject: Check = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
