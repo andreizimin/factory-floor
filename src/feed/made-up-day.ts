@@ -1,8 +1,10 @@
 // A made-up busy day with every situation in it, for previews. Never part of the production build.
 import type { Ask } from './feed';
-import { STEPS, type Attempt, type Outcome, type PublicFile, type Run, type Status, type Step, type Wait } from './format';
+import { STEPS, type Attempt, type Outcome, type PublicFile, type Review, type Run, type Status, type Step, type Wait } from './format';
 
-type Doing = 'work' | 'approve' | 'ask';
+type Doing = 'work' | 'review' | 'approve' | 'ask';
+/** How many look at a change in the made-up day. */
+const REVIEWERS = 3;
 /** A step's attempt as what happens in it, in seconds; or a stop that Andrei has to deal with. */
 type Turn = { step: Step; does: [Doing, number][]; passed: boolean } | { stop: number };
 interface Story { project: string; ticket: string; title: string; size: Run['size']; mustStop?: boolean; /** Whether Andrei looked before he approved; left out where the record does not say. */ reviewed?: boolean; starts: number; outcome?: Outcome; turns: Turn[] }
@@ -31,6 +33,7 @@ const STORIES: Story[] = [
   { project: 'dima-quiz', ticket: 'DAY-13', title: '[dima-quiz] [Bug] Bigger answer buttons on phones', size: 'small', reviewed: false, starts: 15, turns: [work('intake', 1), turn('change-order', ['work', 7], ['ask', 9], ['work', 6], ['approve', 7]), work('build', 12), work('gate', 9), failed('deploy-dev', ['work', 5]), { stop: 14 }, ...release(8)] },
   { project: 'kangaroo', ticket: 'DAY-14', title: '[kangaroo] The jump feels late on old phones', size: 'small', starts: 40, outcome: 'rejected', turns: [work('intake', 1), failed('change-order', ['work', 9], ['approve', 12])] },
   { project: 'folding-app', ticket: 'DAY-15', title: '[folding-app] Undo more than one step', size: 'medium', reviewed: false, starts: 58, turns: [...plan(9, 8), work('build', 13), work('gate', 9), ...release(9)] },
+  { project: 'slingshot', ticket: 'DAY-16', title: '[slingshot] Stars that fall when a level is won', size: 'medium', reviewed: true, starts: -48, turns: [...plan(9, 7), work('build', 18), work('gate', 9), work('deploy-dev', 5), turn('preview', ['work', 2], ['review', 32], ['approve', 8]), work('deploy-prod', 9), work('check-and-record', 5)] },
 ];
 /** How long after something was asked Andrei sees it, in seconds. */
 const UNSEEN = 1;
@@ -43,6 +46,7 @@ function tell(story: Story, start: number, until: number, changes?: (second: num
   const waits: Wait[] = [];
   let [clock, step, status, stepStarted]: [number, Step, Status, number] = [story.starts, 'intake', 'running', story.starts];
   let over = true;
+  let review: Review | null = null;
   /** Lets time pass; false when the moment lies in it. */
   const pass = (seconds: number): boolean => {
     changes?.(clock);
@@ -61,8 +65,17 @@ function tell(story: Story, start: number, until: number, changes?: (second: num
     step = t.step;
     stepStarted = clock;
     for (const [doing, seconds] of t.does) {
-      status = ({ work: 'running', approve: 'waiting-approval', ask: 'waiting-answer' } as const)[doing];
+      status = ({ work: 'running', review: 'running', approve: 'waiting-approval', ask: 'waiting-answer' } as const)[doing];
       const from = clock;
+      if (doing === 'review') {
+        for (let done = 0; done <= REVIEWERS && over; done++) {
+          review = { startedAt: at(from), of: REVIEWERS, done };
+          pass(seconds / (REVIEWERS + 1));
+        }
+        if (!over) break;
+        review = null;
+        continue;
+      }
       if (!pass(seconds)) break;
       if (doing !== 'work') waits.push({ kind: doing === 'ask' ? 'question' : 'approval', step, shownAt: at(from + UNSEEN), dealtAt: at(clock), ...(doing === 'approve' && story.reviewed !== undefined ? { reviewed: story.reviewed } : {}) });
     }
@@ -76,7 +89,7 @@ function tell(story: Story, start: number, until: number, changes?: (second: num
   return {
     // Each day has runs of its own, so that none of them seems to go back to its beginning.
     id: `${story.project}-${story.ticket}-${start}`, project: story.project, ticket: story.ticket, title: isPublic ? story.title : null, size: story.size, mustStop: story.mustStop ?? false,
-    step, status: over ? 'ended' : status, outcome, startedAt: at(story.starts), stepStartedAt: at(stepStarted), endedAt: over ? at(clock) : null, steps, waits,
+    step, status: over ? 'ended' : status, outcome, startedAt: at(story.starts), stepStartedAt: at(stepStarted), endedAt: over ? at(clock) : null, steps, waits, review,
   };
 }
 
