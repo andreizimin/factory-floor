@@ -471,6 +471,54 @@ describe('the board', () => {
       }
     }
   });
+  const heard = () => root.querySelector('[aria-live]')!.textContent;
+  const listItem = (place: Place) => root.querySelector<HTMLElement>(`button[data-step="${place}"]`)!;
+  const stepWords = (place: Place) => `${PLACE_NAMES[place]}. ${HOW[place]}`;
+  // @spec BOARD-084
+  it('tells a screen reader of a newly chosen step while the focus stays where it is', () => {
+    const p = show([...several, shipped('s', 90)]);
+    for (const mode of ['live', 'replay'] as const) {
+      p.choose(mode, ms(95));
+      board.show(live([...several, shipped('s', 90)], ms(95)).f, p.floor(ms(95)), ms(95));
+      button(/^Steps$/)!.click();
+      listItem('gate').focus();
+      listItem('gate').click();
+      expect([mode, heard()]).toEqual([mode, stepWords('gate')]);
+      board.chooseStep('build');
+      expect(heard()).toBe(stepWords('build'));
+      // Choosing it once more is not news, also when something else was told in between.
+      root.querySelector('[aria-live]')!.textContent = 'News.';
+      listItem('build').click();
+      expect(heard()).toBe('News.');
+      escape();
+      expect(heard()).toBe('News.');
+      board.chooseStep('build');
+      expect(heard()).toBe(stepWords('build'));
+      escape();
+      expect(heard()).toBe('');
+      board.chooseStep('build');
+      expect(heard()).toBe(stepWords('build'));
+      board.chooseRun('a');
+      expect(heard()).toBe('');
+      board.chooseRun('a');
+      button(/^Steps$/)!.click();
+    }
+  });
+  // @spec BOARD-084
+  it('leaves the telling to the panel where the focus moves there', () => {
+    small = true;
+    show(several);
+    button(/^Steps$/)!.click();
+    listItem('gate').focus();
+    listItem('gate').click();
+    expect(panel()!.contains(document.activeElement)).toBe(true);
+    expect(heard()).toBe('');
+    escape();
+    // From the scene, the focus stays where it was.
+    (document.activeElement as HTMLElement).blur();
+    board.chooseStep('gate');
+    expect(heard()).toBe(stepWords('gate'));
+  });
   // @spec BOARD-064
   it('hides the list when the screen becomes small under something chosen', () => {
     for (const [choose, left] of [[() => {}, 10], [() => step('gate').click(), 0], [() => entry('a').click(), 0], [() => button(/^How it works$/)!.click(), 0]] as const) {
@@ -898,7 +946,7 @@ describe('the board', () => {
       expect(actions.leaveWalk).toHaveBeenCalledTimes(1);
       expect([panel(), visible(root.querySelector('.list'))]).toEqual([undefined, true]);
     });
-    // @spec BOARD-074, BOARD-076
+    // @spec BOARD-074, BOARD-076, BOARD-084
     it('is left for what is clicked in the scene', () => {
       page([one, reached('build', { id: 'b' })]);
       button(/^Start the walk$/)!.click();
@@ -910,6 +958,7 @@ describe('the board', () => {
       board.chooseStep('gate');
       expect([p.floor(time).walk, board.chosen, board.step]).toEqual([null, null, 'gate']);
       expect(document.activeElement).toBe(panel());
+      expect(spoken()).not.toContain(HOW.gate);
       // a replay behind the walk goes to the chosen run
       escape();
       p.choose('replay', time);

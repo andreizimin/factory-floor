@@ -100,9 +100,12 @@ if (import.meta.env.VITE_STAGE !== 'production' && scene) window.floorView = () 
 const measure = new ResizeObserver(() => {
   document.documentElement.style.setProperty('--top', `${header.offsetHeight}px`);
   document.documentElement.style.setProperty('--bottom', `${board.covered}px`);
+  board.measured();
 });
 measure.observe(header);
 measure.observe(document.querySelector('footer')!);
+// The list of steps is not observed itself: its room follows from the heights above, and Safari reports a loop.
+addEventListener('resize', () => board.measured());
 
 let frame = 0;
 let worded = 0;

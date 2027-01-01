@@ -74,7 +74,10 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
 /* The list of steps: under its button, on a wide screen down to the footer, on a small one over whatever is there. */
 .corner { position: fixed; z-index: 2; left: var(--edge); top: calc(var(--top, 6rem) + 0.75rem); display: flex; gap: 0.5rem; }
 .steps-button[aria-expanded='true'] { background: var(--ink); color: var(--deep); }
-.steps { position: fixed; z-index: 4; left: var(--edge); top: calc(var(--top, 6rem) + 4rem); width: min(15rem, calc(100% - 2 * var(--edge))); max-height: calc(100% - var(--top, 6rem) - var(--bottom, 10rem) - 4.75rem); overflow-y: auto; background: var(--deep); border-radius: 0.75rem; padding: 0.35rem; }
+.steps { position: fixed; z-index: 4; left: var(--edge); top: calc(var(--top, 6rem) + 4rem); width: min(15rem, calc(100% - 2 * var(--edge))); max-height: calc(100% - var(--top, 6rem) - var(--bottom, 10rem) - 4.75rem); overflow-y: auto; scroll-padding-bottom: 2.2rem; background: var(--deep); border-radius: 0.75rem; padding: 0.35rem; }
+/* While the list goes on below. */
+.goes-on { position: sticky; bottom: -0.35rem; display: flex; justify-content: center; align-items: end; height: 2.2rem; margin: -2.2rem -0.35rem 0; pointer-events: none; background: linear-gradient(#0a323700, var(--deep) 70%); }
+.goes-on::after { content: ''; width: 0.55rem; height: 0.55rem; margin-bottom: 0.45rem; border: solid var(--ink); border-width: 0 3px 3px 0; transform: rotate(45deg); }
 .small .steps { max-height: calc(100% - var(--top, 6rem) - 4.75rem); }
 .steps ol { list-style: none; margin: 0; padding: 0; counter-reset: step; }
 .steps button { width: 100%; padding: 0.35rem 0.7rem; text-align: left; font-weight: 600; display: flex; align-items: center; gap: 0.6rem; }
@@ -117,6 +120,9 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
   .invites .title p, .has-panel .invitation, .steps-first .invitation { display: none; }
 }
 @media (max-aspect-ratio: 1) {
+  /* With very large text both scroll, and the button "Steps" stays in reach between them (BOARD-083). */
+  header { max-height: 45%; overflow-y: auto; }
+  footer { max-height: min(60%, calc(100% - var(--top, 6rem) - 3.75rem)); }
   .how { top: auto; max-height: 45%; }
   aside.sheet { top: auto; max-height: 36%; }
   /* Three tenths of the screen stay with the picture. */
