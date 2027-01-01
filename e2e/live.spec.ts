@@ -20,15 +20,28 @@ test('the deployed version loads and shows the floor', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+/** Asks as a browser does for a page of another site that wants the newest version. */
+const fromAnotherSite = { origin: 'https://example.com', 'cache-control': 'max-age=0' };
+
 // Pins feed § What it accepts against what the factory really sent.
-// @spec HOST-011, HOST-013, HOST-015, HOST-042, HOST-044
+// @spec HOST-011, HOST-013, HOST-015, HOST-042, HOST-044, HOST-045
 test('the run data is there in a form the page accepts, or not there yet', async ({ request }) => {
   test.skip(!production, 'the run data belongs to production');
-  const answer = await request.get(RUN_DATA, { headers: { origin: 'https://example.com' } });
+  const answer = await request.get(RUN_DATA, { headers: fromAnotherSite });
   expect([200, 404]).toContain(answer.status());
+  expect(answer.headers()['access-control-allow-origin']).toBe('*');
   if (answer.status() === 404) return;
   expect(accept(await answer.json())).not.toBeNull();
+});
+
+// Production's rule is the same one, so this tries it before it gets there.
+// @spec HOST-015, HOST-046
+test('another site may read what the address gives, by the rule of the address itself', async ({ request }) => {
+  test.skip(production, 'production is asked for the run data');
+  const answer = await request.get('/', { headers: fromAnotherSite });
   expect(answer.headers()['access-control-allow-origin']).toBe('*');
+  // the site's bucket names the methods too, and would hide that the rule does not work
+  expect(answer.headers()['access-control-allow-methods']).toBeUndefined();
 });
 
 // Pins feed § The made-up day and board § The page.

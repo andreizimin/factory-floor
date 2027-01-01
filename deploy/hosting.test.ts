@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { build } from 'vite';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fileAt, moments } from '../src/feed/made-up-day';
-import { cacheControlFor, cacheRules, domainFor, hasRunData, IMMUTABLE, NO_CACHE, RUN_DATA, senderPolicy, senderTrust, stageName } from './hosting';
+import { cacheControlFor, cacheRules, domainFor, hasRunData, IMMUTABLE, NO_CACHE, readableByAnySite, RUN_DATA, senderPolicy, senderTrust, stageName } from './hosting';
 
 describe('hosting', () => {
   // @spec HOST-001
@@ -35,11 +35,23 @@ async function sstConfig(stage: string) {
   const later = (value: unknown) => ({ apply: (f: (v: unknown) => unknown) => f(value) });
   const domains: unknown[] = [];
   const builtFor: unknown[] = [];
+  const headerRules: unknown[] = [];
+  class ResponseHeadersPolicy {
+    id: string;
+    constructor(name: string, args: unknown) {
+      this.id = `id of ${name}`;
+      headerRules.push({ id: this.id, args });
+    }
+  }
+  let behavior: unknown;
   class Router {
     url = `https://${stage}.example.net`;
     nodes = { cdn: { nodes: { distribution: { arn: 'arn:cdn' } } } };
-    constructor(_name: string, args: { domain?: unknown }) {
+    constructor(_name: string, args: { domain?: unknown; transform: { cdn(args: { defaultCacheBehavior: unknown }): void } }) {
       domains.push(args.domain);
+      const cdn = { defaultCacheBehavior: { compress: true } };
+      args.transform.cdn(cdn);
+      behavior = cdn.defaultCacheBehavior;
     }
     routeBucket() {}
   }
@@ -60,10 +72,11 @@ async function sstConfig(stage: string) {
   vi.stubGlobal('$app', { stage });
   vi.stubGlobal('$interpolate', () => later('arn:user'));
   vi.stubGlobal('sst', { aws: { Router, StaticSite, Bucket } });
-  vi.stubGlobal('aws', { iam: { Role, RolePolicy: class {} }, getCallerIdentityOutput: () => ({ accountId: '1' }) });
+  vi.stubGlobal('aws', { cloudfront: { ResponseHeadersPolicy }, iam: { Role, RolePolicy: class {} }, getCallerIdentityOutput: () => ({ accountId: '1' }) });
   const path = resolve('sst.config.ts');
   const config = ((await import(/* @vite-ignore */ path)) as { default: Config }).default;
-  return { removal: config.app({ stage }).removal, url: (await config.run()).url, domains, builtFor };
+  const url = (await config.run()).url;
+  return { settings: { removal: config.app({ stage }).removal, url, domains, builtFor }, headerRules, behavior };
 }
 
 describe('the stages', () => {
@@ -75,7 +88,20 @@ describe('the stages', () => {
     ['dev', 'remove', { name: 'andrei-factory-dev.andreizimin.com' }],
     ['zzf-110', 'remove', undefined],
   ])('%s gives its address, and on removal is set to %s', async (stage, removal, domain) => {
-    expect(await sstConfig(stage)).toEqual({ removal, url: `https://${stage}.example.net`, domains: [domain], builtFor: [{ VITE_STAGE: stage }] });
+    expect((await sstConfig(stage)).settings).toEqual({ removal, url: `https://${stage}.example.net`, domains: [domain], builtFor: [{ VITE_STAGE: stage }] });
+  });
+  // @spec HOST-015
+  it.each(['production', 'dev', 'zzf-110'])('%s lets any site read what its address gives', async (stage) => {
+    const { headerRules, behavior } = await sstConfig(stage);
+    expect(headerRules).toEqual([{ id: expect.any(String), args: readableByAnySite }]);
+    expect(behavior).toEqual({ compress: true, responseHeadersPolicyId: (headerRules[0] as { id: string }).id });
+    expect(readableByAnySite.corsConfig).toEqual({
+      accessControlAllowOrigins: { items: ['*'] },
+      accessControlAllowHeaders: { items: ['*'] },
+      accessControlAllowMethods: { items: ['GET', 'HEAD'] },
+      accessControlAllowCredentials: false,
+      originOverride: true,
+    });
   });
   // @spec HOST-004
   it('have a name to show, other than production', () => {

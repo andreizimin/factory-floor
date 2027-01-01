@@ -108,24 +108,25 @@ Filled in before the work is handed over.
 
 | Level | Predicted | Actual | Notes |
 |---|---|---|---|
-| HLD | none | | |
-| LLDs | 3 sections | | |
-| Specs | +2 ~1 | | |
-| Tests | 2 files | | |
-| Code | 2 files | | |
+| HLD | none | none | |
+| LLDs | 3 sections | 3 sections | |
+| Specs | +2 ~1 | +2 ~1 | |
+| Tests | 2 files | 2 files | |
+| Code | 2 files | 2 files | |
 
 ### Surprises
 
+None in the build. Both new live checks fail against the sites as they were before this change.
+
 ### Commits
 
-| Hash | Message |
-|---|---|
+One commit on this branch after the change order's.
 
 ### Measurements
 
 | | |
 |---|---|
-| Tests before → after | |
-| Lines changed | |
-| Agent time | |
-| Released | on merge |
+| Tests before → after | unit 325 → 328, live-site 3 → 4 |
+| Lines changed | +15 −4 (code), +46 −7 (tests), +9 −1 (design and specs) |
+| Agent time | not measured |
+| Released | the ticket's own site on push; production on merge |

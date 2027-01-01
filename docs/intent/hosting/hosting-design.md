@@ -33,6 +33,8 @@ The factory writes one object, `runs.json`. It is served as `/data/runs.json` at
 
 The page of every other stage reads the same file from the production address, and so does a developer's machine. The production address therefore lets any origin read the file. It is public already.
 
+A browser adds headers of its own to such a request, for example about caching. The address gives the permission whatever they are, by a response headers rule of our own that replaces what a bucket says and lets no sign-in be sent along. The rule also covers an answer with status 404, so that a page can tell "no file yet" from "no answer". Every stage has it, though only production's address is asked for run data: that way a change to the rule is tried on a ticket's own site before it reaches production.
+
 ## The factory's access
 
 The production stage has an AWS role that may put `runs.json` into the data bucket. It may do nothing else: it cannot read or delete it, and cannot touch another file or service. The role can be taken on only by Andrei's own AWS user, from his machine, so no new long-lived key exists.
@@ -50,7 +52,10 @@ After each deploy the check opens the address in `LIVE_URL` in a browser and pas
 - the page of the version just deployed loads without an error,
 - the picture is drawn, or the list stands in for it,
 - on production, the run data is either there, in a form the page accepts, or answered with 404,
+- another site may read what the address gives, asked as a browser asks, with a header about caching: on production the run data, on every other stage the page,
 - on every stage other than production, the made-up day can be chosen and the marker shows the stage's name; on production there is neither.
+
+On a stage other than production the page comes from the site's bucket, which gives a permission of its own and names the allowed methods with it. The address's own rule names none in such an answer. So the check fails if the methods are named: the bucket would then hide that the rule does not work.
 
 It never fails because of what the factory is doing at that moment.
 
@@ -62,6 +67,7 @@ It never fails because of what the factory is doing at that moment.
 | What stages other than production show | The production run data | A second file sent by the factory; made-up data only | A second sending could fail on its own and doubles what the factory must know. Made-up data alone would hide problems with the real file. |
 | The factory's access | A role that Andrei's user takes on | A user of its own with a key | A key has to be stored, renewed and could leak. |
 | Where the run data is checked | After a production deploy only | After every deploy | The other stages read the file from the production address, so their check would depend on production: it could not pass before production exists, and a fault there would block every change. The cost: a change to what the page accepts that wrongly refuses the real file is noticed only after it is live. |
+| How another site is allowed to read the run data | A response headers rule of our own, on every stage | AWS's ready-made rule SimpleCORS; a rule on the data bucket | SimpleCORS gives the permission only to a request with none but the plainest headers, and a browser always sends more. A rule on the bucket exists only in production, so no ticket's site could try it. |
 | Search engines | Kept out on every address | Production can be found | Ticket titles are public for those who are shown the floor. Being found by strangers brings Andrei nothing. |
 
 ## Relies on
