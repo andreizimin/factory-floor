@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Minor fix |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-31 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-31 |
+| Completed | 2026-12-31 |
 | Ticket | ZZF-221 |
 
 ## Request
@@ -94,4 +94,31 @@ None.
 
 ## Outcome
 
-Filled in before the work is handed over.
+### Predicted vs Actual
+
+| Level | Predicted | Actual | Notes |
+|---|---|---|---|
+| HLD | None | None | |
+| LLDs | None | None | |
+| Specs | None | None | |
+| Tests | 3 files | 3 files | |
+| Code | None | None | |
+
+### Surprises
+
+- `main` had gained a browser test and a changed live test since this branch began, so it was merged before the build. The trial counts above are from before that; the ones below are from after.
+- The first risk above says that every test fails if the page raises an error. The tests of saved data do not listen for errors, and did not before.
+
+### Commits
+
+One commit on this branch after the change order's and the merge of `main`.
+
+### Measurements
+
+| | |
+|---|---|
+| Tests before → after | unit 339 → 339, browser 130 → 130, of which 22 are skipped as before |
+| Time | All browser tests in one run without a graphics chip, on a laptop with other work going on: 3.9 minutes. The time on GitHub is not known yet |
+| Lines changed | tests +16 −16, docs: this change order and its row, one outdated row removed |
+| Agent time | not measured |
+| Deployed | on merge |
