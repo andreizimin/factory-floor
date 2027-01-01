@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Bug |
-| Status | Done |
+| Status | Proposed |
 | Requested | 2026-12-28 |
-| Approved | 2027-01-01 |
-| Completed | 2027-01-01 |
+| Approved | |
+| Completed | |
 | Ticket | ZZF-118 |
 
 ## Request
@@ -43,13 +43,14 @@ None.
 
 | File | Action | Specs covered |
 |---|---|---|
-| `e2e/floor.spec.ts` | Change | `BOARD-085`: a new test opens a ticket and "How it works" without 3D on eight screens, from 360 × 550 to 1280 × 800, at the usual text size and at twice that. Each time the panel and its close button are whole within the screen, nothing covers the close button, the panel's end can be scrolled to, and the panel closes, with the button or with Escape. `SCENE-043`, `BOARD-034`: the test "when 3D is lost the list stands in" also checks that the panel is within the screen |
+| `e2e/floor.spec.ts` | Change | `BOARD-085`: a new test opens a ticket and "How it works" without 3D on eight screens, from 360 × 550 to 1280 × 800, at the usual text size and at twice that. Each time the panel and its close button are whole within the screen, nothing covers the close button, the panel's end can be scrolled to, and the panel closes, with the button or with Escape. `SCENE-043`, `BOARD-034`: the test "when 3D is lost the list stands in" also checks that the panel is within the screen. `BOARD-083`: a new test opens the page with 3D, makes the text twice as large and goes through the same eight screens; it fails if the page reports an error, as every browser test does |
 
 ### Code
 
 | File | Action | What changes |
 |---|---|---|
 | `src/style.css` | Change | The rule that places a step's panel and the guided walk's without 3D applies to every panel, and leaves each at least 45% of the screen's height when very large text makes the header high |
+| `src/main.ts` | Change | The page sets the room between header and footer one frame after the browser has told their sizes, instead of while it is telling them |
 
 ### Other
 
@@ -69,7 +70,8 @@ None.
 
 ## Risks and Edge Cases
 
-- **With 3D nothing changes.** The rule counts only while the page says that it cannot draw.
+- **With 3D the panels stay where they are.** The rule in `src/style.css` counts only while the page says that it cannot draw.
+- **Heights follow one frame later.** With very large text the footer's height follows from the header's. The page set it while the browser was still telling it sizes, and Safari then reports an error ("ResizeObserver loop"). It showed on GitHub's machine in the new test, and CO-016 had left it for text at twice its size. Visitors notice nothing of the error itself. Setting the heights one frame later avoids it; for that frame, a sixtieth of a second, a panel can stand by the earlier height.
 - **On a laptop without 3D** the two panels move from the upper right to the lower right, where a step's panel already stands.
 - **The panel covers tickets** of the list behind it on a phone. Closing it gives them back, as with a step's panel today.
 - **Text at twice its size:** the header is then so high that a panel may cover its lower part or the button "Steps". Closing the panel gives them back.
@@ -81,11 +83,14 @@ None.
 ## Verification
 
 - Tried in a trial copy of the page that includes CO-016: before the change a ticket's panel stood from 494 to 296 pixels above the top of a 360 × 550 screen; after it, both panels are whole within the screen on all sizes of the test, and so is a step's. The new test fails on the page as it is and passes with the change, in Chrome and Safari's engine; all other browser tests pass with it too.
+- The change in `src/main.ts` was tried in a trial copy with 3D, at twice the text size on the eight screens, four times over: Safari's engine reported the error four times before and not once after, Chrome's never.
 - Typecheck, unit tests, the spec check, the build and the browser tests pass.
 - On the ticket's site, on a computer whose browser has graphics acceleration switched off so that the page says "This browser cannot draw the floor": make the window as narrow as a phone, turn on "Busy day" and choose a ticket. Its panel opens at the lower edge of the screen and can be read and closed. The same holds for "How it works".
 - On a phone with 3D: a ticket's panel opens where it did before.
 
 ---
+
+## Outcome
 
 ### Predicted vs Actual
 

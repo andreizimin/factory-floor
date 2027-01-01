@@ -37,4 +37,4 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | [CO-014](CO-014-see-through-gate.md) | The Gate can be seen through from the front | Minor fix | Done | +1 | +1 |
 | [CO-016](CO-016-steps-list-leftovers.md) | The Steps list shows that it goes on, stays in reach and is heard | Minor fix | Done | +3 | +3 |
 | [CO-012](CO-012-browser-tests-under-the-limit.md) | The browser tests stay under the 7-minute limit | Minor fix | Done | none | none |
-| [CO-017](CO-017-panels-without-3d.md) | Without 3D, a ticket and "How it works" open within the screen | Bug | Done | +1 | +1 |
+| [CO-017](CO-017-panels-without-3d.md) | Without 3D, a ticket and "How it works" open within the screen | Bug | Proposed | +1 | |
