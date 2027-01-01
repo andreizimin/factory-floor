@@ -31,3 +31,4 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | [CO-008](CO-008-fast-browser-tests.md) | The time of the browser tests, and the rules that keep them fast | Minor fix | Done | none | none |
 | [CO-009](CO-009-browser-tests-in-two-halves.md) | The browser tests run in two halves, in Playwright's own image | Minor fix | Done | none | none |
 | [CO-010](CO-010-live-runs-on-test-sites.md) | Test sites can load the live runs | Bug | Proposed | +2 ~1 | |
+| [CO-013](CO-013-approved-with-the-thumbs-up.md) | The walk says "approved" together with the thumbs up | Minor fix | Proposed | +1 ~3 | |
