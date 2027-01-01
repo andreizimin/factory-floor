@@ -26,7 +26,7 @@ const runs = [reached('gate', { id: 'a', ticket: 'APP-1' }), shipped('c', 30), {
 const test = base.extend<{ send: (runs: Run[]) => void }>({
   send: async ({ page, baseURL, isMobile }, use, { tags }) => {
     // As in floor.spec.ts: only what looks at the picture is painted, because painting is slow without a graphics chip.
-    if (!isMobile && !tags.includes('@painted')) await page.addInitScript(() => {
+    if (!tags.includes('@painted') && !(isMobile && tags.includes('@painted-on-phone'))) await page.addInitScript(() => {
       for (const draw of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements'] as const) WebGL2RenderingContext.prototype[draw] = () => undefined;
     });
     let file: PublicFile;
@@ -253,7 +253,7 @@ test('the camera goes to each stop, as to a chosen step, and back at the end', a
 });
 
 // @spec SCENE-025, SCENE-038
-test('the thumbs up of an approval is in sight above the panel', { tag: '@painted' }, async ({ page, send }) => {
+test('the thumbs up of an approval is in sight above the panel', { tag: '@painted-on-phone' }, async ({ page, send }) => {
   send(runs);
   if (page.viewportSize()!.width > 1000) await page.setViewportSize({ width: 900, height: 600 });
   await open(page);
@@ -366,6 +366,21 @@ test("a click on a place's name leaves the walk for that step", async ({ page, i
   await expect(page.locator('aside.step')).toBeVisible();
   await expect(panel(page)).toBeHidden();
   await expect(page.locator('aside.step')).toBeFocused();
+});
+
+// @spec BOARD-074, SCENE-035
+test('a click on a machine leaves the walk for that step', async ({ page, isMobile, send }) => {
+  test.skip(isMobile, 'once is enough');
+  send(runs);
+  await page.setViewportSize({ width: 900, height: 600 });
+  await open(page);
+  await start(page);
+  await wait(page, 2);
+  // the walk's first stop shows Intake large, with the place on the belt before it
+  const at = (await view(page)).places['intake']!;
+  await page.mouse.click(at.x, at.y - 60);
+  await expect(page.locator('aside.step').getByRole('heading')).toHaveText(PLACE_NAMES.intake);
+  await expect(panel(page)).toBeHidden();
 });
 
 // @spec BOARD-045

@@ -17,7 +17,7 @@ While no run has ended there is nothing to replay. Replay then looks unavailable
 
 The sentence for visitors: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval."
 
-A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name in the scene chooses that step, which shows its sentence alone. Where a person always decides, "A person decides here" stands with the sentence. The reviewers at Preview are called AI reviewers, so that nobody takes them for people. The sentences for the two approvals say that the plan or the change waits for Andrei, not that he has read or tried it, because he can approve without looking.
+A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name, its machine or its barrier in the scene chooses that step, which shows its sentence alone. Where a person always decides, "A person decides here" stands with the sentence. The reviewers at Preview are called AI reviewers, so that nobody takes them for people. The sentences for the two approvals say that the plan or the change waits for Andrei, not that he has read or tried it, because he can approve without looking.
 
 The header and the footer cover the upper and the lower edge of the picture. A panel, of a chosen run, a chosen step or "How it works", stands at the right on a wide screen. On a screen at least as high as it is wide it stands on the footer, so that the picture is free above it.
 
@@ -134,7 +134,7 @@ While the walk is on, the panel is the only thing to read and to press. The sent
 
 At the end the panel says "That is the whole line. This ticket went live." and how long the run took. It does not say that the ticket is live, because a release can be taken back later.
 
-Clicking a crate or a place's name in the scene leaves the walk and chooses it. Escape leaves the walk.
+Clicking a crate, or a place's name, machine or barrier, in the scene leaves the walk and chooses it. Escape leaves the walk.
 
 One button pauses, goes on and starts again, so the keyboard's focus stays where it is through the whole walk. A screen reader is told each stop's words once: what stands there at first when the stop begins, and the words about an approval when they appear.
 
@@ -175,7 +175,7 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 | Explaining the steps | On request | Always on the page | The picture explains most of it, and Andrei does not need it. |
 | The list of steps when the page opens | Hidden | Open | The first thing to see is the whole floor. An open list covers its left end, where the shelf stands. |
 | What a chosen step opens | A small panel for that step | "How it works" at that step | The long explanation covers more of the floor than the one sentence that was asked for. |
-| A click on a step's name in the scene | The same as choosing it in the list | Open "How it works" there | Two ways to pick a step that do different things have to be learned. |
+| A click on a step's name, machine or barrier in the scene | The same as choosing it in the list | Open "How it works" there | Two ways to pick a step that do different things have to be learned. |
 | Choosing the chosen step again | Show it anew | Let it go, as with a run | On a phone the list closes after a choice, and someone who has turned the camera away picks the step to get back to it. |
 | That the list of steps goes on | A mark over its lower edge | A list cut in the middle of a row; a scroll bar that always shows | Where a row is cut depends on the height of the screen, and many systems hide scroll bars until something moves. |
 | A header that is too high with very large text | It scrolls | Leave parts of it out | What is left out is missing for the people who need large text, while what scrolls can still be reached. |
@@ -205,7 +205,7 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 - The name of the stage, and that production has none (`hosting` § Addresses, HOST-004). Pinned in `e2e/live.spec.ts`.
 - When a title is missing from the file (`andreizimin/software-factory-andrei`, `floor` § When a title is public, FLOOR-010, FLOOR-011). Pinned in `src/board/board.test.ts`.
 - The places of the line and their order (`playback` § Places, PLAY-001). Pinned in `src/board/board.test.ts`.
-- That a click on a place's name chooses the step, and that the camera goes to a chosen step (`scene` § The camera, SCENE-035, SCENE-037). Pinned in `e2e/floor.spec.ts`.
+- That a click on a place's name, its machine or its barrier chooses the step, and that the camera goes to a chosen step (`scene` § The camera, SCENE-035, SCENE-037, SCENE-056). Pinned in `e2e/floor.spec.ts`.
 - What the show of each step is and which signs it leaves out (`scene` § Shows, SCENE-050, SCENE-053), and the colors that are signals (`scene` § Crates, SCENE-013). The signal colors are pinned in `src/board/board.test.ts`; what the drawings show is unpinned.
 - When a place is free for a show (`playback` § Places, PLAY-053). Pinned in `src/board/board.test.ts`.
 - Each project's color, that a crate can be clicked, and that the scene says when it cannot draw (`scene` § Crates, § The camera, § Staying smooth). Pinned in `e2e/floor.spec.ts`.

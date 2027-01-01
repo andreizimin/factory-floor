@@ -30,9 +30,10 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | [CO-006](CO-006-step-shows.md) | A little show at the step that is picked | Feature | Done | +8 ~2 | +8 ~2 |
 | [CO-008](CO-008-fast-browser-tests.md) | The time of the browser tests, and the rules that keep them fast | Minor fix | Done | none | none |
 | [CO-009](CO-009-browser-tests-in-two-halves.md) | The browser tests run in two halves, in Playwright's own image | Minor fix | Done | none | none |
-| [CO-010](CO-010-live-runs-on-test-sites.md) | Test sites can load the live runs | Bug | Proposed | +2 ~1 | |
 | [CO-013](CO-013-approved-with-the-thumbs-up.md) | The walk says "approved" together with the thumbs up | Minor fix | Done | +1 ~3 | +1 ~3 |
 | [CO-010](CO-010-live-runs-on-test-sites.md) | Test sites can load the live runs | Bug | Done | +2 ~1 | +2 ~1 |
 | [CO-011](CO-011-reviewer-progress.md) | The floor says how far a review is | Feature | Done | +3 ~3 | +3 ~3 |
+| [CO-015](CO-015-click-a-machine.md) | Clicking a machine picks its step | Feature | Done | +2 ~3 | +2 ~3 |
 | [CO-014](CO-014-see-through-gate.md) | The Gate can be seen through from the front | Minor fix | Done | +1 | +1 |
 | [CO-016](CO-016-steps-list-leftovers.md) | The Steps list shows that it goes on, stays in reach and is heard | Minor fix | Done | +3 | +3 |
+| [CO-012](CO-012-browser-tests-under-the-limit.md) | The browser tests stay under the 7-minute limit | Minor fix | Done | none | none |

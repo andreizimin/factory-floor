@@ -8,9 +8,9 @@ import { at, describedWith, looked, reached, shipped } from '../src/testing/runs
 /** The page with the runs a test gives it; nothing else is reachable. */
 const test = base.extend<{ factory: { send: (runs: Run[], ...approvals: string[]) => void; asked: number; elsewhere: string[] } }>({
   factory: async ({ page, baseURL, isMobile }, use, { tags }) => {
-    // Painting takes most of the time where there is no graphics chip, and few tests look at the picture. So on the
-    // laptop everything runs but the painting, except in tests tagged @painted; on the phone every test paints.
-    if (!isMobile && !tags.includes('@painted')) await page.addInitScript(() => {
+    // Painting takes most of the time where there is no graphics chip, and few tests are about the picture. So everything
+    // runs but the painting, except in tests tagged @painted, and on the phone also in those tagged @painted-on-phone.
+    if (!tags.includes('@painted') && !(isMobile && tags.includes('@painted-on-phone'))) await page.addInitScript(() => {
       for (const draw of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements'] as const) WebGL2RenderingContext.prototype[draw] = () => undefined;
     });
     let sent = 0;
@@ -152,7 +152,7 @@ test('a person stands at the approvals, also when no run is open, and nowhere el
 });
 
 // @spec SCENE-009, SCENE-018
-test('a person comes to a step that asks and goes when work goes on', async ({ page, factory }) => {
+test('a person comes to a step that asks and goes when work goes on', { tag: '@painted-on-phone' }, async ({ page, factory }) => {
   await open(page);
   expect((await view(page)).people).toEqual({ 'behavior-barrier': 'calls' });
   factory.send([reached('gate', { id: 'a', ticket: 'APP-1', status: 'waiting-answer' }), ...several.slice(1)]);
@@ -164,7 +164,7 @@ test('a person comes to a step that asks and goes when work goes on', async ({ p
 // Both rows, because the one at the back is close to the header.
 // @spec SCENE-019, SCENE-024, SCENE-025, PLAY-034, BOARD-016
 for (const [step, next, place] of [['change-order', 'build', 'intent-barrier'], ['preview', 'deploy-prod', 'behavior-barrier']] as const)
-  test(`a thumbs up is in sight above ${place}`, async ({ page, factory }) => {
+  test(`a thumbs up is in sight above ${place}`, { tag: '@painted-on-phone' }, async ({ page, factory }) => {
     await page.clock.install();
     factory.send([reached(step, { id: 'a', ticket: 'APP-1', status: 'waiting-approval' })]);
     await open(page);
@@ -320,6 +320,105 @@ test("a click on a place's name chooses that step", async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'How it works' })).toBeHidden();
   await settled(page);
   await expectShown(page, place);
+});
+
+/** A point of the picture where a place's machine stands. The place itself is on the belt before it, so the machine is a little higher on the screen. */
+const onMachine = async (page: Page, place: Place) => {
+  const { places } = await view(page);
+  const between = Math.abs(places['change-order']!.x - places['intake']!.x);
+  return { x: places[place]!.x, y: places[place]!.y - between * 0.45 };
+};
+const pointer = (page: Page) => page.locator('canvas').first().evaluate((c) => getComputedStyle(c).cursor);
+
+// @spec SCENE-035, SCENE-056, SCENE-057, BOARD-004
+test('a click on a machine does the same as one on its name, and one on a crate there chooses the ticket', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone has no mouse');
+  await page.clock.install();
+  await open(page);
+  await settled(page);
+  await stopClock(page);
+  const { x, y } = await onMachine(page, 'build');
+  await page.mouse.move(x, y);
+  expect(await pointer(page)).toBe('pointer');
+  await page.mouse.click(x, y);
+  await expect(stepPanel(page)).toContainText(HOW.build);
+  expect(await showAfter(page, 100)).toBe('build');
+  const byMachine = await stepPanel(page).innerText();
+  await page.keyboard.press('Escape');
+  await expect(stepPanel(page)).toBeHidden();
+  await arrive(page);
+  await page.locator('[data-place="build"]').dispatchEvent('click');
+  await expect(stepPanel(page)).toBeVisible();
+  expect(await stepPanel(page).innerText()).toBe(byMachine);
+  expect(await showAfter(page, 100)).toBe('build');
+  await page.keyboard.press('Escape');
+  await arrive(page);
+  const crate = (await view(page)).crates['a']!;
+  await page.mouse.move(crate.x, crate.y);
+  expect(await pointer(page)).toBe('pointer');
+  await page.mouse.click(crate.x, crate.y);
+  await expect(page.locator('aside:visible')).toContainText('APP-1');
+  await expect(stepPanel(page)).toBeHidden();
+});
+
+// @spec SCENE-035, SCENE-057
+test('a drag that begins on a machine, the right button and a click beside the line choose nothing', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone has no mouse');
+  await open(page);
+  await settled(page);
+  const { x, y } = await onMachine(page, 'build');
+  await page.mouse.click(x, y, { button: 'right' });
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  const beside = { x: 5, y: page.viewportSize()!.height / 2 };
+  await page.mouse.move(beside.x, beside.y);
+  expect(await pointer(page)).toBe('grab');
+  await page.mouse.click(beside.x, beside.y);
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y, { steps: 4 });
+  await page.mouse.move(x, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  // the same point without all that is a click
+  await settled(page);
+  const again = await onMachine(page, 'build');
+  await page.mouse.click(again.x, again.y);
+  await expect(stepPanel(page)).toContainText(HOW.build);
+});
+
+// @spec SCENE-035, SCENE-056, BOARD-004
+test('a tap on a machine chooses its step, one on a crate its ticket, and a second finger chooses nothing', async ({ page, isMobile, factory }) => {
+  test.skip(!isMobile, 'the mouse has its own tests');
+  await jump(page);
+  factory.send([reached('gate', { id: 'a', ticket: 'APP-1' }), shipped('c', 30)]);
+  await open(page);
+  await settled(page);
+  const gate = await onMachine(page, 'gate');
+  await page.touchscreen.tap(gate.x, gate.y);
+  await expect(stepPanel(page)).toContainText(HOW.gate);
+  await page.keyboard.press('Escape');
+  await expect(stepPanel(page)).toBeHidden();
+  await settled(page);
+  const crate = (await view(page)).crates['a']!;
+  await page.touchscreen.tap(crate.x, crate.y);
+  await expect(page.locator('aside:visible')).toContainText('APP-1');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  await settled(page);
+  // the fingers are made up, because a test can put only one on the screen
+  const fingers = (at: { x: number; y: number }, second: boolean) => page.locator('canvas').first().evaluate((canvas, [{ x, y }, second]) => {
+    canvas.setPointerCapture = canvas.releasePointerCapture = () => undefined;
+    const finger = (type: string, pointerId: number) => canvas.dispatchEvent(new PointerEvent(type, { pointerId, isPrimary: pointerId === 1, pointerType: 'touch', button: 0, clientX: x, clientY: y, bubbles: true }));
+    finger('pointerdown', 1);
+    if (second) for (const type of ['pointerdown', 'pointerup']) finger(type, 2);
+    finger('pointerup', 1);
+  }, [at, second] as const);
+  await fingers(await onMachine(page, 'gate'), true);
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  await settled(page);
+  await fingers(await onMachine(page, 'gate'), false);
+  await expect(stepPanel(page)).toContainText(HOW.gate);
 });
 
 // Pins playback's order of the places, and what board and scene say of a chosen step, against each other.
@@ -601,7 +700,7 @@ const arrive = async (page: Page) => {
 };
 
 // @spec SCENE-050, SCENE-051
-test('a picked step puts on its show, from the list, from its name and again, but not where a crate is', async ({ page }) => {
+test('a picked step puts on its show, from the list, from its name and again, but not where a crate is', { tag: '@painted-on-phone' }, async ({ page }) => {
   await page.clock.install();
   await open(page);
   await stopClock(page);
@@ -633,11 +732,11 @@ test('a crate that comes ends the show of its place', async ({ page, factory }) 
   await page.clock.install();
   await open(page);
   await stopClock(page);
-  // to just after the page has asked, so that it asks next in the middle of the show
-  let asked = factory.asked;
-  while (factory.asked === asked) await page.clock.fastForward(100);
+  // To just after the page has taken in an answer, which the list shows by a crate's new ticket: it asks next in the middle of the show.
+  factory.send([reached('gate', { id: 'a', ticket: 'APP-9' }), ...several.slice(1)]);
+  while (!(await entry(page, 'a').textContent())!.includes('APP-9')) await page.clock.fastForward(100);
   await page.clock.fastForward(ASKS - 1000);
-  asked = factory.asked;
+  const asked = factory.asked;
   // a new ticket comes in through Intake
   factory.send([...several, reached('build', { id: 'd', ticket: 'APP-4' })]);
   await pick(page, 'intake');
@@ -773,7 +872,7 @@ test('without 3D the list stands in', async ({ page }) => {
   await expect(page.locator('aside:visible')).toHaveCount(1);
 });
 // @spec SCENE-043, BOARD-034
-test('when 3D is lost the list stands in', { tag: '@painted' }, async ({ page }) => {
+test('when 3D is lost the list stands in', { tag: '@painted-on-phone' }, async ({ page }) => {
   await open(page);
   await page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
   await expect(page.getByText(cannotDraw)).toBeVisible();
@@ -803,7 +902,7 @@ test('losing 3D just before a frame is drawn raises no error', { tag: '@painted'
 });
 
 // @spec FEED-030, FEED-035, BOARD-005
-test('the made-up day replaces the real runs and gives them back', async ({ page }) => {
+test('the made-up day replaces the real runs and gives them back', { tag: '@painted-on-phone' }, async ({ page }) => {
   await open(page);
   const day = page.getByRole('button', { name: /busy day/i });
   await day.click();
