@@ -60,6 +60,7 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 - [x] **SCENE-052**: While a show is on, a cone of white light shall stand over its place, and as soon as it is over the cone and everything the show added shall be gone; the machine's own parts may take up to half a second more to come to rest.
 - [x] **SCENE-053**: In a show the scene shall leave the lamp of the machine or barrier as it is without a show, the barrier up, the rocket on its pad without a flame and the figure's hands down, and shall add no crate; nothing the show lights up shall have the amber or the red of the signals (SCENE-013), except that the welding at `build` has its sparks and its light, which shall not flash more than three times in a second.
 - [x] **SCENE-054**: A show shall take the same time by the viewer's clock whether the floor is live, has lost the factory, or replays at any speed or is paused, and also when frames are slow or the page is hidden meanwhile. It shall not move the camera, change the room for which SCENE-037 places it, or change which names are shown or what a click or tap does; and everything that moves in it shall stay within half a crate's width of that room.
+- [x] **SCENE-055**: Seen from the direction in which the camera shows a chosen step (SCENE-037), no part of the machine at `gate` shall hide more than two thirds of the sheet of light at any moment of its show, nor more than half of the front and the top of a crate that stands first at `gate`.
 
 ## Staying smooth
 
