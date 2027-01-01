@@ -129,6 +129,6 @@ One commit on this branch after the change order's.
 | | |
 |---|---|
 | Tests before → after | unit 328 → 331, browser +2 (one test, on both devices) |
-| Lines changed | see the commit |
+| Lines changed | +36 −12 (code), +88 −6 (tests), +9 −5 (design and specs) |
 | Agent time | not measured |
 | Released | the ticket's own site on push; production on merge |
