@@ -100,6 +100,7 @@ None.
 ### Surprises
 
 None. The test measures all parts of the machine together, which is how SCENE-055 is meant.
+- The first CI run failed in a test this change does not touch, `a crate that comes ends the show of its place`. It moves its stopped clock four seconds ahead as soon as the page has asked for the runs; if the page has not handled the answer by then, it asks again too late for the test. It passes 12 of 12 times on Andrei's machine.
 
 ### Commits
 
