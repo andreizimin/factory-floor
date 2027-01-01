@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Bug |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-31 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-31 |
+| Completed | 2026-12-31 |
 | Ticket | ZZF-237 |
 
 ## Request

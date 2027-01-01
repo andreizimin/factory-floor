@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-31 |
-| Approved | |
-| Completed | |
+| Approved | 2026-12-31 |
+| Completed | 2026-12-31 |
 | Ticket | ZZF-236 |
 
 ## Request
@@ -125,24 +125,25 @@ Filled in before the work is handed over.
 
 | Level | Predicted | Actual | Notes |
 |---|---|---|---|
-| HLD | 1 section | | |
-| LLDs | 2 nodes | | |
-| Specs | +3 ~3 | | |
-| Tests | 2 files | | |
-| Code | 5 files | | |
+| HLD | 1 section | 1 section | |
+| LLDs | 2 nodes | 2 nodes | |
+| Specs | +3 ~3 | +3 ~3 | |
+| Tests | 2 files | 2 files | |
+| Code | 5 files | 5 files | |
 
 ### Surprises
 
+None. The code was tried out before the approval, and looked at then on a desktop and on a phone, upright and sideways. The sample holds only runs that have ended as shipped, and the one under review without its title.
+
 ### Commits
 
-| Hash | Message |
-|---|---|
+One commit on this branch after the change order's.
 
 ### Measurements
 
 | | |
 |---|---|
-| Tests before → after | |
-| Lines changed | |
-| Agent time | |
-| Deployed | |
+| Tests before → after | unit 325 → 335, browser 128 → 128 |
+| Lines changed | +42 −11 (code), +96 −0 (tests), +513 (sample), +28 −14 (docs) |
+| Agent time | not measured |
+| Deployed | the ticket's own site on push; production on merge |

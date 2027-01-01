@@ -79,6 +79,8 @@ export interface Entry {
   words: string;
   /** How an approval ended, to be shown in place of where the run is. */
   approved: string | null;
+  /** How far a review is, to be shown after where the run is. */
+  reviewers: string | null;
   needsAndrei: boolean;
 }
 // @spec BOARD-016
@@ -88,6 +90,12 @@ function approvedNow(run: Run, crate: Crate | undefined, floor: Floor): string |
   const last = floor.thumbs.filter((t) => t.run === run.id).sort((a, b) => Date.parse(a.given) - Date.parse(b.given)).at(-1);
   return last ? approvedAs(last.reviewed) : null;
 }
+// @spec BOARD-079
+function reviewedNow(run: Run, crate: Crate | undefined, floor: Floor): string | null {
+  const { review } = run;
+  if (!review || floor.replay || !crate?.arrived || crate.where.kind !== 'at' || crate.where.state !== 'working') return null;
+  return `${review.done} of ${review.of} ${review.of === 1 ? 'reviewer' : 'reviewers'} done`;
+}
 // @spec BOARD-010, BOARD-011
 export function entries(floor: Floor, runs: Run[]): Entry[] {
   const latest = (list: Run[]) => list.sort((a, b) => changedAt(b) - changedAt(a));
@@ -96,18 +104,20 @@ export function entries(floor: Floor, runs: Run[]): Entry[] {
     ? floor.replay.runs
     : [...latest(runs.filter(needs)), ...latest(runs.filter((r) => r.status === 'running')), ...latest(runs.filter((r) => r.status === 'ended')).slice(0, 5)];
   const crates = new Map(floor.crates.map((c) => [c.run.id, c]));
-  return shown.map((run) => ({ run, title: titleOf(run), words: whereabouts(crates.get(run.id) ?? null, run, floor), approved: approvedNow(run, crates.get(run.id), floor), needsAndrei: needs(run) }));
+  return shown.map((run) => ({ run, title: titleOf(run), words: whereabouts(crates.get(run.id) ?? null, run, floor), approved: approvedNow(run, crates.get(run.id), floor), reviewers: reviewedNow(run, crates.get(run.id), floor), needsAndrei: needs(run) }));
 }
 
 export interface PanelStay { place: string; ended: string; took: string | null; present: boolean }
-// @spec BOARD-023, BOARD-025, BOARD-028
+// @spec BOARD-023, BOARD-025, BOARD-028, BOARD-080
 export function panelStays(run: Run, until: number): PanelStay[] {
   const stays = staysOf(run);
+  const reviewers = ({ state, present }: Stay): PanelStay[] =>
+    run.review && present && state === 'working' ? [{ place: 'Reviewers', ended: `${run.review.done} of ${run.review.of} done`, took: length(until - Date.parse(run.review.startedAt)), present: false }] : [];
   return stays.flatMap((s, i) => {
     const end = s.present ? until : s.end && Date.parse(s.end);
     const stay: PanelStay = { place: PLACE_NAMES[s.place], ended: endOf(s, stays[i + 1], run), took: s.start && end ? length(end - Date.parse(s.start)) : null, present: s.present };
     const unseen = s.approval && !s.approval.waited ? s.approval : null;
-    return unseen ? [stay, { place: PLACE_NAMES[unseen.place], ended: approvedAs(unseen.reviewed), took: null, present: false }] : [stay];
+    return unseen ? [stay, { place: PLACE_NAMES[unseen.place], ended: approvedAs(unseen.reviewed), took: null, present: false }] : [stay, ...reviewers(s)];
   });
 }
 // @spec BOARD-027

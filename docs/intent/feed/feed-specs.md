@@ -12,12 +12,13 @@ Prefix `FEED`. Design: [feed-design.md](feed-design.md).
 ## What it accepts
 
 - [x] **FEED-010**: The feed shall accept a file only if its `format` is 1, its `sentAt` is a time and its `runs` is a list.
-- [x] **FEED-011**: The feed shall accept a file only if every run in it has each part the public file's format defines for a run, with a value of the kind the format defines, and with steps, statuses, outcomes, sizes and step-in kinds from the names the factory defines.
+- [x] **FEED-011**: The feed shall accept a file only if every run in it has each part the public file's format defines for a run, apart from those of FEED-016 and FEED-017, with a value of the kind the format defines, and with steps, statuses, outcomes, sizes and step-in kinds from the names the factory defines.
 - [x] **FEED-012**: If any run in a file fails FEED-011, then the feed shall refuse the whole file.
 - [x] **FEED-013**: When an acceptable file has a `sentAt` earlier than that of the file in use, the feed shall keep the file in use.
 - [x] **FEED-014**: The feed shall ignore any part of a file that the public file's format does not define, and such a part shall not cause the file to be refused.
 - [x] **FEED-015**: The feed shall pass on, with the runs, the step that each entry in the `steps` of the file's `factory` names with its `id`, if the entry's `approval` is an object and not a list, leaving out steps the page does not know; if the file has no `factory`, or its `steps` is not a list or holds anything that is not an object, then the feed shall pass on no such step and shall not refuse the file for it.
 - [x] **FEED-016**: The feed shall pass on for each step-in of kind `approval` that Andrei reviewed the change if its `reviewed` is true and that he did not if it is false; if it is missing or anything else, then the feed shall pass on that this is unknown and shall not refuse the file for it.
+- [x] **FEED-017**: The feed shall pass on with each run its review under way, which is when it began, how many reviewers it has and how many of them are done, if the run's `review` has a time in `startedAt`, a whole number of at least 1 in `of`, and in `done` a whole number from 0 to that of `of`; if `review` is missing, null or anything else, then the feed shall pass on that there is none and shall not refuse the file for it.
 
 ## What it says
 
@@ -34,7 +35,7 @@ Prefix `FEED`. Design: [feed-design.md](feed-design.md).
 
 - [x] **FEED-030**: Where the page is built for a stage other than `production`, the feed shall be able to take its files from the made-up day instead of from the address of the run data.
 - [x] **FEED-031**: The files of the made-up day shall pass through the same checks as files from the address (FEED-010 to FEED-014).
-- [x] **FEED-032**: The made-up day shall contain, at least once each, a run at every place on the line, a gate that fails and then passes, a stopped run, a question to Andrei, a must-stop run, a title held back, two runs at the same place, a passed production deploy, an approval given after a review, one given without a review, one of which this is unknown, and a run ended with each outcome; and its files shall name `change-order` and `preview` as the steps with an approval (FEED-015).
+- [x] **FEED-032**: The made-up day shall contain, at least once each, a run at every place on the line, a gate that fails and then passes, a stopped run, a question to Andrei, a must-stop run, a title held back, two runs at the same place, a passed production deploy, an approval given after a review, one given without a review, one of which this is unknown, a review under way with none, with some and with all of its reviewers done, and a run ended with each outcome; and its files shall name `change-order` and `preview` as the steps with an approval (FEED-015).
 - [x] **FEED-033**: The build for `production` shall contain neither the made-up day's data nor any way to choose it.
 - [x] **FEED-034**: When the made-up day's last file has been shown for ten seconds, the made-up day shall start again from its first file.
 - [x] **FEED-035**: When the made-up day is switched on or off, the page shall drop all runs it has and go on as if it had just been opened.

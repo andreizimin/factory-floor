@@ -17,11 +17,12 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 
 - [x] **BOARD-010**: While the floor is live, the list shall hold every open run and the five runs that ended last, in this order: open runs in the state `waiting`, `asking` or `stopped`, other open runs, ended runs; and within each group the run that changed last by the times in its record first.
 - [x] **BOARD-011**: While the floor replays, the list shall hold the replayed runs in the order they are played.
-- [x] **BOARD-012**: Each entry of the list shall show the project's color, the ticket's identifier, the title, and, unless BOARD-016 applies, where the run is in the words of the design's table for the place and state the scene shows at that moment.
+- [x] **BOARD-012**: Each entry of the list shall show the project's color, the ticket's identifier, the title, and, unless BOARD-016 applies, where the run is in the words of the design's table for the place and state the scene shows at that moment, followed by what BOARD-079 adds.
 - [x] **BOARD-013**: The board shall leave out tags in square brackets at the start of a title, unless nothing else would be left.
 - [x] **BOARD-014**: When a run's title is null, the board shall show "Title not public yet" in its place.
 - [x] **BOARD-015**: While the floor replays and a run's turn has not come, its entry shall say "Not yet", and after its turn it shall say how the run ended.
 - [x] **BOARD-016**: While playback shows a thumbs up for an approval of a run (PLAY-034) and the run's crate is not in the state `waiting`, `asking` or `stopped`, the run's entry in the list shall say how the approval ended (BOARD-027) in place of where the run is; of two approvals of the run, it shall say that of the one given last.
+- [x] **BOARD-079**: While the floor is live, a run has a review under way (FEED-017) and its crate is being worked on at the run's present place, the run's entry in the list shall say after where the run is how many of how many reviewers are done, such as "Preview, 3 of 4 reviewers done", or with a single reviewer "Preview, 0 of 1 reviewer done", unless BOARD-016 applies; and the page shall announce no change of these numbers to screen readers.
 
 ## Choosing a run
 
@@ -34,6 +35,7 @@ Prefix `BOARD`. Design: [board-design.md](board-design.md).
 - [x] **BOARD-026**: When the viewer chooses a run that the replay will play or has played, the replay shall go to the start of that run; when the chosen run is not one of the replay's, its panel shall be shown and the replay shall go on.
 - [x] **BOARD-027**: Where the board says how an approval ended, it shall say "Reviewed and approved" when Andrei reviewed the change, "Approved without looking" when he did not, and "Approved" when this is unknown; but of an approval with which an attempt ended that did not pass, it shall say "Turned down" when the run ended there with the outcome `rejected`, and otherwise "Did not go on".
 - [x] **BOARD-028**: When the last approval in an approved attempt (PLAY-018) was never waited for (PLAY-012), the panel shall have a line for it after the attempt's last stay, with its place, how it ended (BOARD-027) and no length.
+- [x] **BOARD-080**: While the panel of a run shows a present stay of work and the run has a review under way (FEED-017), a line right after that stay shall say "Reviewers", how many of how many are done, such as "3 of 4 done", and for how long the review has been under way, in the form the panel gives lengths (BOARD-023).
 
 ## Choosing a step
 
