@@ -7,7 +7,7 @@ type Doing = 'work' | 'review' | 'approve' | 'ask';
 const REVIEWERS = 3;
 /** A step's attempt as what happens in it, in seconds; or a stop that Andrei has to deal with. */
 type Turn = { step: Step; does: [Doing, number][]; passed: boolean } | { stop: number };
-interface Story { project: string; ticket: string; title: string; size: Run['size']; mustStop?: boolean; /** Whether Andrei looked before he approved; left out where the record does not say. */ reviewed?: boolean; starts: number; outcome?: Outcome; turns: Turn[] }
+interface Story { project: string; ticket: string; title: string; size: Run['size']; mustStop?: boolean; /** Whether Andrei looked before he approved; left out where the record does not say. */ reviewed?: boolean; /** What the factory counted when the run ended; left out where it has no count. */ tokens?: number; starts: number; outcome?: Outcome; turns: Turn[] }
 
 const turn = (step: Step, ...does: [Doing, number][]): Turn => ({ step, does, passed: true });
 const work = (step: Step, seconds: number): Turn => turn(step, ['work', seconds]);
@@ -23,12 +23,12 @@ const old = (hours: number, project: string, ticket: string, title: string, size
 const STORIES: Story[] = [
   old(30, 'folding-app', 'DAY-1', '[folding-app] Fold with two fingers'),
   old(27, 'kangaroo', 'DAY-2', '[kangaroo] A softer landing sound'),
-  old(8, 'slingshot', 'DAY-3', '[slingshot] Show how far the stone flew', 'medium'),
-  { ...old(6, 'dima-quiz', 'DAY-4', '[dima-quiz] Questions about the sea', 'medium'), outcome: 'reverted' },
+  { ...old(8, 'slingshot', 'DAY-3', '[slingshot] Show how far the stone flew', 'medium'), tokens: 31_420_000 },
+  { ...old(6, 'dima-quiz', 'DAY-4', '[dima-quiz] Questions about the sea', 'medium'), tokens: 18_050_000, outcome: 'reverted' },
   { project: 'kangaroo', ticket: 'DAY-5', title: '[kangaroo] Two players at once', size: 'medium', starts: -5 * HOUR, outcome: 'rejected', turns: [work('intake', 1), failed('change-order', ['work', 200], ['approve', 600])] },
   { project: 'slingshot', ticket: 'DAY-6', title: '[slingshot] A new sky', size: 'small', starts: -4 * HOUR, outcome: 'abandoned', turns: [...plan(90, 200), work('build', 400), failed('gate', ['work', 300]), { stop: 500 }] },
-  { project: 'folding-app', ticket: 'DAY-10', title: '[folding-app] Save a drawing as a picture', size: 'small', starts: -34, turns: [...plan(8, 6), work('build', 21), work('gate', 10), ...release(12)] },
-  { project: 'learn-mandalorian', ticket: 'DAY-11', title: '[learn-mandalorian] Practice only the letters I miss', size: 'medium', reviewed: true, starts: -26, turns: [...plan(8, 5), work('build', 18), failed('gate', ['work', 9]), work('build', 12), work('gate', 9), ...release(14)] },
+  { project: 'folding-app', ticket: 'DAY-10', title: '[folding-app] Save a drawing as a picture', size: 'small', tokens: 860_000, starts: -34, turns: [...plan(8, 6), work('build', 21), work('gate', 10), ...release(12)] },
+  { project: 'learn-mandalorian', ticket: 'DAY-11', title: '[learn-mandalorian] Practice only the letters I miss', size: 'medium', reviewed: true, tokens: 24_700_000, starts: -26, turns: [...plan(8, 5), work('build', 18), failed('gate', ['work', 9]), work('build', 12), work('gate', 9), ...release(14)] },
   { project: 'slingshot', ticket: 'DAY-12', title: '[slingshot] Keep my best score after an update', size: 'medium', mustStop: true, reviewed: true, starts: 4, turns: [...plan(10, 16), work('build', 14), work('gate', 9), ...release(16)] },
   { project: 'dima-quiz', ticket: 'DAY-13', title: '[dima-quiz] [Bug] Bigger answer buttons on phones', size: 'small', reviewed: false, starts: 15, turns: [work('intake', 1), turn('change-order', ['work', 7], ['ask', 9], ['work', 6], ['approve', 7]), work('build', 12), work('gate', 9), failed('deploy-dev', ['work', 5]), { stop: 14 }, ...release(8)] },
   { project: 'kangaroo', ticket: 'DAY-14', title: '[kangaroo] The jump feels late on old phones', size: 'small', starts: 40, outcome: 'rejected', turns: [work('intake', 1), failed('change-order', ['work', 9], ['approve', 12])] },
@@ -90,6 +90,7 @@ function tell(story: Story, start: number, until: number, changes?: (second: num
     // Each day has runs of its own, so that none of them seems to go back to its beginning.
     id: `${story.project}-${story.ticket}-${start}`, project: story.project, ticket: story.ticket, title: isPublic ? story.title : null, size: story.size, mustStop: story.mustStop ?? false,
     step, status: over ? 'ended' : status, outcome, startedAt: at(story.starts), stepStartedAt: at(stepStarted), endedAt: over ? at(clock) : null, steps, waits, review,
+    ...(over && story.tokens !== undefined ? { tokens: story.tokens } : {}),
   };
 }
 

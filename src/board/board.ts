@@ -4,7 +4,7 @@ import type { Run } from '../feed/format';
 import { canReplay, canWalk, isFree, type Floor, type Speed, type Walk } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
 import { drawingOf } from './drawings';
-import { approvedAs, approvedHere, DECIDES, entries, happened, HOW, panelStays, PLACE_NAMES, standing, titleOf, WALK, walked, type Entry } from './words';
+import { approvedAs, approvedHere, DECIDES, entries, happened, headlines, HOW, nowAt, panelStays, PLACE_NAMES, standing, titleOf, WALK, walked, type Entry, type Headline } from './words';
 
 export interface Actions {
   choose(mode: 'live' | 'replay'): void;
@@ -503,7 +503,7 @@ export class Board {
     else if (!this.steps.hidden) this.hideSteps();
   }
 
-  // @spec BOARD-023, BOARD-024
+  // @spec BOARD-023, BOARD-024, BOARD-089, BOARD-090
   private showPanel(): void {
     const run = this.last?.feed.runs.find((r) => r.id === this.run);
     if (this.panel.hidden !== !run) this.panel.hidden = !run;
@@ -513,16 +513,21 @@ export class Board {
       return;
     }
     const stays = panelStays(run, this.last!.floor.until);
-    const now = JSON.stringify([run.id, run.title, stays]);
+    const numbers = headlines(run, this.last!.floor.until);
+    const now = JSON.stringify([run.id, run.title, numbers, stays]);
     if (now === this.shownRun) return;
     this.shownRun = now;
-    this.details.replaceChildren(...this.describe(run, stays));
+    this.details.replaceChildren(...this.describe(run, numbers, stays));
   }
-  private describe(run: Run, stays: ReturnType<typeof panelStays>): Node[] {
+  private describe(run: Run, numbers: Headline[], stays: ReturnType<typeof panelStays>): Node[] {
+    const at = nowAt(run);
     return [
       el('h2', { text: titleOf(run) }),
       el('p', { text: `${run.ticket}, ${run.project}, ${run.size}` }),
       ...(run.mustStop ? [el('p', { class: 'must-stop', text: 'This change touches something sensitive, so Andrei is asked to review it in full.' })] : []),
+      ...(at ? [el('p', { class: 'at', text: `Now: ${at}` })] : []),
+      // One paragraph each, so that a number is read out together with its words.
+      el('div', { class: 'numbers' }, ...numbers.map((n) => el('p', {}, el('strong', { text: n.number }), document.createTextNode(' '), el('span', { text: n.words })))),
       el('ol', {}, ...stays.map((s) => el('li', s.present ? { class: 'now' } : {}, el('span', { text: s.place }), el('span', { text: s.ended }), el('span', { text: s.took ?? '' })))),
     ];
   }

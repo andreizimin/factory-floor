@@ -39,3 +39,4 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | [CO-012](CO-012-browser-tests-under-the-limit.md) | The browser tests stay under the 7-minute limit | Minor fix | Done | none | none |
 | [CO-017](CO-017-panels-without-3d.md) | Without 3D, a ticket and "How it works" open within the screen | Bug | Done | +1 | +1 |
 | [CO-018](CO-018-phone-first-view.md) | On a phone, the first view shows where the line starts and how to move it | Feature | Done | +2 ~2 | +2 ~2 |
+| [CO-020](CO-020-headline-numbers.md) | A chosen ticket shows its headline numbers | Feature | Done | +5 ~2 | +5 ~2 |

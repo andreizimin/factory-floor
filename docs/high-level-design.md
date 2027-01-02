@@ -51,7 +51,7 @@ The page offers the walk each time it opens, because it remembers no one. The vi
 
 ### The same in words
 
-A list beside the picture names each ticket and says in a few words where it is. Choosing a ticket follows its crate and shows its steps and how long each took. The list carries everything the picture says, so the page can also be used without seeing the picture or on a device that cannot draw it.
+A list beside the picture names each ticket and says in a few words where it is. Choosing a ticket follows its crate and shows a few numbers that sum it up, such as how long it took and how often a person stepped in, and then its steps and how long each took. The list carries everything the picture says, so the page can also be used without seeing the picture or on a device that cannot draw it.
 
 A second list names the steps of the line in their order. Choosing one shows its machine from close by and says in a sentence what it does, so that nobody has to steer the camera to look around.
 
