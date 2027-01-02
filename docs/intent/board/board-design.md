@@ -17,13 +17,19 @@ While no run has ended there is nothing to replay. Replay then looks unavailable
 
 The sentence for visitors: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval."
 
-A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name in the scene chooses that step, which shows its sentence alone. Where a person always decides, "A person decides here" stands with the sentence. The reviewers at Preview are called AI reviewers, so that nobody takes them for people. The sentences for the two approvals say that the plan or the change waits for Andrei, not that he has read or tried it, because he can approve without looking.
+A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name, its machine or its barrier in the scene chooses that step, which shows its sentence alone. Where a person always decides, "A person decides here" stands with the sentence. The reviewers at Preview are called AI reviewers, so that nobody takes them for people. The sentences for the two approvals say that the plan or the change waits for Andrei, not that he has read or tried it, because he can approve without looking.
 
 The header and the footer cover the upper and the lower edge of the picture. A panel, of a chosen run, a chosen step or "How it works", stands at the right on a wide screen. On a screen at least as high as it is wide it stands on the footer, so that the picture is free above it.
 
 Under the sentence for visitors stands an invitation to the guided walk, and beside "Steps" the button "Guided walk". Both are there only when a run has shipped.
 
-A phone, held upright or sideways, has little room between what stands above the scene and what stands below it. The page takes a screen for one when it is less than 30 rem high or less than 44 rem wide; a tablet, where the list of steps also makes way for a panel, has room for both the step and the tickets. While the list of steps is open or a step is chosen there, the sentence for visitors, the tickets and a replay's controls make way, and they come back afterwards. Without 3D they stay, because no picture needs the room.
+Beside "Steps" stands also "Flat view", which puts the flat floor in the place of the scene and, pressed again, the scene back. What is chosen, the replay and its moment stay as they are. The page opens with the scene every time. In a browser without 3D the flat floor is there from the beginning, and the button is not.
+
+While the flat floor is shown, the page is one that scrolls: the line that says how things stand, the flat floor, and the tickets under it. The title, the buttons and an open panel stay where they are on the screen. On a wide screen the page leaves the panel's width free beside it. On an upright one the panel stands at the lower edge and takes at most half of the height, so that the box it is about can be seen above it. On a phone held sideways it lies over the page.
+
+A screen that is at least as high as it is wide shows only a part of the line, and nothing in the picture says that it can be moved. So "Drag to look around" stands there just above the footer until the visitor has moved the picture, by turning it or by coming closer or going away. Then it goes, and comes back only when the page is loaded again, because the page remembers no one. It makes way while a panel, "How it works", the list of steps or the guided walk is open, and it is not there while the flat floor is shown. It lies over the picture on a dark ground of its own, and a tap goes through it to what is beneath.
+
+A phone, held upright or sideways, has little room between what stands above the scene and what stands below it. The page takes a screen for one when it is less than 30 rem high or less than 44 rem wide; a tablet, where the list of steps also makes way for a panel, has room for both the step and the tickets. While the list of steps is open or a step is chosen there, the sentence for visitors, the tickets and a replay's controls make way, and they come back afterwards. While the flat floor is shown they stay, because the page scrolls.
 
 On every address other than production, a marker beside the title names the stage, such as "ZZF-110", so that several tickets open side by side can be told apart. There is also a switch to the made-up day there. While it is on, the page says that everything shown is made up.
 
@@ -56,7 +62,21 @@ Tags in square brackets at the start of a title, such as "[folding-app] [Bug]", 
 
 Choosing an entry, or its crate in the scene, opens the run's panel. A ticket with several runs has an entry for each, and each has a panel of its own. Choosing it again, closing the panel or pressing Escape lets it go. At most one run is chosen, and choosing one lets a chosen step go. If it leaves the page's data, it is let go. A chosen run that is not part of the replay keeps its panel while the replay goes on.
 
-The panel has the title, the identifier, the project, the size, whether it is a must-stop change, and the run's stays in order. Each stay says how it ended and how long it took, and the present one how long it has lasted so far. Where the record does not hold a time, none is given. An approval that was given before it was shown has no stay. It has a line of its own after the last stay of its attempt, without a length.
+The panel has the title, the identifier, the project, the size, whether it is a must-stop change, the run's headline numbers, and its stays in order.
+
+The numbers sum the run up, so that nobody has to add up its stays. Each is large, with its words under it:
+
+| Words | The number |
+|---|---|
+| "Took", or "So far" while the run is open | The time from the run's start to its end, or to now |
+| "Iterations" | One, and one more for each time the run went back to an earlier step, as from Gate to Build |
+| "Times a person stepped in" | The approvals, questions and stops that Andrei has dealt with |
+| "For approvals" | From when he was shown each approval to his answer, added up; left out when the run has none |
+| "Tokens" | What the public file gives, shortened as in "640K" and "21.3M"; left out when it gives none |
+
+Of an open run a line above them says where it is, such as "Now: Approve the result, waiting for Andrei". A wait that is going on is in none of the numbers, because the public file does not say since when Andrei is waited for. In a replay the numbers are those of the whole record, like the lengths of the stays.
+
+Each stay says how it ended and how long it took, and the present one how long it has lasted so far. Where the record does not hold a time, none is given. An approval that was given before it was shown has no stay. It has a line of its own after the last stay of its attempt, without a length.
 
 | The stay | How it ended |
 |---|---|
@@ -82,13 +102,17 @@ Closing the panel or pressing Escape lets the step go. Choosing it again does no
 
 A wide screen has room for the list, the picture and a panel side by side, so the list stays open until the viewer hides it. On a screen that is taller than wide or narrower than 64 rem there is no such room. There the list lies over whatever is on the screen and makes way as soon as anything is chosen or "How it works" opens. The page has one rule for when the list makes way, and the board, the styles and the camera all go by it. A step's panel stands where a ticket's does.
 
+The list can be longer than the room it has. While its last step is not whole in sight, a small arrow over a fading lower edge shows that more follows. The mark lies over the last row in sight without taking its clicks, and the list keeps the step with the keyboard's focus clear of it.
+
+With text at twice its usual size the header and the footer would fill an upright phone. There the header takes at most 45% of the height, the footer leaves room for the button "Steps" between them, and both scroll when they hold more. At the usual size neither does. While the flat floor is shown the page scrolls as a whole. On a sideways or a wide screen nothing keeps the button in reach with text that large.
+
 Escape closes one thing at a time, from the top: "How it works", a list that lies over a panel, the chosen step or run, the list.
 
 The keyboard's focus never stays on something that is hidden. When the list makes way for a step, the focus goes to the step's panel; from a panel that closes, it goes back to the step in the list, or to the button "Steps" while the list is hidden.
 
-Without 3D there is no machine to look at, so the step's panel has a small flat drawing of it beside the sentence. When the step is chosen, the drawing goes once through the same action as the machine in the scene's table of shows, for between two and three seconds, and then stands as it did before. It keeps to the rules of the scene's shows: it moves only when the place is free, goes back to rest at once when the place no longer is, and does not move again until the step is chosen again. It shows no sign that says something about a run: no lowered barrier, no lit lamp, no raised hand, no crate, no launch or flame, no amber and no red, and it does not flash. While the viewer's system asks for less motion it stands still. When 3D is lost while a step is chosen, the drawing appears at rest. Screen readers pass over it, because the sentence says the same.
+While the flat floor is shown there is no machine to look at, so the step's panel has a small flat drawing of it beside the sentence. When the step is chosen, the drawing goes once through the same action as the machine in the scene's table of shows, for between two and three seconds, and then stands as it did before. It keeps to the rules of the scene's shows: it moves only when the place is free, goes back to rest at once when the place no longer is, and does not move again until the step is chosen again. It shows no sign that says something about a run: no lowered barrier, no lit lamp, no raised hand, no crate, no launch or flame, no amber and no red, and it does not flash. While the viewer's system asks for less motion it stands still. When the flat floor appears while a step is chosen, the drawing appears at rest. Screen readers pass over it, because the sentence says the same.
 
-Otherwise the list and the panel work without 3D as they do with it, and only the camera is missing. The tickets then move aside for the button and, on a wide screen, for the open list.
+Otherwise the lists and the panels work beside the flat floor as they do beside the scene, and only the camera is missing. The page moves aside for the buttons and, on a wide screen, for the open list and the open panel. Every panel, a ticket's, a step's, the walk's and "How it works", stands at the lower edge of the screen.
 
 ## The guided walk
 
@@ -130,7 +154,7 @@ While the walk is on, the panel is the only thing to read and to press. The sent
 
 At the end the panel says "That is the whole line. This ticket went live." and how long the run took. It does not say that the ticket is live, because a release can be taken back later.
 
-Clicking a crate or a place's name in the scene leaves the walk and chooses it. Escape leaves the walk.
+Clicking a crate, or a place's name, machine or barrier, in the scene leaves the walk and chooses it. Escape leaves the walk.
 
 One button pauses, goes on and starts again, so the keyboard's focus stays where it is through the whole walk. A screen reader is told each stop's words once: what stands there at first when the stop begins, and the words about an approval when they appear.
 
@@ -149,13 +173,13 @@ One line always says how current the page is:
 | A file could not be understood | "The factory sent something this page does not understand. This is how things stood at" and the time |
 | The first answer has not come | "Asking the factory" |
 | No file has ever been sent, or it has no runs | "No runs yet." |
-| 3D is not available | "This browser cannot draw the floor. The list has the same information." |
+| 3D is not available | "This browser cannot draw the floor. Here it is flat, with the same information." |
 
 Times are in the viewer's own time zone. A time that is not today comes with its date.
 
 ## For everyone
 
-Everything can be done with a keyboard. A screen reader is told about a run's change of place or state once, in the words of the table above for where a run is, and never during a replay. When a thumbs up appears on the live floor, a screen reader is told the ticket, the place and how the approval ended, before anything else that is told at that moment. It is not told of each reviewer who is done; the count is there to be read in the entry and the panel. Text stands out clearly from what is behind it, stays readable at twice its size, and nothing makes a phone scroll sideways.
+Everything can be done with a keyboard. A screen reader is told about a run's change of place or state once, in the words of the table above for where a run is, and never during a replay. When a thumbs up appears on the live floor, a screen reader is told the ticket, the place and how the approval ended, before anything else that is told at that moment. Screen readers pass over the hint about dragging, as they do over the picture it is about. When a step is chosen and the focus stays where it was, a screen reader is told the step's name and sentence, in a replay too; where the focus moves to the step's panel, it reads that by itself. It is not told of each reviewer who is done; the count is there to be read in the entry and the panel. Text stands out clearly from what is behind it, stays readable at twice its size, and nothing makes a phone scroll sideways.
 
 Text from the factory is shown as text and never read as page code.
 
@@ -171,13 +195,20 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 | Explaining the steps | On request | Always on the page | The picture explains most of it, and Andrei does not need it. |
 | The list of steps when the page opens | Hidden | Open | The first thing to see is the whole floor. An open list covers its left end, where the shelf stands. |
 | What a chosen step opens | A small panel for that step | "How it works" at that step | The long explanation covers more of the floor than the one sentence that was asked for. |
-| A click on a step's name in the scene | The same as choosing it in the list | Open "How it works" there | Two ways to pick a step that do different things have to be learned. |
+| A click on a step's name, machine or barrier in the scene | The same as choosing it in the list | Open "How it works" there | Two ways to pick a step that do different things have to be learned. |
 | Choosing the chosen step again | Show it anew | Let it go, as with a run | On a phone the list closes after a choice, and someone who has turned the camera away picks the step to get back to it. |
-| The drawing in a step's panel | Only without 3D | Always | With 3D the machine itself is in view beside the panel, and a second one would draw the eye from it and from the sentence. |
+| That the list of steps goes on | A mark over its lower edge | A list cut in the middle of a row; a scroll bar that always shows | Where a row is cut depends on the height of the screen, and many systems hide scroll bars until something moves. |
+| A header that is too high with very large text | It scrolls | Leave parts of it out | What is left out is missing for the people who need large text, while what scrolls can still be reached. |
+| The drawing in a step's panel | Only beside the flat floor | Always | In the scene the machine itself is in view beside the panel, and a second one would draw the eye from it and from the sentence. |
+| Where the switch to the flat floor stands | Beside "Steps" and "Guided walk" | In the header, beside Live and Replay | The header is already as high as a phone can bear, and Live and Replay choose what is shown, not how. |
+| Which picture the page opens with | The scene, each time | The one the viewer chose last | To know that, the page would have to store something in the browser. |
 | A held back title | Say that it is not public yet | Leave it empty | An empty place looks like a fault. |
 | Nothing to replay | An unavailable button with its reason always in sight | Hide the button; a message after it is pressed; a hint under the mouse | A hidden button leaves a visitor not knowing that there are replays. A message comes only after a press that seemed to fail, and a phone has no mouse to show a hint. |
 | An approval after which the step did not pass | "Did not go on" | "Sent back" | Andrei may have approved it and something else failed. The public file does not say which it was. |
 | A run that was just approved and already waits again | Its entry says that it waits | Say how the approval ended | That Andrei is needed must never be hidden. The panel and the screen reader still tell of the approval. |
+| The headline numbers | Above the stays | In place of them | The stays say where the time went, which visitors can see today. The numbers come first, because they answer what most ask. |
+| What counts as an iteration | Each time through the line from a step the run went back to | Each attempt at Build; each attempt at any step | A run also goes back to the change order, and a step that is only tried again after a stop is not another round. |
+| A number that is not known | Left out | A dash in its place | A dash makes a visitor look for a reason that the page does not have. |
 | For how long a review has been under way | In the panel only | In the list too | In the list it would change every second beside tickets where nothing else does, and make every such entry longer. |
 | A reviewer who is done | Not told to a screen reader | Told each time | With several tickets under review it would interrupt again and again, for something nobody has to act on. |
 | Offering the walk | Each time the page opens | Only on the first visit | To know a first visit, the page would have to store something in the browser. |
@@ -195,12 +226,16 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 - Where a person always decides (`playback` § Places, PLAY-008). Pinned in `src/board/board.test.ts`.
 - Whether Andrei reviewed a change he approved (`feed` § What it accepts, FEED-016). Pinned in `src/board/board.test.ts`.
 - The review under way, and that there is none where the file does not say (`feed` § What it accepts, FEED-017). Pinned in `src/board/board.test.ts`.
+- A run's tokens, and that they are unknown where the file does not say (`feed` § What it accepts, FEED-018). Pinned in `src/board/board.test.ts`.
+- The order of the factory's steps (`feed` § What it accepts, FEED-011). Pinned in `src/board/board.test.ts`.
 - How current the runs are (`feed` § What it says). Pinned in `src/board/board.test.ts`.
 - The name of the stage, and that production has none (`hosting` § Addresses, HOST-004). Pinned in `e2e/live.spec.ts`.
 - When a title is missing from the file (`andreizimin/software-factory-andrei`, `floor` § When a title is public, FLOOR-010, FLOOR-011). Pinned in `src/board/board.test.ts`.
 - The places of the line and their order (`playback` § Places, PLAY-001). Pinned in `src/board/board.test.ts`.
-- That a click on a place's name chooses the step, and that the camera goes to a chosen step (`scene` § The camera, SCENE-035, SCENE-037). Pinned in `e2e/floor.spec.ts`.
+- That a click on a place's name, its machine or its barrier chooses the step, and that the camera goes to a chosen step (`scene` § The camera, SCENE-035, SCENE-037, SCENE-056). Pinned in `e2e/floor.spec.ts`.
+- When the viewer has moved the camera (`scene` § The camera, SCENE-058). Pinned in `e2e/floor.spec.ts`.
 - What the show of each step is and which signs it leaves out (`scene` § Shows, SCENE-050, SCENE-053), and the colors that are signals (`scene` § Crates, SCENE-013). The signal colors are pinned in `src/board/board.test.ts`; what the drawings show is unpinned.
+- That the flat floor gives the ticket or step that is chosen in it, and brings what is chosen into sight (`flat` § Choosing, FLAT-009, FLAT-012). Pinned in `e2e/flat.spec.ts`.
 - When a place is free for a show (`playback` § Places, PLAY-053). Pinned in `src/board/board.test.ts`.
 - Each project's color, that a crate can be clicked, and that the scene says when it cannot draw (`scene` § Crates, § The camera, § Staying smooth). Pinned in `e2e/floor.spec.ts`.
 

@@ -39,7 +39,13 @@ Most of the time no run is open. The floor then replays recent runs from the sam
 
 When a viewer picks a step, its machine shows for a moment what the step does: the arms weld, the rocket trembles in its steam, a stamp comes down for an approval. This is the one thing on the floor that did not happen in the factory, so it must not be taken for work on a ticket. A white spotlight marks it, it is over in under three seconds, and it plays only at a place that no crate is at or passes. It shows none of the signs that say something about a run: no lowered barrier, no lit lamp, no raised hand, no launch.
 
-A browser that cannot draw in 3D shows a small flat drawing of the machine in the step's panel instead, which moves once by the same rules.
+While the floor is shown flat, the step's panel has a small drawing of the machine instead, which moves once by the same rules.
+
+### The same floor, laid flat
+
+A viewer can switch the picture to a plain drawing: the ten places of the line as boxes joined by arrows, with each open ticket in the box where it is. It is for a question the 3D picture answers only by looking around, how the line goes and how one ticket fared on it. Choosing a ticket shows in every box how it stood there.
+
+It is the same floor at the same moment, live, in a replay and in the guided walk, and it claims nothing that the 3D picture does not. Nothing moves in it. The page opens in 3D, and a browser that cannot draw in 3D has the flat floor in its place.
 
 ### A walk for a first-time visitor
 
@@ -51,7 +57,7 @@ The page offers the walk each time it opens, because it remembers no one. The vi
 
 ### The same in words
 
-A list beside the picture names each ticket and says in a few words where it is. Choosing a ticket follows its crate and shows its steps and how long each took. The list carries everything the picture says, so the page can also be used without seeing the picture or on a device that cannot draw it.
+A list beside the picture names each ticket and says in a few words where it is. Choosing a ticket follows its crate and shows a few numbers that sum it up, such as how long it took and how often a person stepped in, and then its steps and how long each took. The list carries everything the picture says, so the page can also be used without seeing the picture. A device that cannot draw in 3D has the flat floor and the list.
 
 A second list names the steps of the line in their order. Choosing one shows its machine from close by and says in a sentence what it does, so that nobody has to steer the camera to look around.
 
@@ -89,21 +95,25 @@ flowchart LR
     FE --> P[playback]
     P --> S[scene]
     P --> B[board]
+    P --> FL[flat]
     B -->|chosen run or step| S
     S -->|chosen crate or step| B
+    B -->|chosen run or step| FL
+    FL -->|chosen ticket or step| B
 ```
 
-Five components, each a leaf design under `docs/intent/`:
+Six components, each a leaf design under `docs/intent/`:
 
 | Component | Prefix | Owns |
 |---|---|---|
 | `feed` | FEED | Fetching the public file, checking that it can be used, and what the page does when it is late, missing or in a format it does not know. |
 | `playback` | PLAY | What the floor shows at any moment: where each run is, how it gets from one step to the next, when and how past runs are replayed, and the guided walk. |
 | `scene` | SCENE | The 3D picture: the line, the machines, the crates, the light and the camera. |
+| `flat` | FLAT | The flat picture: the line as boxes and arrows, the tickets in them, and how a chosen ticket stood at each place. |
 | `board` | BOARD | The page around the picture: the list of tickets, a ticket's panel, the list of steps, a step's panel, the replay's controls, the guided walk's invitation and panel, and all wording. |
 | `hosting` | HOST | The AWS setup of the page, where the factory puts the file, and what the factory's access may do. |
 
-`playback` knows nothing of 3D. It turns runs and a moment into positions and states, which `scene` draws and `board` puts into words, so that the two cannot disagree.
+`playback` knows nothing of 3D. It turns runs and a moment into positions and states, which `scene` and `flat` draw and `board` puts into words, so that they cannot disagree.
 
 The page is written in TypeScript with Three.js for the picture, built with Vite, tested with Vitest and Playwright and deployed with SST, as the fleet's other web apps are. It is a project of the fleet and follows the factory's contract for web apps.
 
@@ -128,7 +138,7 @@ The floor is drawn live with Three.js from simple shapes made in code.
 Alternatives considered:
 
 - **Models made in a 3D program.** They could be richer, but each machine is a file to download and to keep, and a change to one needs a tool that the factory's agents do not have.
-- **A flat animated drawing.** It is lighter and simpler, but the floor is meant to be looked at with pleasure, from any side.
+- **A flat drawing as the only picture.** It is lighter and simpler, but the floor is meant to be looked at with pleasure, from any side. It stands beside the 3D picture for those who want the plain overview.
 
 ### Every page but production can show every situation
 

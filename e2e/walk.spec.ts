@@ -293,6 +293,37 @@ test('the next stop takes back a camera that the viewer has turned', async ({ pa
   expect(Math.abs((await angle()) - front)).toBeLessThan(0.01);
 });
 
+// @spec BOARD-078, FLAT-012
+test('in the flat view each stop has its box in sight, clear of the panel', async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 360, height: 640 } : { width: 1024, height: 640 });
+  await open(page);
+  await button(page, 'Flat view').press('Enter');
+  await start(page);
+  for (const [i, place] of PLACES.entries()) {
+    if (i > 0) await toNext(page);
+    await expect(heading(page)).toHaveText(PLACE_NAMES[place]);
+    const shown = await page.evaluate((name) => {
+      const b = document.querySelector(`[data-box="${name}"]`)!.getBoundingClientRect();
+      const over = [...document.querySelectorAll('header, .corner, aside')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+      return { onScreen: b.top >= 0 && b.bottom <= innerHeight, clear: over.every((r) => b.right <= r.left || b.left >= r.right || b.bottom <= r.top || b.top >= r.bottom) };
+    }, place);
+    expect(shown, place).toEqual({ onScreen: true, clear: true });
+    const { scrolls, inside } = await room(page);
+    expect({ scrolls, inside }, place).toEqual({ scrolls: false, inside: true });
+  }
+});
+
+// @spec BOARD-086
+test('how to move the picture is not said during the walk', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await open(page);
+  const hint = page.getByText('Drag to look around');
+  await page.clock.runFor(400);
+  await expect(hint).toBeVisible();
+  await start(page);
+  await expect(hint).toBeHidden();
+});
+
 // @spec SCENE-022
 test('no name stands under the buttons at the left edge', async ({ page, isMobile, send }) => {
   test.skip(isMobile, 'the sizes are its own');
@@ -366,6 +397,21 @@ test("a click on a place's name leaves the walk for that step", async ({ page, i
   await expect(page.locator('aside.step')).toBeVisible();
   await expect(panel(page)).toBeHidden();
   await expect(page.locator('aside.step')).toBeFocused();
+});
+
+// @spec BOARD-074, SCENE-035
+test('a click on a machine leaves the walk for that step', async ({ page, isMobile, send }) => {
+  test.skip(isMobile, 'once is enough');
+  send(runs);
+  await page.setViewportSize({ width: 900, height: 600 });
+  await open(page);
+  await start(page);
+  await wait(page, 2);
+  // the walk's first stop shows Intake large, with the place on the belt before it
+  const at = (await view(page)).places['intake']!;
+  await page.mouse.click(at.x, at.y - 60);
+  await expect(page.locator('aside.step').getByRole('heading')).toHaveText(PLACE_NAMES.intake);
+  await expect(panel(page)).toBeHidden();
 });
 
 // @spec BOARD-045

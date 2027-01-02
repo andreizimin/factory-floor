@@ -7,7 +7,8 @@ import { Playback, type Where } from '../playback/playback';
 import { AMBER, RED } from '../scene/look';
 import { PLACES, type Place } from '../playback/stays';
 import { Board, type Actions } from './board';
-import { entries, HOW, panelStays, PLACE_NAMES, standing, titleOf, WALK, whereabouts } from './words';
+import { Flat } from '../flat/flat';
+import { entries, headlines, HOW, nowAt, panelStays, tokensAs, PLACE_NAMES, standing, titleOf, WALK, whereabouts } from './words';
 
 const live = (runs: Run[], now: number, over: Partial<FeedView> = {}) => {
   const p = new Playback({ reducedMotion: false });
@@ -215,6 +216,50 @@ describe('the panel', () => {
   });
 });
 
+describe('the headline numbers', () => {
+  const said = (r: Run, now = ms(99)) => headlines(r, now).map((h) => `${h.number} ${h.words}`);
+  // Pins feed § What it accepts: a run's tokens, and the order of the steps.
+  // @spec BOARD-089
+  it('sum up an open run so far', () => {
+    expect(said(run(), ms(3))).toEqual(['3 min So far', '1 Iteration', '0 Times a person stepped in']);
+    expect(said(reached('gate'), ms(35))).toEqual(['35 min So far', '1 Iteration', '1 Time a person stepped in', '6 min For approvals']);
+  });
+  // @spec BOARD-089
+  it('sum up a run that has ended, whatever the moment', () => {
+    for (const now of [ms(81), ms(5000)]) expect(said(shipped('s', 80, { tokens: 21_260_000 }), now)).toEqual(['1 h 20 min Took', '1 Iteration', '2 Times a person stepped in', '12 min For approvals', '21.3M Tokens']);
+    expect(said(shipped('s', 80, { tokens: null }))).toHaveLength(4);
+    expect(said(shipped('s', 80, { tokens: 0 }))).toContain('0 Tokens');
+    expect(said(shipped('s', 80, { waits: [] }))).toEqual(['1 h 20 min Took', '1 Iteration', '0 Times a person stepped in']);
+  });
+  // @spec BOARD-089
+  it('count every kind of step-in, and the time of approvals alone', () => {
+    const waits = [wait('question', 'change-order', 1, 5), wait('approval', 'change-order', 6, 8), looked('change-order', 20, 20, true), wait('rescue', 'gate', 30, 50)];
+    expect(said(run({ step: 'build', waits }))).toEqual(['1 h 39 min So far', '1 Iteration', '4 Times a person stepped in', '2 min For approvals']);
+    expect(said(run({ step: 'build', waits: waits.slice(2, 3) }))).toContain('0 s For approvals');
+  });
+  // @spec BOARD-089
+  it('count an iteration each time the run went back, not each attempt', () => {
+    const iterations = (step: Run['step'], ...steps: Run['step'][]) => said(run({ step, steps: steps.map((s, i) => attempt(s, i, i + 1)) }))[1];
+    expect(iterations('gate', 'intake', 'change-order', 'build')).toBe('1 Iteration');
+    expect(iterations('build', 'build', 'gate')).toBe('2 Iterations');
+    expect(iterations('preview', 'build', 'gate', 'build', 'gate', 'deploy-dev', 'preview', 'change-order', 'build', 'gate', 'deploy-dev')).toBe('3 Iterations');
+    expect(iterations('gate', 'build', 'gate')).toBe('1 Iteration');
+  });
+  // Pins playback § The past of a run: the present stay and its state.
+  // @spec BOARD-090
+  it('say where an open run is, and that it waits', () => {
+    expect(nowAt(reached('build'))).toBe('Build');
+    expect(nowAt(reached('preview', { status: 'waiting-approval' }))).toBe(`${PLACE_NAMES['behavior-barrier']}, waiting for Andrei`);
+    expect(nowAt(reached('change-order', { status: 'waiting-answer' }))).toBe('Change order, waiting for Andrei');
+    expect(nowAt(reached('gate', { status: 'stopped' }))).toBe('Gate, stopped');
+    for (const outcome of ['shipped', 'rejected', 'abandoned', 'reverted'] as const) expect(nowAt(ended(outcome))).toBeNull();
+  });
+  // @spec BOARD-091
+  it.each([[0, '0'], [999, '999'], [1000, '1K'], [1499, '1K'], [1500, '2K'], [999_499, '999K'], [999_500, '1.0M'], [21_260_000, '21.3M'], [1_200_000_000, '1200.0M']])('%i tokens are %s', (n, words) => {
+    expect(tokensAs(n)).toBe(words);
+  });
+});
+
 describe('how things stand', () => {
   const zone = { zone: 'UTC' };
   const say = (runs: Run[], over: Partial<FeedView> = {}, act: (p: Playback) => void = () => {}, now = ms(45)) => {
@@ -266,13 +311,18 @@ describe('the board', () => {
   let root: HTMLElement;
   let actions: { [K in keyof Actions]: ReturnType<typeof vi.fn> };
   let board: Board;
+  let flat: Flat;
+  let laidFlat: ReturnType<typeof vi.fn<(on: boolean) => void>>;
   /** Whether the screen has no room for the list of steps beside a panel. */
   let small = false;
   const make = (madeUpDay = false, stage: string | null = null) => {
     document.body.innerHTML = '<div id="page"></div>';
     root = document.querySelector('#page')!;
     actions = { choose: vi.fn(), pause: vi.fn(), resume: vi.fn(), seek: vi.fn(), speed: vi.fn(), seekRun: vi.fn(), madeUpDay: vi.fn(), startWalk: vi.fn(), pauseWalk: vi.fn(), resumeWalk: vi.fn(), leaveWalk: vi.fn() };
-    board = new Board(root, { actions: actions as unknown as Actions, madeUpDay, stage, small: () => small, color: () => 'rgb(1, 2, 3)' });
+    laidFlat = vi.fn();
+    flat = new Flat({ color: () => 'red', chooseRun: (id) => board.chooseRun(id), chooseStep: (p) => board.chooseStep(p), scroller: root, free: () => board.free });
+    root.scrollBy = vi.fn();
+    board = new Board(root, { actions: actions as unknown as Actions, madeUpDay, stage, small: () => small, color: () => 'rgb(1, 2, 3)', flat: flat.element, laidFlat });
   };
   beforeEach(() => {
     small = false;
@@ -302,6 +352,29 @@ describe('the board', () => {
     expect(root.textContent).toContain('Last word from the factory');
     for (const text of ['T-1', 'First', 'Gate']) expect(entry('a').textContent).toContain(text);
     expect(entry('a').outerHTML).toContain('rgb(1, 2, 3)');
+  });
+  const numbers = () => [...panel()!.querySelectorAll('.numbers p')].map((p) => p.textContent);
+  // @spec BOARD-089, BOARD-090
+  it('opens a ticket with its headline numbers, above its steps', () => {
+    show([reached('gate', { id: 'a' })], ms(35));
+    entry('a').click();
+    expect(numbers()).toEqual(['35 min So far', '1 Iteration', '1 Time a person stepped in', '6 min For approvals']);
+    expect(panel()!.textContent).toContain('Now: Gate');
+    const order = (q: string) => [...panel()!.querySelectorAll('*')].indexOf(panel()!.querySelector(q)!);
+    expect(order('.at')).toBeLessThan(order('.numbers'));
+    expect(order('.numbers')).toBeLessThan(order('ol'));
+    show([reached('gate', { id: 'a' })], ms(36));
+    expect(numbers()[0]).toBe('36 min So far');
+    const f = live([reached('gate', { id: 'a' })], ms(60), { state: 'unreachable', knownUntil: ms(40) });
+    board.show(f.f, f.floor, ms(60));
+    expect(numbers()[0]).toBe('40 min So far');
+  });
+  // @spec BOARD-089
+  it('gives the numbers of the whole record in a replay', () => {
+    show([shipped('s', 80, { tokens: 640_000 })], ms(95), (p) => p.choose('replay', ms(95)));
+    entry('s').click();
+    expect(numbers()).toEqual(['1 h 20 min Took', '1 Iteration', '2 Times a person stepped in', '12 min For approvals', '640K Tokens']);
+    expect(panel()!.querySelector('.at')).toBeNull();
   });
   const replay = () => button(/^Replay$/)!;
   /** What the page shows and what a screen reader hears of the button. */
@@ -335,6 +408,37 @@ describe('the board', () => {
       const p = show(runs, ms(95), (p) => p.choose('replay', ms(95)));
       expect(offered().unavailable).toBe(p.floor(ms(95)).mode === 'live');
     }
+  });
+  // @spec BOARD-086
+  it('says how the picture is moved until the viewer has done it, and makes way for whatever is open', () => {
+    const hint = () => [...root.querySelectorAll<HTMLElement>('p')].filter((e) => visible(e) && e.textContent === 'Drag to look around');
+    const there = (runs = several) => (show(runs), hint().length === 1);
+    make(true);
+    expect(there([])).toBe(true);
+    expect(there()).toBe(true);
+    expect(hint()[0]!.getAttribute('aria-hidden')).toBe('true');
+    for (const what of [/^How it works$/, /^Steps$/]) {
+      button(what)!.click();
+      expect(there()).toBe(false);
+      escape();
+      expect(there()).toBe(true);
+    }
+    for (const choose of [() => board.chooseStep('gate'), () => board.chooseRun('a')]) {
+      choose();
+      expect(there()).toBe(false);
+      escape();
+      expect(there()).toBe(true);
+    }
+    board.cameraMoved();
+    expect(there()).toBe(false);
+    button(/^Busy day$/)!.click();
+    expect(there()).toBe(false);
+  });
+  // @spec BOARD-086
+  it('does not say how the picture is moved where there is none', () => {
+    board.cannotDraw();
+    show(several);
+    expect([...root.querySelectorAll('p')].filter((e) => visible(e) && e.textContent === 'Drag to look around')).toEqual([]);
   });
   // @spec BOARD-002
   it('has controls for a replay, and only then', () => {
@@ -471,6 +575,54 @@ describe('the board', () => {
       }
     }
   });
+  const heard = () => root.querySelector('[aria-live]')!.textContent;
+  const listItem = (place: Place) => root.querySelector<HTMLElement>(`button[data-step="${place}"]`)!;
+  const stepWords = (place: Place) => `${PLACE_NAMES[place]}. ${HOW[place]}`;
+  // @spec BOARD-084
+  it('tells a screen reader of a newly chosen step while the focus stays where it is', () => {
+    const p = show([...several, shipped('s', 90)]);
+    for (const mode of ['live', 'replay'] as const) {
+      p.choose(mode, ms(95));
+      board.show(live([...several, shipped('s', 90)], ms(95)).f, p.floor(ms(95)), ms(95));
+      button(/^Steps$/)!.click();
+      listItem('gate').focus();
+      listItem('gate').click();
+      expect([mode, heard()]).toEqual([mode, stepWords('gate')]);
+      board.chooseStep('build');
+      expect(heard()).toBe(stepWords('build'));
+      // Choosing it once more is not news, also when something else was told in between.
+      root.querySelector('[aria-live]')!.textContent = 'News.';
+      listItem('build').click();
+      expect(heard()).toBe('News.');
+      escape();
+      expect(heard()).toBe('News.');
+      board.chooseStep('build');
+      expect(heard()).toBe(stepWords('build'));
+      escape();
+      expect(heard()).toBe('');
+      board.chooseStep('build');
+      expect(heard()).toBe(stepWords('build'));
+      board.chooseRun('a');
+      expect(heard()).toBe('');
+      board.chooseRun('a');
+      button(/^Steps$/)!.click();
+    }
+  });
+  // @spec BOARD-084
+  it('leaves the telling to the panel where the focus moves there', () => {
+    small = true;
+    show(several);
+    button(/^Steps$/)!.click();
+    listItem('gate').focus();
+    listItem('gate').click();
+    expect(panel()!.contains(document.activeElement)).toBe(true);
+    expect(heard()).toBe('');
+    escape();
+    // From the scene, the focus stays where it was.
+    (document.activeElement as HTMLElement).blur();
+    board.chooseStep('gate');
+    expect(heard()).toBe(stepWords('gate'));
+  });
   // @spec BOARD-064
   it('hides the list when the screen becomes small under something chosen', () => {
     for (const [choose, left] of [[() => {}, 10], [() => step('gate').click(), 0], [() => entry('a').click(), 0], [() => button(/^How it works$/)!.click(), 0]] as const) {
@@ -596,9 +748,67 @@ describe('the board', () => {
   it('stands in for the picture', () => {
     show(several);
     board.cannotDraw();
-    expect(root.textContent).toContain('This browser cannot draw the floor. The list has the same information.');
+    expect(root.textContent).toContain('This browser cannot draw the floor. Here it is flat, with the same information.');
     entry('a').click();
     expect(panel()).toBeDefined();
+  });
+  describe('laid flat', () => {
+    const flatButton = () => button(/^flat view$/i);
+    const shown = () => [root.classList.contains('flat'), !flat.element.hidden];
+    // @spec BOARD-087
+    it('is the viewer\'s choice, over and back, and keeps what is chosen', () => {
+      show(several);
+      expect([shown(), flatButton()!.getAttribute('aria-pressed')]).toEqual([[false, false], 'false']);
+      entry('a').click();
+      flatButton()!.click();
+      expect([shown(), flatButton()!.getAttribute('aria-pressed'), board.flat, board.chosen, !!panel()]).toEqual([[true, true], 'true', true, 'a', true]);
+      flatButton()!.click();
+      expect([shown(), board.flat, board.chosen]).toEqual([[false, false], false, 'a']);
+      expect(laidFlat.mock.calls).toEqual([[true], [false]]);
+      for (const a of Object.values(actions)) expect(a).not.toHaveBeenCalled();
+      // It stands between the line that says how things stand and the tickets.
+      const order = [root.querySelector('.standing')!, flat.element, root.querySelector('.list')!];
+      for (const [i, e] of order.slice(1).entries()) expect(order[i]!.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+    // @spec BOARD-034
+    it('takes the place of the picture that cannot be drawn, without the button, whatever was shown before', () => {
+      for (const before of [false, true]) {
+        show(several);
+        if (before) flatButton()!.click();
+        board.cannotDraw();
+        expect([shown(), root.querySelector<HTMLElement>('.corner .plain[aria-pressed]')!.hidden]).toEqual([[true, true], true]);
+        make();
+      }
+    });
+    // @spec BOARD-068
+    it('has the drawing at rest when it appears while a step is chosen', () => {
+      show(several);
+      board.chooseStep('build');
+      expect(stepPanel()!.querySelector('svg')).toBeNull();
+      flatButton()!.click();
+      expect(stepPanel()!.querySelector('svg')!.classList.contains('acts')).toBe(false);
+      board.chooseStep('intake');
+      expect(stepPanel()!.querySelector('svg')!.classList.contains('acts')).toBe(true);
+      flatButton()!.click();
+      expect(stepPanel()!.querySelector('svg')).toBeNull();
+    });
+    // @spec FLAT-009
+    it('chooses the ticket or the step that is pressed in it, like the lists, and marks it', () => {
+      const f = show(several);
+      const look = () => flat.show(f.floor(ms(95)), several, { run: board.chosen, step: board.step, choice: board.choice });
+      flatButton()!.click();
+      look();
+      const ticket = flat.element.querySelector<HTMLButtonElement>('[data-ticket="a"]')!;
+      ticket.click();
+      look();
+      expect([board.chosen, !!panel(), ticket.getAttribute('aria-pressed'), entry('a').getAttribute('aria-pressed')]).toEqual(['a', true, 'true', 'true']);
+      ticket.click();
+      expect(board.chosen).toBeNull();
+      const gate = flat.element.querySelector<HTMLElement>('[data-box="gate"]')!;
+      gate.querySelector<HTMLButtonElement>('.step-name')!.click();
+      look();
+      expect([board.step, gate.classList.contains('chosen'), flat.element.querySelectorAll('.box.chosen').length]).toEqual(['gate', true, 1]);
+    });
   });
   const drawing = () => stepPanel()?.querySelector('svg') ?? null;
   const acts = () => drawing()!.classList.contains('acts');
@@ -835,10 +1045,12 @@ describe('the board', () => {
       p.choose('replay', time);
       draw();
       button(/^Start the walk$/)!.click();
-      expect([...root.querySelectorAll('button')].filter(visible).map((b) => b.textContent)).toEqual(['Pause', 'Leave the walk']);
+      // What the flat floor has to press is what the scene would have.
+      const besides = (e: Element) => visible(e) && !flat.element.contains(e);
+      expect([...root.querySelectorAll('button')].filter(besides).map((b) => b.textContent)).toEqual(['Pause', 'Leave the walk']);
       expect([...root.querySelectorAll('header p, input, .list')].filter(visible)).toEqual([]);
       expect(visible(root.querySelector('h1'))).toBe(true);
-      expect([...root.querySelectorAll('footer p:not(.standing), .standing > *')].filter(visible).map((e) => e.textContent)).toEqual(['Guided walk. This is how ZZF-1 went through the factory.', 'This browser cannot draw the floor. The list has the same information.', 'Everything shown is made up.']);
+      expect([...root.querySelectorAll('footer p:not(.standing), .standing > *')].filter(besides).map((e) => e.textContent)).toEqual(['Guided walk. This is how ZZF-1 went through the factory.', 'This browser cannot draw the floor. Here it is flat, with the same information.', 'Everything shown is made up.']);
       button(/^Leave the walk$/)!.click();
       for (const name of [/^How it works$/, /^Busy day$/, /^Steps$/, /^Guided walk$/, /^Live$/, /^Replay$/, /^Pause$/]) expect(button(name)).toBeDefined();
       expect([...root.querySelectorAll('header .title p, input, .list')].every(visible)).toBe(true);
@@ -898,7 +1110,7 @@ describe('the board', () => {
       expect(actions.leaveWalk).toHaveBeenCalledTimes(1);
       expect([panel(), visible(root.querySelector('.list'))]).toEqual([undefined, true]);
     });
-    // @spec BOARD-074, BOARD-076
+    // @spec BOARD-074, BOARD-076, BOARD-084
     it('is left for what is clicked in the scene', () => {
       page([one, reached('build', { id: 'b' })]);
       button(/^Start the walk$/)!.click();
@@ -910,6 +1122,7 @@ describe('the board', () => {
       board.chooseStep('gate');
       expect([p.floor(time).walk, board.chosen, board.step]).toEqual([null, null, 'gate']);
       expect(document.activeElement).toBe(panel());
+      expect(spoken()).not.toContain(HOW.gate);
       // a replay behind the walk goes to the chosen run
       escape();
       p.choose('replay', time);

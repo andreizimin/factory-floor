@@ -4,7 +4,7 @@ import type { Run } from '../feed/format';
 import { canReplay, canWalk, isFree, type Floor, type Speed, type Walk } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
 import { drawingOf } from './drawings';
-import { approvedAs, approvedHere, DECIDES, entries, happened, HOW, panelStays, PLACE_NAMES, standing, titleOf, WALK, walked, type Entry } from './words';
+import { approvedAs, approvedHere, DECIDES, entries, happened, headlines, HOW, nowAt, panelStays, PLACE_NAMES, standing, titleOf, WALK, walked, type Entry, type Headline } from './words';
 
 export interface Actions {
   choose(mode: 'live' | 'replay'): void;
@@ -63,7 +63,7 @@ export class Board {
   private readonly noReplay = el('p', { id: 'no-replay', class: 'no-replay', hidden: true, text: 'Nothing to replay yet' });
   private readonly standing = el('span');
   private readonly toLive = el('button', { text: 'Go to live', class: 'link', hidden: true, click: () => this.actions.choose('live') });
-  private readonly noPicture = el('p', { class: 'no-picture', hidden: true, text: 'This browser cannot draw the floor. The list has the same information.' });
+  private readonly noPicture = el('p', { class: 'no-picture', hidden: true, text: 'This browser cannot draw the floor. Here it is flat, with the same information.' });
   private readonly list = el('div', { class: 'list', role: 'group', 'aria-label': 'Tickets' });
   private readonly play = el('button', { text: 'Pause', click: () => (this.last?.floor.replay?.paused ? this.actions.resume() : this.actions.pause()) });
   private readonly bar = el('input', { type: 'range', min: '0', step: '1', 'aria-label': 'Moment of the replay' });
@@ -78,12 +78,13 @@ export class Board {
     ...PLACES.map((p) => el('div', { 'data-how': p }, el('h3', { text: PLACE_NAMES[p] }), this.decides.get(p)!, el('p', { text: HOW[p] }))));
   private readonly howButton = el('button', { text: 'How it works', class: 'plain', click: () => this.openHow() });
   private readonly stepItems = PLACES.map((p) => el('button', { text: PLACE_NAMES[p], 'data-step': p, click: () => this.chooseStep(p) }));
-  private readonly steps = el('nav', { id: 'steps', class: 'steps', hidden: true, 'aria-label': 'Steps' }, el('ol', {}, ...this.stepItems.map((b) => el('li', {}, b))));
+  private readonly goesOn = el('span', { class: 'goes-on', hidden: true, 'aria-hidden': 'true' });
+  private readonly steps = el('nav', { id: 'steps', class: 'steps', hidden: true, 'aria-label': 'Steps' }, el('ol', {}, ...this.stepItems.map((b) => el('li', {}, b))), this.goesOn);
   private readonly stepsButton = el('button', { text: 'Steps', class: 'plain steps-button', 'aria-expanded': 'false', 'aria-controls': 'steps', click: () => (this.steps.hidden ? this.showSteps() : this.hideSteps()) });
   private readonly stepName = el('h2', { id: 'step-name' });
   private readonly stepText = el('p');
   private readonly stepPanel = el('aside', { class: 'sheet step', hidden: true, tabindex: '-1', 'aria-labelledby': 'step-name' }, el('button', { class: 'close', text: '×', 'aria-label': 'Close the step', click: () => this.letGo() }), this.stepName, this.stepText);
-  /** The chosen step's machine, while the scene cannot draw it; `since` is when it was first seen going. */
+  /** The chosen step's machine, while the flat floor is shown; `since` is when it was first seen going. */
   private drawing: { element: SVGElement; goes: boolean; since: number | null } | null = null;
   private readonly sentence = el('p', { text: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval." });
   private readonly invitation = el('div', { class: 'invitation', hidden: true },
@@ -101,7 +102,13 @@ export class Board {
   } });
   private readonly walkWords = el('div');
   private readonly walkPanel = el('aside', { class: 'sheet walk', hidden: true, 'aria-label': 'Guided walk' }, this.walkWords, el('div', { class: 'keys' }, this.walkPlay, el('button', { text: 'Leave the walk', class: 'plain', click: () => this.actions.leaveWalk() })));
-  private readonly corner = el('div', { class: 'corner' }, this.stepsButton, this.walkButton);
+  /** The flat floor is shown in the scene's place, by the viewer's choice or because the scene cannot draw. */
+  private isFlat = false;
+  private readonly flatButton = el('button', { text: 'Flat view', class: 'plain', 'aria-pressed': 'false', click: () => this.lay(!this.isFlat) });
+  private readonly corner = el('div', { class: 'corner' }, this.stepsButton, this.flatButton, this.walkButton);
+  /** How the picture is moved, on a tall screen, until the viewer has done it. */
+  private readonly hint = el('p', { class: 'hint', 'aria-hidden': 'true', text: 'Drag to look around' });
+  private hints = true;
   /** What the guided walk leaves out besides what has its own reason to be there. */
   private readonly besides: HTMLElement[] = [];
   /** The stop the walk's panel shows; null while no walk is on. */
@@ -113,8 +120,10 @@ export class Board {
   private readonly footer = el('footer');
   private readonly actions: Actions;
   private shownRun = '';
+  /** What a screen reader was last told of a chosen step; gone when the step is let go, so that it is heard again when it is chosen again. */
+  private toldStep = '';
 
-  constructor(private readonly root: HTMLElement, private readonly o: { actions: Actions; madeUpDay: boolean; stage: string | null; small: () => boolean; color: (project: string) => string }) {
+  constructor(private readonly root: HTMLElement, private readonly o: { actions: Actions; madeUpDay: boolean; stage: string | null; small: () => boolean; color: (project: string) => string; flat: HTMLElement; laidFlat: (on: boolean) => void }) {
     this.actions = o.actions;
     this.bar.addEventListener('input', () => this.actions.seek(Number(this.bar.value)));
     const buttons = el('div', { class: 'buttons' }, this.howButton);
@@ -134,13 +143,14 @@ export class Board {
     }
     this.offerReplay([], 'waiting');
     this.reshaped();
+    this.steps.addEventListener('scroll', () => this.measured());
     buttons.append(el('div', {}, el('div', { class: 'choice', role: 'group', 'aria-label': 'What the floor shows' }, this.live, this.replay), this.noReplay));
-    this.footer.append(this.list, this.controls);
+    this.footer.append(o.flat, this.list, this.controls);
     const name = el('div', { class: 'name' }, el('h1', { text: 'Factory floor' }));
     if (o.stage) name.append(el('span', { text: o.stage, 'data-stage': '' }));
     root.append(
       el('header', {}, el('div', { class: 'title' }, name, this.sentence, this.invitation), buttons),
-      this.corner, this.steps, this.how, this.panel, this.stepPanel, this.walkPanel, this.footer, this.spoken,
+      this.hint, this.corner, this.steps, this.how, this.panel, this.stepPanel, this.walkPanel, this.footer, this.spoken,
     );
     this.besides.push(this.sentence, buttons, this.list, this.corner);
     document.addEventListener('keydown', (e) => {
@@ -158,9 +168,17 @@ export class Board {
     const open = [this.panel, this.stepPanel, this.walkPanel].find((p) => !p.hidden);
     return open?.getBoundingClientRect() ?? null;
   }
-  /** Where the buttons stand that lie over the picture; empty while they are left out. */
-  get overPicture(): DOMRect {
-    return this.corner.getBoundingClientRect();
+  /** What of the screen nothing stands over while the page scrolls. */
+  // @spec FLAT-012, BOARD-088
+  get free(): { top: number; bottom: number } {
+    const header = this.root.querySelector('header')!.getBoundingClientRect().bottom;
+    const panel = this.openPanel;
+    const over = panel && !(innerWidth > innerHeight && !this.o.small());
+    return { top: this.corner.hidden ? header : Math.max(header, this.corner.getBoundingClientRect().bottom), bottom: over ? panel.top : innerHeight };
+  }
+  /** Where the buttons and the hint stand that lie over the picture; empty while they are left out. */
+  get overPicture(): DOMRect[] {
+    return [this.corner, this.hint].map((e) => e.getBoundingClientRect());
   }
   /** How far an open panel that stands on the footer reaches above it. */
   // @spec SCENE-025, SCENE-038
@@ -200,8 +218,20 @@ export class Board {
     this.showPanel();
     this.restDrawing(floor, now);
     this.showWalk(floor.walk, canWalk(feed.runs));
+    this.showHint();
     // @spec BOARD-008
     for (const [place, mark] of this.decides) mark.hidden = !floor.people.includes(place);
+  }
+
+  // @spec BOARD-086
+  private showHint(): void {
+    const open = this.last!.floor.walk || this.run || this.place || !this.steps.hidden || !this.how.hidden;
+    this.hint.hidden = !this.hints || !!open || this.isFlat;
+  }
+  /** The viewer has moved the picture, so they know how. */
+  cameraMoved(): void {
+    this.hints = false;
+    this.hint.hidden = true;
   }
 
   // @spec BOARD-070, BOARD-071, BOARD-072, BOARD-076
@@ -213,6 +243,7 @@ export class Board {
     this.invitation.hidden = !!walk || !can || !this.invites;
     this.root.classList.toggle('invites', !this.invitation.hidden);
     this.walkPanel.hidden = !walk;
+    this.besidePanel();
     if (walk) {
       this.showStop(walk);
       if (!was) this.walkPlay.focus();
@@ -356,11 +387,13 @@ export class Board {
     else this.choose(id, null);
     if (this.last?.floor.mode === 'replay') this.actions.seekRun(id);
   }
-  // @spec BOARD-004, BOARD-061, BOARD-062
+  // @spec BOARD-004, BOARD-061, BOARD-062, BOARD-084
   chooseStep(place: Place): void {
+    const again = place === this.place;
     this.closeHow();
     if (this.last?.floor.walk) this.leaveWalkFor(null, place);
     else this.choose(null, place);
+    if (!again) this.tellStep(place);
   }
   private choose(run: string | null, place: Place | null): void {
     [this.run, this.place] = [run, place];
@@ -368,6 +401,13 @@ export class Board {
     this.refresh();
     this.draw(true);
     this.makeWay();
+    if (!place && this.toldStep && this.spoken.textContent === this.toldStep) say(this.spoken, '');
+  }
+  /** Where the focus moves to the step's panel, a screen reader reads that by itself. */
+  private tellStep(place: Place): void {
+    if (this.stepPanel.contains(document.activeElement)) return;
+    this.toldStep = `${PLACE_NAMES[place]}. ${HOW[place]}`;
+    say(this.spoken, this.toldStep);
   }
   // @spec BOARD-021, BOARD-022, BOARD-063, BOARD-066
   private letGo(): void {
@@ -406,12 +446,12 @@ export class Board {
     say(this.stepText, this.place ? HOW[this.place] : '');
     this.putStepsFirst();
   }
-  /** Puts the chosen step's drawing into its panel while there is no picture, and sets it going if it was just chosen and nothing is at its place. */
+  /** Puts the chosen step's drawing into its panel while the flat floor is shown, and sets it going if it was just chosen and nothing is at its place. */
   // @spec BOARD-068
   private draw(chosen: boolean): void {
     this.drawing?.element.remove();
     this.drawing = null;
-    if (!this.place || !this.root.classList.contains('no-3d')) return;
+    if (!this.place || !this.isFlat) return;
     const goes = chosen && !!this.last && isFree(this.place, this.last.floor);
     const element = drawingOf(this.place);
     element.classList.toggle('acts', goes);
@@ -431,12 +471,20 @@ export class Board {
   private putStepsFirst(): void {
     this.root.classList.toggle('steps-first', !this.steps.hidden || !!this.place);
     this.root.classList.toggle('steps-open', !this.steps.hidden);
+    this.besidePanel();
   }
   // @spec BOARD-060
   private showSteps(): void {
     this.steps.hidden = false;
     this.stepsButton.setAttribute('aria-expanded', 'true');
     this.putStepsFirst();
+    this.measured();
+  }
+  /** To be called when the list of steps may have got another size. */
+  // @spec BOARD-082
+  measured(): void {
+    const s = this.steps;
+    this.goesOn.hidden = s.scrollHeight - s.clientHeight - s.scrollTop < 8;
   }
   // @spec BOARD-066
   private hideSteps(): void {
@@ -468,44 +516,77 @@ export class Board {
     else if (!this.steps.hidden) this.hideSteps();
   }
 
-  // @spec BOARD-023, BOARD-024
+  // @spec BOARD-023, BOARD-024, BOARD-089, BOARD-090
   private showPanel(): void {
     const run = this.last?.feed.runs.find((r) => r.id === this.run);
     if (this.panel.hidden !== !run) this.panel.hidden = !run;
     this.root.classList.toggle('has-panel', !!run);
+    this.besidePanel();
     if (!run) {
       this.shownRun = '';
       return;
     }
     const stays = panelStays(run, this.last!.floor.until);
-    const now = JSON.stringify([run.id, run.title, stays]);
+    const numbers = headlines(run, this.last!.floor.until);
+    const now = JSON.stringify([run.id, run.title, numbers, stays]);
     if (now === this.shownRun) return;
     this.shownRun = now;
-    this.details.replaceChildren(...this.describe(run, stays));
+    this.details.replaceChildren(...this.describe(run, numbers, stays));
   }
-  private describe(run: Run, stays: ReturnType<typeof panelStays>): Node[] {
+  private describe(run: Run, numbers: Headline[], stays: ReturnType<typeof panelStays>): Node[] {
+    const at = nowAt(run);
     return [
       el('h2', { text: titleOf(run) }),
       el('p', { text: `${run.ticket}, ${run.project}, ${run.size}` }),
       ...(run.mustStop ? [el('p', { class: 'must-stop', text: 'This change touches something sensitive, so Andrei is asked to review it in full.' })] : []),
+      ...(at ? [el('p', { class: 'at', text: `Now: ${at}` })] : []),
+      // One paragraph each, so that a number is read out together with its words.
+      el('div', { class: 'numbers' }, ...numbers.map((n) => el('p', {}, el('strong', { text: n.number }), document.createTextNode(' '), el('span', { text: n.words })))),
       el('ol', {}, ...stays.map((s) => el('li', s.present ? { class: 'now' } : {}, el('span', { text: s.place }), el('span', { text: s.ended }), el('span', { text: s.took ?? '' })))),
     ];
   }
 
   private openHow(): void {
     this.how.hidden = false;
+    this.besidePanel();
     this.how.querySelector<HTMLElement>('button')!.focus();
     this.makeWay();
   }
   private closeHow(): void {
     const inside = this.how.contains(document.activeElement);
     this.how.hidden = true;
+    this.besidePanel();
     if (inside) this.howButton.focus();
+  }
+  get flat(): boolean {
+    return this.isFlat;
+  }
+  /** Shows the flat floor or the scene. */
+  // @spec BOARD-087
+  private lay(flat: boolean): void {
+    if (this.isFlat === flat) return;
+    this.isFlat = flat;
+    press(this.flatButton, flat);
+    this.root.classList.toggle('flat', flat);
+    this.o.flat.hidden = !flat;
+    this.root.scrollTop = 0;
+    this.draw(false);
+    if (this.last) this.showHint();
+    else this.hint.hidden = flat;
+    this.measured();
+    this.o.laidFlat(flat);
+  }
+  /** On a wide screen the page that scrolls leaves the width of an open panel free; the styles say how. */
+  // @spec BOARD-088
+  private besidePanel(): void {
+    this.root.classList.toggle('beside', [this.panel, this.stepPanel, this.walkPanel, this.how].some((p) => !p.hidden));
   }
   // @spec BOARD-034
   cannotDraw(): void {
     this.noPicture.hidden = false;
-    this.root.classList.add('no-3d');
-    this.draw(false);
+    const focused = document.activeElement === this.flatButton;
+    this.flatButton.hidden = true;
+    if (focused) this.stepsButton.focus();
+    this.lay(true);
   }
 }

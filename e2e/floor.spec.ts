@@ -250,6 +250,82 @@ test('the camera starts with the whole line, or on a tall screen with the crate 
   else expect(inside(v.crates['b']!)).toBe(true);
 });
 
+const hint = (page: Page) => page.getByText('Drag to look around');
+const upright = [[360, 550], [390, 664], [768, 1024]] as const;
+/** The names shown on the picture, with where they are. */
+const shownNames = (page: Page): Promise<Record<string, Box>> => page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('[data-name]')].filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => [e.dataset['name'], e.getBoundingClientRect().toJSON() as DOMRect])));
+const apartFrom = (a: Box, b: Box) => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
+
+// Pins board § The page and scene § The camera against each other.
+// @spec SCENE-030, SCENE-022, BOARD-086
+test('without a crate a tall screen opens where the line begins, and says how to move it', async ({ page, factory }) => {
+  await jump(page);
+  for (const [width, height] of upright) {
+    await page.setViewportSize({ width, height });
+    factory.send([]);
+    await page.goto('/');
+    await expect(hint(page)).toBeVisible();
+    await expect(page.getByText('No runs yet.')).toBeVisible();
+    await settled(page);
+    const free = await freePart(page);
+    const { start } = await view(page);
+    expectInside(`the belt's beginning at ${width}`, { left: start.belt.x, right: start.belt.x, top: start.belt.y, bottom: start.belt.y }, free);
+    const names = await shownNames(page);
+    expect(Object.keys(names)).toEqual(expect.arrayContaining(['intake', ...(width >= 375 ? ['check-and-record'] : [])]));
+    const [told, steps] = await Promise.all([hint(page), stepsButton(page)].map((e) => e.evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect)));
+    expect([width, apartFrom(start.machine, steps!)]).toEqual([width, true]);
+    expectInside('the hint', told!, free);
+    expect([width, ...Object.entries({ ...names, steps: steps! }).filter(([, b]) => !apartFrom(told!, b)).map(([name]) => name)]).toEqual([width]);
+  }
+  // the first crate to come takes the camera along
+  factory.send([reached('preview', { id: 'first' })]);
+  await expect.poll(async () => 'first' in (await view(page)).crates, { timeout: 30_000 }).toBe(true);
+  await settled(page);
+  const { x, y } = (await view(page)).crates['first']!;
+  expectInside('the first crate', { left: x, right: x, top: y, bottom: y }, await freePart(page));
+  await expect(hint(page)).toBeVisible();
+});
+
+// @spec BOARD-086, SCENE-058
+test('a drag takes the hint away for good; a tap, a choice and a wide screen do not bring it back', async ({ page, isMobile }) => {
+  await jump(page);
+  if (!isMobile) {
+    await open(page);
+    await expect(hint(page)).toBeHidden();
+  }
+  await page.setViewportSize({ width: 390, height: 664 });
+  await open(page);
+  await expect(hint(page)).toBeVisible();
+  await settled(page);
+  // a tap on the hint is a tap on the picture beneath it
+  const told = (await hint(page).boundingBox())!;
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.tagName, [told.x + told.width / 2, told.y + told.height / 2])).toBe('CANVAS');
+  const { x, y } = (await view(page)).crates['b']!;
+  await page.mouse.click(x, y);
+  await expect(page.locator('aside:visible')).toBeVisible();
+  await expect(hint(page)).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(hint(page)).toBeVisible();
+  await pick(page, 'gate');
+  await expect(hint(page)).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(hint(page)).toBeVisible();
+  await page.mouse.move(told.x + 20, told.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(told.x + 120, told.y + 5, { steps: 5 });
+  await page.mouse.up();
+  await expect(hint(page)).toBeHidden();
+  await pick(page, 'gate');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Busy day' }).click();
+  await settled(page);
+  await expect(hint(page)).toBeHidden();
+  await page.reload();
+  await expect(hint(page)).toBeVisible();
+  await page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+  await expect(hint(page)).toBeHidden();
+});
+
 // Pins board § Choosing a run and scene § The camera against each other.
 // @spec SCENE-032, SCENE-033, SCENE-034, SCENE-035, BOARD-020
 test('a click chooses, a drag does not, and the camera follows and returns', async ({ page }) => {
@@ -320,6 +396,106 @@ test("a click on a place's name chooses that step", async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'How it works' })).toBeHidden();
   await settled(page);
   await expectShown(page, place);
+});
+
+/** A point of the picture where a place's machine stands. The place itself is on the belt before it, so the machine is a little higher on the screen. */
+const onMachine = async (page: Page, place: Place) => {
+  const { places } = await view(page);
+  const between = Math.abs(places['change-order']!.x - places['intake']!.x);
+  return { x: places[place]!.x, y: places[place]!.y - between * 0.45 };
+};
+const pointer = (page: Page) => page.locator('canvas').first().evaluate((c) => getComputedStyle(c).cursor);
+
+// @spec SCENE-035, SCENE-056, SCENE-057, BOARD-004
+test('a click on a machine does the same as one on its name, and one on a crate there chooses the ticket', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone has no mouse');
+  await page.clock.install();
+  await open(page);
+  await settled(page);
+  await stopClock(page);
+  const { x, y } = await onMachine(page, 'build');
+  await page.mouse.move(x, y);
+  expect(await pointer(page)).toBe('pointer');
+  await page.mouse.click(x, y);
+  await expect(stepPanel(page)).toContainText(HOW.build);
+  expect(await showAfter(page, 100)).toBe('build');
+  const byMachine = await stepPanel(page).innerText();
+  await page.keyboard.press('Escape');
+  await expect(stepPanel(page)).toBeHidden();
+  await arrive(page);
+  await page.locator('[data-place="build"]').dispatchEvent('click');
+  await expect(stepPanel(page)).toBeVisible();
+  expect(await stepPanel(page).innerText()).toBe(byMachine);
+  expect(await showAfter(page, 100)).toBe('build');
+  await page.keyboard.press('Escape');
+  await arrive(page);
+  const crate = (await view(page)).crates['a']!;
+  await page.mouse.move(crate.x, crate.y);
+  expect(await pointer(page)).toBe('pointer');
+  await page.mouse.click(crate.x, crate.y);
+  await expect(page.locator('aside:visible')).toContainText('APP-1');
+  await expect(stepPanel(page)).toBeHidden();
+});
+
+// @spec SCENE-035, SCENE-057
+test('a drag that begins on a machine, the right button and a click beside the line choose nothing', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone has no mouse');
+  await open(page);
+  await settled(page);
+  const { x, y } = await onMachine(page, 'build');
+  await page.mouse.click(x, y, { button: 'right' });
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  const beside = { x: 5, y: page.viewportSize()!.height / 2 };
+  await page.mouse.move(beside.x, beside.y);
+  expect(await pointer(page)).toBe('grab');
+  await page.mouse.click(beside.x, beside.y);
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y, { steps: 4 });
+  await page.mouse.move(x, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  // the same point without all that is a click
+  await settled(page);
+  const again = await onMachine(page, 'build');
+  await page.mouse.click(again.x, again.y);
+  await expect(stepPanel(page)).toContainText(HOW.build);
+});
+
+// @spec SCENE-035, SCENE-056, BOARD-004
+test('a tap on a machine chooses its step, one on a crate its ticket, and a second finger chooses nothing', async ({ page, isMobile, factory }) => {
+  test.skip(!isMobile, 'the mouse has its own tests');
+  await jump(page);
+  factory.send([reached('gate', { id: 'a', ticket: 'APP-1' }), shipped('c', 30)]);
+  await open(page);
+  await settled(page);
+  const gate = await onMachine(page, 'gate');
+  // A phone gives a tap close to a button to that button, and the row of buttons is right above this machine.
+  await page.touchscreen.tap(gate.x, gate.y + 16);
+  await expect(stepPanel(page)).toContainText(HOW.gate);
+  await page.keyboard.press('Escape');
+  await expect(stepPanel(page)).toBeHidden();
+  await settled(page);
+  const crate = (await view(page)).crates['a']!;
+  await page.touchscreen.tap(crate.x, crate.y);
+  await expect(page.locator('aside:visible')).toContainText('APP-1');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  await settled(page);
+  // the fingers are made up, because a test can put only one on the screen
+  const fingers = (at: { x: number; y: number }, second: boolean) => page.locator('canvas').first().evaluate((canvas, [{ x, y }, second]) => {
+    canvas.setPointerCapture = canvas.releasePointerCapture = () => undefined;
+    const finger = (type: string, pointerId: number) => canvas.dispatchEvent(new PointerEvent(type, { pointerId, isPrimary: pointerId === 1, pointerType: 'touch', button: 0, clientX: x, clientY: y, bubbles: true }));
+    finger('pointerdown', 1);
+    if (second) for (const type of ['pointerdown', 'pointerup']) finger(type, 2);
+    finger('pointerup', 1);
+  }, [at, second] as const);
+  await fingers(await onMachine(page, 'gate'), true);
+  await expect(page.locator('aside:visible')).toHaveCount(0);
+  await settled(page);
+  await fingers(await onMachine(page, 'gate'), false);
+  await expect(stepPanel(page)).toContainText(HOW.gate);
 });
 
 // Pins playback's order of the places, and what board and scene say of a chosen step, against each other.
@@ -763,22 +939,119 @@ test('a hidden page neither draws nor asks', async ({ page, factory }) => {
   await expect.poll(async () => (await view(page)).frames).toBeGreaterThan(frames);
 });
 
-const cannotDraw = 'This browser cannot draw the floor. The list has the same information.';
+const cannotDraw = 'This browser cannot draw the floor. Here it is flat, with the same information.';
+/** The flat floor stands where the picture would, above the tickets, and the button that would bring the picture back is not there. */
+const expectFlat = async (page: Page) => {
+  const flat = page.getByRole('region', { name: 'The line, laid flat' });
+  await expect(flat).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Flat view' })).toHaveCount(0);
+  const [boxes, list] = [(await flat.boundingBox())!, (await entry(page, 'a').boundingBox())!];
+  expect(boxes.y + boxes.height).toBeLessThanOrEqual(list.y);
+};
 // @spec SCENE-043, BOARD-034
-test('without 3D the list stands in', async ({ page }) => {
+test('without 3D the flat floor stands in, with the list below it', async ({ page }) => {
   await no3d(page);
   await page.goto('/');
   await expect(page.getByText(cannotDraw)).toBeVisible();
+  await expectFlat(page);
   await entry(page, 'a').click();
   await expect(page.locator('aside:visible')).toHaveCount(1);
 });
+// @spec BOARD-085
+test('without 3D a ticket and "How it works" open within the screen', async ({ page }) => {
+  await no3d(page);
+  await page.goto('/');
+  await expect(page.getByText(cannotDraw)).toBeVisible();
+  await page.getByRole('button', { name: 'Busy day' }).click();
+  const lies = (name: string) => page.evaluate((label) => {
+    const panel = document.querySelector<HTMLElement>(`.sheet[aria-label="${label}"]`)!;
+    const close = panel.querySelector<HTMLElement>('.close')!;
+    const [header, button, p, c] = ['header', '.steps-button'].map((s) => document.querySelector(s)!).concat(panel, close).map((e) => e.getBoundingClientRect());
+    const whole = (r: DOMRect) => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+    return {
+      whole: whole(p!) && whole(c!),
+      closable: close.contains(document.elementFromPoint(c!.left + c!.width / 2, c!.top + c!.height / 2)),
+      offHeader: p!.top >= header!.bottom,
+      offButton: p!.top >= button!.bottom || p!.left >= button!.right,
+      roomy: p!.height + 1 >= Math.min(0.3 * innerHeight, panel.scrollHeight),
+    };
+  }, name);
+  const panels = [
+    ['The chosen ticket', () => page.locator('button[data-run]').first(), 'Close the ticket'],
+    ['How it works', () => page.getByRole('button', { name: 'How it works' }), 'Close the explanation'],
+  ] as const;
+  for (const text of ['usual', 'twice as large']) {
+    if (text !== 'usual') await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+    for (const [width, height] of [[360, 550], [390, 664], [390, 844], [640, 340], [740, 340], [768, 1024], [1280, 600], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      for (const [name, opener, close] of panels) {
+        const where = `${name}, ${width} × ${height}, ${text}`;
+        // very large text makes the header cover what a phone held sideways could tap; the keyboard gets there
+        if (text === 'usual') await opener().click();
+        else await opener().press('Enter');
+        await expect.poll(async () => {
+          const l = await lies(name);
+          return text === 'usual' ? l : { ...l, offHeader: true, offButton: true };
+        }, where).toEqual({ whole: true, closable: true, offHeader: true, offButton: true, roomy: true });
+        const panel = page.locator(`.sheet[aria-label="${name}"]`);
+        await panel.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+        await expect(panel.locator(':scope > :last-child'), where).toBeInViewport();
+        await panel.evaluate((e) => e.scrollTo(0, 0));
+        if (width === 390) await page.keyboard.press('Escape');
+        else await page.getByRole('button', { name: close }).click();
+        await expect(panel, where).toBeHidden();
+      }
+    }
+  }
+});
+// @spec BOARD-089, BOARD-092
+test('the headline numbers of a ticket can be read at every size', async ({ page, factory }) => {
+  await jump(page);
+  // the longest forms: days, two digits, every number there is
+  const waits = Array.from({ length: 12 }, (_, i) => looked('change-order', 11 + i / 4, 11 + i / 4 + 220, true));
+  factory.send([shipped('a', 80, { startedAt: at(-40_000), tokens: 1_234_500_000, waits })]);
+  await open(page);
+  for (const text of ['usual', 'twice as large']) {
+    if (text !== 'usual') await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+    for (const [width, height] of [[360, 640], [640, 340], [1280, 800]] as const) {
+      const where = `${width} × ${height}, ${text}`;
+      await page.setViewportSize({ width, height });
+      await entry(page, 'a').press('Enter');
+      const numbers = page.locator('.numbers');
+      await expect(numbers, where).toBeVisible();
+      const { said, cut, over } = await numbers.evaluate((e) => {
+        const all = [...e.querySelectorAll('p')];
+        const panel = e.closest('aside')!.getBoundingClientRect();
+        const range = document.createRange();
+        const texts = all.flatMap((p) => [...p.querySelectorAll('strong, span')].map((t) => (range.selectNodeContents(t), range.getBoundingClientRect())));
+        const meet = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 3 && b.top < a.bottom - 3;
+        return {
+          said: all.map((p) => p.textContent),
+          cut: texts.some((t) => t.left < panel.left || t.right > panel.right) || all.some((p) => p.scrollWidth > p.clientWidth),
+          over: texts.some((a, i) => texts.slice(i + 1).some((b) => meet(a, b))),
+        };
+      });
+      expect({ said, cut, over }, where).toEqual({ said: ['27 d 20 h Took', '1 Iteration', '12 Times a person stepped in', '1 d 20 h For approvals', '1234.5M Tokens'], cut: false, over: false });
+      await page.keyboard.press('Escape');
+      await expect(numbers, where).toBeHidden();
+    }
+  }
+  await entry(page, 'a').press('Enter');
+  await expect(page.locator('.numbers')).toMatchAriaSnapshot(`
+    - paragraph:
+      - strong: 27 d 20 h
+      - text: Took
+  `);
+});
 // @spec SCENE-043, BOARD-034
-test('when 3D is lost the list stands in', { tag: '@painted-on-phone' }, async ({ page }) => {
+test('when 3D is lost the flat floor stands in', { tag: '@painted-on-phone' }, async ({ page }) => {
   await open(page);
   await page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
   await expect(page.getByText(cannotDraw)).toBeVisible();
+  await expectFlat(page);
   await entry(page, 'a').click();
   await expect(page.locator('aside:visible')).toHaveCount(1);
+  await expect(page.locator('aside:visible')).toBeInViewport({ ratio: 1 });
 });
 
 // The browser says that 3D is lost only after a frame may have been drawn without it.
@@ -859,6 +1132,115 @@ test('everything can be reached and used with a keyboard', async ({ page, isMobi
   await page.keyboard.press('Escape');
   await expect(stepList(page)).toBeHidden();
   await expect(stepsButton(page)).toBeFocused();
+});
+
+// @spec BOARD-082
+test('the list of steps shows that it goes on', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the sizes are the same on both');
+  await jump(page);
+  await open(page);
+  const mark = page.locator('.goes-on');
+  const list = stepList(page);
+  const end = () => list.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  const goesOn = async () => {
+    await expect(mark).toBeVisible();
+    await expect(mark).toHaveAttribute('aria-hidden', 'true');
+    await end();
+    await expect(mark).toBeHidden();
+    await expect(stepItem(page, PLACES.at(-1)!)).toBeInViewport({ ratio: 1 });
+    await list.evaluate((e) => e.scrollTo(0, 0));
+    await expect(mark).toBeVisible();
+  };
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await stepsButton(page).click();
+  await expect(stepItem(page, PLACES.at(-1)!)).toBeInViewport({ ratio: 1 });
+  await expect(mark).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await goesOn();
+  // the focused step is never under the mark
+  await stepItem(page, PLACES[0]!).focus();
+  for (const place of PLACES) {
+    await expect(stepItem(page, place)).toBeFocused();
+    // the mark goes in the frame after the list has scrolled
+    await expect.poll(() => page.evaluate(() => {
+      const [m, f] = [document.querySelector('.goes-on')!.getBoundingClientRect(), document.activeElement!.getBoundingClientRect()];
+      return m.height > 0 && f.bottom > m.top + 1;
+    }), { message: place, timeout: 2_000 }).toBe(false);
+    await page.keyboard.press('Tab');
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: 'Busy day' }).click();
+  await page.getByRole('button', { name: 'Replay', exact: true }).click();
+  await list.evaluate((e) => e.scrollTo(0, 0));
+  await goesOn();
+  // a click on the mark chooses the step beneath it
+  const box = (await mark.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const beneath = await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('[data-step]')?.getAttribute('data-step'), [x, y]);
+  expect(PLACES).toContain(beneath);
+  await page.mouse.click(x, y);
+  await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES[beneath as Place]);
+});
+
+// @spec BOARD-083
+test('the button for the steps stays in reach with text at twice its size', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the sizes are the same on both');
+  await jump(page);
+  await open(page);
+  await page.getByRole('button', { name: 'Busy day' }).click();
+  const sizes = [[360, 550], [390, 664], [390, 844]] as const;
+  const scrolls = () => page.evaluate(() => ['header', 'footer'].filter((s) => ((e) => e.scrollHeight > e.clientHeight + 1)(document.querySelector(s)!)));
+  const inReach = () => page.evaluate(() => {
+    const button = document.querySelector('.steps-button')!;
+    const b = button.getBoundingClientRect();
+    const top = (x: number, y: number) => button.contains(document.elementFromPoint(b.left + b.width * x, b.top + b.height * y));
+    return b.top >= 0 && b.bottom <= innerHeight && top(0.5, 0.5) && top(0.1, 0.15) && top(0.9, 0.85);
+  });
+  const whole = () => page.evaluate(() => {
+    const [header, list] = ['header', '#steps'].map((s) => document.querySelector(s)!.getBoundingClientRect());
+    return list!.top >= header!.bottom && [...document.querySelectorAll('#steps button')].some((e) => ((r) => r.top >= list!.top && r.bottom <= Math.min(list!.bottom, innerHeight))(e.getBoundingClientRect()));
+  });
+  const replay = page.getByRole('button', { name: 'Replay', exact: true });
+  for (const mode of ['live', 'replay']) {
+    if (mode === 'replay') await replay.click();
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(scrolls, `${mode}, ${width}`).toEqual([]);
+    }
+  }
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  for (const mode of ['replay', 'live']) {
+    if (mode === 'live') await page.getByRole('button', { name: 'Live', exact: true }).click();
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(inReach, `${mode}, ${width}`).toBe(true);
+      await stepsButton(page).click();
+      await expect.poll(whole, `${mode}, ${width}`).toBe(true);
+      await stepsButton(page).click();
+      for (const last of [replay, page.locator('button[data-run]').last()]) {
+        await last.scrollIntoViewIfNeeded();
+        await expect(last).toBeInViewport();
+      }
+    }
+  }
+});
+
+// Setting the room between header and footer while the browser still tells their sizes is an error in Safari, which fails any test here.
+// @spec BOARD-083
+test('the page follows the size of its text and of the screen without an error', async ({ page }) => {
+  await open(page);
+  const room = () => page.evaluate(() => {
+    const set = (name: string) => document.documentElement.style.getPropertyValue(name);
+    return set('--top') === `${document.querySelector<HTMLElement>('header')!.offsetHeight}px` && set('--bottom') !== '';
+  });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  for (const round of [1, 2]) {
+    for (const [width, height] of [[360, 550], [390, 664], [390, 844], [640, 340], [740, 340], [768, 1024], [1280, 600], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(room, `${width} × ${height}, round ${round}`).toBe(true);
+      await page.waitForTimeout(100);
+    }
+  }
 });
 
 // @spec BOARD-043

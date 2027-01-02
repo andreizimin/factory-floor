@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-31 |
-| Approved | |
-| Completed | |
+| Approved | 2027-01-01 |
+| Completed | 2027-01-01 |
 | Ticket | ZZF-166 |
 
 ## Request
@@ -140,4 +140,29 @@ None
 
 ## Outcome
 
-Filled in after the change is complete.
+**As declared:** the flat view, its button, the arrangement of the page and the words, with 16 new specs and 8 revised ones. Every declared file was changed. The high-level design, `board` and `scene` were changed in the sections named.
+
+**Predicted vs actual**
+
+| Level | Predicted | Actual |
+|---|---|---|
+| HLD | Five sections | The same |
+| LLDs | `flat` new, `board`, `scene` | The same |
+| Specs | +16 ~8 | +16 ~8 |
+| Tests | Five files | The same, and `e2e/saved-data.spec.ts` |
+| Code | Eight files | The same |
+
+**Surprises**
+
+- `e2e/saved-data.spec.ts` opens the page without 3D, where the flat view now stands, so what it looks for and presses changed with it. What it demands of the saved data did not.
+- `src/board/drawings.ts` could be used as it was for the drawings at rest; only the comment that says who uses it changed.
+- In the two rows of five, a box between 40 and 50 rem of room is too narrow for its number beside its name, so there the number stands above it.
+- On an upright tablet the box of a ticket far down could not be scrolled clear of the panel, so the page has more room below the boxes there.
+- Safari on a phone gives a tap close beside a button to that button. The test that taps the floor beside the buttons taps a little further away.
+
+**Measurements**
+
+- Unit tests: 401 pass. The whole browser suite took 5.9 minutes on Andrei's computer, both devices on one machine; GitHub splits it over two.
+- Spec check: 244 specs, no problems.
+
+**Commits:** on the ticket's branch, one for the change order and one for the change.
