@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-28 |
-| Approved | |
-| Completed | |
+| Approved | 2027-01-01 |
+| Completed | 2027-01-01 |
 | Ticket | ZZF-150 |
 
 ## Request
@@ -168,27 +168,32 @@ Filled in after the change is complete. This section is the record of how intent
 
 | Level | Predicted | Actual | Notes |
 |---|---|---|---|
-| HLD | n changes | n changes | |
-| LLDs | n sections | n sections | |
-| Specs | +a ~r −d | +a ~r −d | |
-| Tests | n files | n files | |
-| Code | n files | n files | |
+| HLD | 6 changes | 6 changes | |
+| LLDs | 14 sections of 5 components | 15 sections of 5 components | One more in `playback`, see below |
+| Specs | +4 ~12 −1 | +4 ~12 −1 | |
+| Tests | 9 files | 9 files | |
+| Code | 7 files | 7 files | |
 
 ### Surprises
 
-Anything the prediction missed or got wrong, and why: a hidden dependency, a spec that turned out ambiguous, a test that exposed a wrong assumption.
+- `playback`'s design named the made-up day that starts over as an example in § Live, which was not declared as a section. Half a sentence there is gone, because the day does not start over any more.
+- When the demo was switched on, the page was without tickets for up to an eighth of a second. The invitation to the walk went away and came back, the header changed its height, and with large text the button that had just been pressed moved. The demo's first tickets are now shown at once.
+- The colors needed no list of the demo's projects. The page keeps one list of given colors for the real tickets and one for the demo, and says which is in use.
+- On the guided walk in the demo the panel says "Andrei approved this one." and "This ticket went live." of an invented ticket, in the words it has for real ones. The line below says that the ticket is made up.
+- The browser test "in the flat view each stop has its box in sight, clear of the panel" (`e2e/walk.spec.ts`) sometimes fails on a phone, as before this change: once in the full run, and once in five when repeated. ZZF-248 repairs it.
+- The live-site check was tried on a local copy of the page, and its test of the demo passed there. Its test of what another site may read needs the real address, and failed there as it has to.
 
 ### Commits
 
 | Hash | Message |
 |---|---|
-| `abc1234` | ... |
+| `c99360d` | CO-022: A demo that anyone can switch on: the change |
 
 ### Measurements
 
 | | |
 |---|---|
-| Tests before → after | unit n → n, browser n → n |
-| Lines changed | +n −n (code), +n −n (tests), +n −n (docs) |
-| Agent time | approximate active time |
-| Deployed | YYYY-MM-DD, or not deployed |
+| Tests before → after | unit 409 → 415, browser 178 → 186 |
+| Lines changed | +124 −76 (code), +225 −82 (tests), +61 −35 (docs) |
+| Agent time | not measured |
+| Deployed | not deployed |
