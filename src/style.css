@@ -38,8 +38,15 @@ h1 { font-size: 1.75rem; line-height: 1.05; font-weight: 700; }
 .no-replay { color: var(--soft); font-size: 0.95rem; line-height: 1.25; text-align: center; padding-top: 0.15rem; }
 .choice [aria-pressed='true'] { background: var(--ink); color: var(--deep); }
 
-footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5rem var(--edge) 0.7rem; max-height: 60%; overflow-y: auto; }
+footer { display: flex; flex-direction: column; position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5rem var(--edge) 0.7rem; max-height: 60%; overflow-y: auto; }
 .standing { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.9rem; min-height: 2rem; color: var(--soft); }
+/* The line of how things stand is the lowest, and leaves the room beside it to Back and Forward, which never move. */
+footer > * { flex: none; }
+.standing { order: 1; padding-right: 13.5rem; }
+.stepper { position: fixed; z-index: 4; right: var(--edge); bottom: 0.3rem; display: flex; gap: 0.5rem; background: var(--deep); }
+.stepper button { height: 44px; min-height: 0; min-width: 44px; line-height: 1; display: flex; align-items: center; justify-content: center; gap: 0.45rem; }
+.stepper .sign { font-size: 1.6rem; line-height: 1; margin-top: -0.2rem; }
+.stepper [aria-disabled='true'] { color: #8fb3b1; background: var(--card); cursor: default; }
 .link { text-decoration: underline; color: var(--sun); padding: 0 0.3rem; }
 .made-up { color: var(--sun); font-weight: 600; }
 .no-picture { font-size: 1.15rem; padding: 0.3rem 0 0.6rem; }
@@ -111,7 +118,10 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
 
 /* While the flat floor is shown the page scrolls, under the header and the row of buttons. */
 .flat { position: fixed; inset: 0; z-index: 1; overflow-y: auto; background: var(--deep); scroll-padding: calc(var(--top, 6rem) + 4.25rem) 0 1rem; }
-.flat footer { position: static; max-height: none; min-height: 100%; overflow: visible; padding-top: calc(var(--top, 6rem) + 4.25rem); }
+.walking .standing { min-height: 2rem; padding-right: 0; }
+.flat .standing { order: 0; min-height: 2rem; padding-right: 0; }
+.flat .stepper { border-radius: 0.6rem; padding: 5px; right: calc(var(--edge) + 5px); bottom: 16px; }
+.flat footer { display: block; position: static; max-height: none; min-height: 100%; overflow: visible; padding-top: calc(var(--top, 6rem) + 4.25rem); }
 .flat.walking footer { padding-top: calc(var(--top, 6rem) + 0.5rem); }
 .flat :is(header, .corner) { z-index: 2; }
 .flat header { background: var(--deep); }
@@ -120,6 +130,10 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
 .flat.beside.small footer { padding-bottom: 50vh; }
 .flat .list { flex-wrap: wrap; }
 .flat .steps { max-height: calc(100% - var(--top, 6rem) - 4.75rem); }
+/* On a phone held upright it ends above Back and Forward, unless large text leaves too little for that. */
+@media (max-aspect-ratio: 1) and (max-width: 43.99rem) {
+  :is(.small, .flat) .steps { --room: calc(100% - var(--top, 6rem) - 4.75rem); max-height: max(var(--room) - 52px, min(var(--room), 7rem)); }
+}
 .flat.steps-open:not(.small) footer { padding-left: calc(15rem + 2 * var(--edge)); }
 .flat.beside:not(.small) footer { padding-right: calc(21rem + 2 * var(--edge)); }
 
@@ -190,6 +204,10 @@ span.arrow.back { left: auto; right: 2.2rem; transform: rotate(180deg); }
   .has-panel .title p { display: none; }
   .invitation { margin-top: 0.1rem; row-gap: 0; font-size: 0.95rem; line-height: 1.25; }
 }
+@media (max-width: 43.99rem) {
+  .stepper .word { display: none; }
+  .standing { padding-right: 7rem; }
+}
 /* There the invitation stands in place of the sentence, and makes way for what the viewer looks at. */
 @media (max-width: 43.99rem) {
   .invites .title p, .has-panel .invitation, .steps-first .invitation { display: none; }
@@ -206,6 +224,8 @@ span.arrow.back { left: auto; right: 2.2rem; transform: rotate(180deg); }
 }
 /* Beside the flat floor every panel stands at the lower edge of the screen. Very large text can leave nothing below the header; the panel then covers a part of it. */
 .flat .sheet:is(aside, .how) { top: auto; bottom: 0.75rem; max-height: max(calc(100% - var(--top, 6rem) - 4.75rem), 45%); }
+.flat:not(.walking) .sheet:is(aside, .how) { padding-bottom: 4rem; }
+.flat:not(.walking) footer { padding-bottom: 4.5rem; }
 /* There the box the panel is about is above it. */
 @media (max-aspect-ratio: 1) {
   .flat aside.sheet:not(.walk) { max-height: max(calc((100% - var(--top, 6rem)) / 2 - 0.75rem), min(45%, 14rem)); }
@@ -272,6 +292,11 @@ span.arrow.back { left: auto; right: 2.2rem; transform: rotate(180deg); }
   .steps-first:not(.flat) .title { flex-basis: auto; }
 }
 @media (max-height: 29.99rem) {
+  /* Otherwise a replay's controls would reach down to Back and Forward. */
+  footer { padding-block: 0.2rem; max-height: 64%; }
+  .standing { min-height: 2.7rem; }
+  .standing .link { min-height: 2rem; }
+  .list { padding-block: 0.15rem 0.3rem; }
   .step.sheet { max-height: calc(100% - var(--top, 6rem) - var(--bottom, 10rem) - 1.5rem); }
   .invitation { display: none; }
   .walk.sheet { width: min(26rem, calc(100% - 2 * var(--edge))); margin-top: 0.3rem; bottom: calc(var(--bottom, 10rem) + 0.3rem); max-height: calc(100% - var(--top, 6rem) - var(--bottom, 10rem) - 0.6rem); padding-top: 0.45rem; }

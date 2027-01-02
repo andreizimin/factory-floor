@@ -623,6 +623,111 @@ describe('the board', () => {
     board.chooseStep('gate');
     expect(heard()).toBe(stepWords('gate'));
   });
+  describe('from step to step', () => {
+    const back = () => root.querySelector<HTMLElement>('[aria-label="Back one step"]')!;
+    const forward = () => root.querySelector<HTMLElement>('[aria-label="Forward one step"]')!;
+    const ends = () => [back(), forward()].map((b) => b.getAttribute('aria-disabled'));
+    const inList = () => [...root.querySelectorAll('nav [aria-current="true"]')].map((e) => (e as HTMLElement).dataset['step']);
+    const key = (name: string, over: KeyboardEventInit = {}, on: EventTarget = document.body) => {
+      const e = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...over });
+      on.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    const both = [...several, shipped('s', 90)];
+
+    // Pins playback § The line: the order is playback's own (PLAY-001).
+    // @spec BOARD-093, BOARD-094
+    it('goes along the whole line and back, with the panel and the list', () => {
+      show(several);
+      expect([visible(back()), visible(forward()), board.step, ends()]).toEqual([true, true, null, ['true', 'false']]);
+      back().click();
+      expect(board.step).toBe(null);
+      const there = PLACES.map(() => {
+        forward().click();
+        return [board.step, inList(), panel()!.querySelector('h2')!.textContent, ends()];
+      });
+      expect(there).toEqual(PLACES.map((p, i) => [p, [p], PLACE_NAMES[p], [String(i === 0), String(i === PLACES.length - 1)]]));
+      const before = board.choice;
+      forward().click();
+      expect([board.step, board.choice]).toEqual([PLACES.at(-1), before]);
+      const home = PLACES.slice(1).map(() => (back().click(), board.step));
+      expect(home).toEqual([...PLACES].reverse().slice(1));
+      back().click();
+      expect([board.step, board.choice]).toEqual([PLACES[0], before + PLACES.length - 1]);
+    });
+    // @spec BOARD-094
+    it('goes on from a step chosen in any way, and from a run to the first step', () => {
+      show(several);
+      board.chooseStep('build');
+      forward().click();
+      expect(board.step).toBe('gate');
+      button(/^Steps$/)!.click();
+      root.querySelector<HTMLElement>('button[data-step="preview"]')!.click();
+      back().click();
+      expect(board.step).toBe('deploy-dev');
+      entry('a').click();
+      expect(ends()).toEqual(['true', 'false']);
+      back().click();
+      expect([board.chosen, board.step]).toEqual(['a', null]);
+      forward().click();
+      expect([board.chosen, board.step]).toEqual([null, PLACES[0]]);
+      button(/^How it works$/)!.click();
+      forward().click();
+      expect([board.step, panel()!.querySelector('h2')!.textContent]).toEqual([PLACES[1], PLACE_NAMES[PLACES[1]!]]);
+      escape();
+      expect([board.step, ends()]).toEqual([null, ['true', 'false']]);
+    });
+    // Pins what a screen reader hears of a chosen step (BOARD-084).
+    // @spec BOARD-094, BOARD-084
+    it.each([false, true])('keeps the focus on the button, and a screen reader hears each step (small screen: %s)', (is) => {
+      small = is;
+      show(several);
+      const heard = () => root.querySelector('[aria-live]')!.textContent;
+      for (const [b, place] of [[forward(), PLACES[0]], [forward(), PLACES[1]], [back(), PLACES[0]]] as const) {
+        b.focus();
+        b.click();
+        expect([document.activeElement === b, heard()]).toEqual([true, expect.stringContaining(HOW[place!])]);
+      }
+      // At the end of the line the button stays in reach.
+      back().focus();
+      expect([ends()[0], document.activeElement === back()]).toEqual(['true', true]);
+    });
+    // @spec BOARD-093
+    it('is there live and in a replay, and laid flat', () => {
+      for (const mode of ['live', 'replay'] as const) {
+        show(both, ms(95), (p) => p.choose(mode, ms(95)));
+        expect([mode, visible(back()), visible(forward())]).toEqual([mode, true, true]);
+      }
+      button(/^Flat view$/)!.click();
+      forward().click();
+      expect([visible(back()), visible(forward()), board.step]).toEqual([true, true, PLACES[0]]);
+    });
+    // @spec BOARD-095
+    it('does the same with the arrow keys', () => {
+      show(several);
+      expect([key('ArrowLeft'), board.step]).toEqual([true, null]);
+      expect([key('ArrowRight'), board.step]).toEqual([true, PLACES[0]]);
+      expect([key('ArrowRight'), board.step]).toEqual([true, PLACES[1]]);
+      for (const held of ['shiftKey', 'ctrlKey', 'altKey', 'metaKey']) expect([held, key('ArrowRight', { [held]: true }), board.step]).toEqual([held, false, PLACES[1]]);
+      expect([key('ArrowUp'), key('ArrowDown'), board.step]).toEqual([false, false, PLACES[1]]);
+      expect([key('ArrowLeft', {}, panel()!.querySelector('button')!), board.step]).toEqual([true, PLACES[0]]);
+    });
+    // @spec BOARD-095
+    it('leaves the arrow keys to the slider and to the list of tickets', () => {
+      show(both, ms(95), (p) => p.choose('replay', ms(95)));
+      for (const e of [root.querySelector('input[type="range"]')!, root.querySelector('.list')!, entry('s')]) expect([key('ArrowRight', {}, e), board.step]).toEqual([false, null]);
+    });
+    // @spec BOARD-072, BOARD-095
+    it('makes way for the guided walk', () => {
+      const p = show(both);
+      actions.startWalk.mockImplementation(() => (p.startWalk(ms(95)), board.show(live(both, ms(95)).f, p.floor(ms(95)), ms(95))));
+      actions.leaveWalk.mockImplementation(() => (p.leaveWalk(ms(95)), board.show(live(both, ms(95)).f, p.floor(ms(95)), ms(95))));
+      button(/^Guided walk$/)!.click();
+      expect([visible(back()), visible(forward()), key('ArrowRight'), board.step]).toEqual([false, false, false, null]);
+      button(/^Leave the walk$/)!.click();
+      expect([visible(back()), visible(forward()), key('ArrowRight'), board.step]).toEqual([true, true, true, PLACES[0]]);
+    });
+  });
   // @spec BOARD-064
   it('hides the list when the screen becomes small under something chosen', () => {
     for (const [choose, left] of [[() => {}, 10], [() => step('gate').click(), 0], [() => entry('a').click(), 0], [() => button(/^How it works$/)!.click(), 0]] as const) {
