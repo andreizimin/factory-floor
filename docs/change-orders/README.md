@@ -37,3 +37,4 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | [CO-014](CO-014-see-through-gate.md) | The Gate can be seen through from the front | Minor fix | Done | +1 | +1 |
 | [CO-016](CO-016-steps-list-leftovers.md) | The Steps list shows that it goes on, stays in reach and is heard | Minor fix | Done | +3 | +3 |
 | [CO-012](CO-012-browser-tests-under-the-limit.md) | The browser tests stay under the 7-minute limit | Minor fix | Done | none | none |
+| [CO-023](CO-023-line-from-the-factorys-description.md) | The floor draws the line from the factory's own description | Feature | Proposed | +9 ~29 | |
