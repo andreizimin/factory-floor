@@ -1,9 +1,9 @@
 // Everything the board says.
 import type { FeedView } from '../feed/feed';
 import { STEPS, type Outcome, type Run } from '../feed/format';
-import { changedAt, type Crate, type Floor } from '../playback/playback';
-import { staysOf, type Place, type Stay } from '../playback/stays';
-import type { WalkStop } from '../playback/walk';
+import { changedAt, type Crate, type Floor, type Where } from '../playback/playback';
+import { PLACES, staysOf, type Place, type Stay } from '../playback/stays';
+import { stopsOf, type WalkStop } from '../playback/walk';
 
 export const PLACE_NAMES: Record<Place, string> = {
   intake: 'Intake', 'change-order': 'Change order', 'intent-barrier': 'Approve the plan', build: 'Build', gate: 'Gate',
@@ -36,11 +36,11 @@ export const WALK: Record<Place, string> = {
   'deploy-prod': 'Only now does the change go live, so that nobody gets anything untested.',
   'check-and-record': 'The live version is checked, because a release can still go wrong.',
 };
+const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 /** What happened to the walk's ticket at a stop, as far as the record says. */
 // @spec BOARD-073
 export function happened({ stood, sentBack, approval }: WalkStop): string[] {
-  const times = sentBack === 1 ? 'once' : sentBack === 2 ? 'twice' : `${sentBack} times`;
-  const said: string[] = sentBack ? [`This ticket was sent back from here ${times}.`] : [];
+  const said: string[] = sentBack ? [`This ticket was sent back from here ${times(sentBack)}.`] : [];
   if (!approval && !stood) said.push('This ticket did not stop here.');
   return said;
 }
@@ -77,6 +77,32 @@ export function whereabouts(crate: Crate | null, run: Run, floor: Floor): string
   }
 }
 
+const STATES: Record<Extract<Where, { kind: 'at' }>['state'], string> = {
+  working: 'Working', waiting: 'Waiting for Andrei', asking: 'Waiting for an answer from Andrei', stopped: 'Stopped, needs Andrei', failed: 'Did not pass',
+};
+/** A ticket's state in its box of the flat floor, which says by itself which place it is. */
+// @spec FLAT-004
+export function stateOf({ run, where }: Crate): string {
+  switch (where.kind) {
+    case 'at': return STATES[where.state];
+    case 'way': return where.back ? 'Sent back here' : 'On its way here';
+    case 'to-shelf': return 'On its way here';
+    case 'leaving': case 'shelf': return ended(run);
+  }
+}
+/** How a run stands at each place by its record. */
+// @spec FLAT-007
+export function stoodAt(run: Run): Record<Place, string[]> {
+  const stays = staysOf(run);
+  const furthest = Math.max(...stays.map((s) => PLACES.indexOf(s.place)));
+  return Object.fromEntries(stopsOf(run).map(({ place, approval, sentBack }, i) => {
+    const last = stays.findLastIndex((s) => s.place === place);
+    const stay = stays[last];
+    const how = stay ? (stay.present ? `Now: ${STATES[stay.state]}` : endOf(stay, stays[last + 1], run)) : approval ? approvedAs(approval.reviewed) : furthest > i ? 'Did not stop here' : 'Not reached';
+    return [place, [how, ...(sentBack ? [`Sent back from here ${times(sentBack)}`] : [])]];
+  })) as Record<Place, string[]>;
+}
+
 export interface Entry {
   run: Run;
   title: string;
@@ -96,7 +122,7 @@ function approvedNow(run: Run, crate: Crate | undefined, floor: Floor): string |
   return last ? approvedAs(last.reviewed) : null;
 }
 // @spec BOARD-079
-function reviewedNow(run: Run, crate: Crate | undefined, floor: Floor): string | null {
+export function reviewedNow(run: Run, crate: Crate | undefined, floor: Floor): string | null {
   const { review } = run;
   if (!review || floor.replay || !crate?.arrived || crate.where.kind !== 'at' || crate.where.state !== 'working') return null;
   return `${review.done} of ${review.of} ${review.of === 1 ? 'reviewer' : 'reviewers'} done`;

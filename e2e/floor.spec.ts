@@ -471,7 +471,8 @@ test('a tap on a machine chooses its step, one on a crate its ticket, and a seco
   await open(page);
   await settled(page);
   const gate = await onMachine(page, 'gate');
-  await page.touchscreen.tap(gate.x, gate.y);
+  // A phone gives a tap close to a button to that button, and the row of buttons is right above this machine.
+  await page.touchscreen.tap(gate.x, gate.y + 16);
   await expect(stepPanel(page)).toContainText(HOW.gate);
   await page.keyboard.press('Escape');
   await expect(stepPanel(page)).toBeHidden();
@@ -938,12 +939,21 @@ test('a hidden page neither draws nor asks', async ({ page, factory }) => {
   await expect.poll(async () => (await view(page)).frames).toBeGreaterThan(frames);
 });
 
-const cannotDraw = 'This browser cannot draw the floor. The list has the same information.';
+const cannotDraw = 'This browser cannot draw the floor. Here it is flat, with the same information.';
+/** The flat floor stands where the picture would, above the tickets, and the button that would bring the picture back is not there. */
+const expectFlat = async (page: Page) => {
+  const flat = page.getByRole('region', { name: 'The line, laid flat' });
+  await expect(flat).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Flat view' })).toHaveCount(0);
+  const [boxes, list] = [(await flat.boundingBox())!, (await entry(page, 'a').boundingBox())!];
+  expect(boxes.y + boxes.height).toBeLessThanOrEqual(list.y);
+};
 // @spec SCENE-043, BOARD-034
-test('without 3D the list stands in', async ({ page }) => {
+test('without 3D the flat floor stands in, with the list below it', async ({ page }) => {
   await no3d(page);
   await page.goto('/');
   await expect(page.getByText(cannotDraw)).toBeVisible();
+  await expectFlat(page);
   await entry(page, 'a').click();
   await expect(page.locator('aside:visible')).toHaveCount(1);
 });
@@ -1034,10 +1044,11 @@ test('the headline numbers of a ticket can be read at every size', async ({ page
   `);
 });
 // @spec SCENE-043, BOARD-034
-test('when 3D is lost the list stands in', { tag: '@painted-on-phone' }, async ({ page }) => {
+test('when 3D is lost the flat floor stands in', { tag: '@painted-on-phone' }, async ({ page }) => {
   await open(page);
   await page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
   await expect(page.getByText(cannotDraw)).toBeVisible();
+  await expectFlat(page);
   await entry(page, 'a').click();
   await expect(page.locator('aside:visible')).toHaveCount(1);
   await expect(page.locator('aside:visible')).toBeInViewport({ ratio: 1 });

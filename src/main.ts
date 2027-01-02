@@ -5,6 +5,7 @@ import '@fontsource/barlow-semi-condensed/latin-700.css';
 import { RUN_DATA, stageName } from '../deploy/hosting';
 import { Board } from './board/board';
 import { Feed, type Ask, type FeedView } from './feed/feed';
+import { Flat } from './flat/flat';
 import { Playback } from './playback/playback';
 import { Colors } from './scene/look';
 import { Scene } from './scene/scene';
@@ -29,6 +30,7 @@ const askFactory: Ask = async (signal) => {
 let view: FeedView;
 let playback: Playback;
 let feed: Feed | undefined;
+let scene: Scene | null = null;
 /** Drops all runs and begins as if the page had just been opened. */
 // @spec FEED-035
 function begin(ask: Ask, madeUp: boolean): void {
@@ -42,7 +44,21 @@ function begin(ask: Ask, madeUp: boolean): void {
   feed.open(!document.hidden);
 }
 
-const board = new Board(byId('page'), {
+const flat = new Flat({
+  color: (project) => colors.of(project),
+  chooseRun: (id) => board.chooseRun(id),
+  chooseStep: (place) => board.chooseStep(place),
+  scroller: byId('page'),
+  free: () => board.free,
+});
+const board: Board = new Board(byId('page'), {
+  flat: flat.element,
+  // @spec SCENE-042, BOARD-087
+  laidFlat: (on) => {
+    scene?.rest(on);
+    if (on) showWords();
+    else flat.hide();
+  },
   color: (project) => colors.of(project),
   madeUpDay: import.meta.env.VITE_STAGE !== 'production',
   stage: stageName(import.meta.env.VITE_STAGE),
@@ -64,7 +80,13 @@ const board = new Board(byId('page'), {
   },
 });
 small.addEventListener('change', () => board.reshaped());
-const showWords = () => board.show(view, playback.floor(Date.now()), Date.now());
+// @spec FLAT-014
+function showWords(): void {
+  const now = Date.now();
+  const floor = playback.floor(now);
+  board.show(view, floor, now);
+  if (board.flat) flat.show(floor, view.runs, { run: board.chosen, step: board.step, choice: board.choice });
+}
 /** The words follow at once what the viewer does. */
 function act(what: () => void): void {
   what();
@@ -74,7 +96,7 @@ begin(askFactory, false);
 await Promise.race([document.fonts.load('700 66px "Barlow Semi Condensed"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
 
 const header = document.querySelector('header')!;
-const scene = Scene.start(byId('view'), byId('names'), {
+scene = Scene.start(byId('view'), byId('names'), {
   colors,
   reducedMotion: () => motion.matches,
   chooseRun: (id) => board.chooseRun(id),
@@ -95,7 +117,7 @@ const scene = Scene.start(byId('view'), byId('names'), {
     };
   },
 });
-if (import.meta.env.VITE_STAGE !== 'production' && scene) window.floorView = () => scene.view();
+if (import.meta.env.VITE_STAGE !== 'production' && scene) window.floorView = () => scene!.view();
 
 // The panels stand between the header and the footer, whose heights follow their text.
 const measured = () => {
@@ -126,7 +148,7 @@ function draw(now: number): void {
     worded = now;
     showWords();
   }
-  scene?.draw(playback.floor(Date.now()), { run: board.chosen, step: board.step, choice: board.choice }, now);
+  if (!board.flat) scene?.draw(playback.floor(Date.now()), { run: board.chosen, step: board.step, choice: board.choice }, now);
 }
 // @spec SCENE-042, FEED-003, FEED-004
 document.addEventListener('visibilitychange', () => {
