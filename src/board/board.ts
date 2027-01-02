@@ -118,6 +118,10 @@ export class Board {
   private walkApproved = false;
   private readonly spoken = el('p', { class: 'spoken', 'aria-live': 'polite' });
   private readonly footer = el('footer');
+  /** From step to step along the line. An end of the line stays in the keyboard's reach. */
+  private readonly back = el('button', { class: 'plain', 'aria-label': 'Back one step', click: () => this.go(-1) }, el('span', { class: 'sign', 'aria-hidden': 'true', text: '‹' }), el('span', { class: 'word', text: 'Back' }));
+  private readonly forward = el('button', { class: 'plain', 'aria-label': 'Forward one step', click: () => this.go(1) }, el('span', { class: 'word', text: 'Forward' }), el('span', { class: 'sign', 'aria-hidden': 'true', text: '›' }));
+  private readonly stepper = el('div', { class: 'stepper', role: 'group', 'aria-label': 'From step to step' }, this.back, this.forward);
   private readonly actions: Actions;
   private shownRun = '';
   /** What a screen reader was last told of a chosen step; gone when the step is let go, so that it is heard again when it is chosen again. */
@@ -150,12 +154,17 @@ export class Board {
     if (o.stage) name.append(el('span', { text: o.stage, 'data-stage': '' }));
     root.append(
       el('header', {}, el('div', { class: 'title' }, name, this.sentence, this.invitation), buttons),
-      this.hint, this.corner, this.steps, this.how, this.panel, this.stepPanel, this.walkPanel, this.footer, this.spoken,
+      this.hint, this.corner, this.steps, this.how, this.panel, this.stepPanel, this.walkPanel, this.footer, this.stepper, this.spoken,
     );
-    this.besides.push(this.sentence, buttons, this.list, this.corner);
+    this.besides.push(this.sentence, buttons, this.list, this.corner, this.stepper);
+    this.showEnds();
     document.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || !root.isConnected) return;
-      this.closeTop();
+      if (!root.isConnected) return;
+      if (e.key === 'Escape') this.closeTop();
+      const way = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+      if (!way || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented || this.last?.floor.walk || (e.target as Element).closest?.('input, .list')) return;
+      e.preventDefault();
+      this.go(way);
     });
   }
 
@@ -395,6 +404,14 @@ export class Board {
     else this.choose(null, place);
     if (!again) this.tellStep(place);
   }
+  private go(way: -1 | 1): void {
+    const next = this.place ? PLACES[PLACES.indexOf(this.place) + way] : way === 1 ? PLACES[0] : undefined;
+    if (next) this.chooseStep(next);
+  }
+  private showEnds(): void {
+    this.back.setAttribute('aria-disabled', String(!this.place || this.place === PLACES[0]));
+    this.forward.setAttribute('aria-disabled', String(this.place === PLACES.at(-1)));
+  }
   private choose(run: string | null, place: Place | null): void {
     [this.run, this.place] = [run, place];
     this.choices++;
@@ -442,6 +459,7 @@ export class Board {
   private showStep(): void {
     PLACES.forEach((p, i) => (p === this.place ? this.stepItems[i]!.setAttribute('aria-current', 'true') : this.stepItems[i]!.removeAttribute('aria-current')));
     this.stepPanel.hidden = !this.place;
+    this.showEnds();
     say(this.stepName, this.place ? PLACE_NAMES[this.place] : '');
     say(this.stepText, this.place ? HOW[this.place] : '');
     this.putStepsFirst();
