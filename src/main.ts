@@ -5,6 +5,7 @@ import '@fontsource/barlow-semi-condensed/latin-700.css';
 import { RUN_DATA, stageName } from '../deploy/hosting';
 import { Board } from './board/board';
 import { Feed, type Ask, type FeedView } from './feed/feed';
+import { OWN_LINE } from './feed/own-line';
 import { Flat } from './flat/flat';
 import { Playback } from './playback/playback';
 import { Colors } from './scene/look';
@@ -35,7 +36,7 @@ let scene: Scene | null = null;
 // @spec FEED-035
 function begin(ask: Ask, madeUp: boolean): void {
   feed?.close();
-  view = { state: 'waiting', runs: [], sentAt: null, knownUntil: null, approvals: [] };
+  view = { state: 'waiting', runs: [], sentAt: null, knownUntil: null, line: OWN_LINE };
   playback = new Playback({ reducedMotion: motion.matches, madeUp });
   feed = new Feed(ask, (v) => {
     view = v;
@@ -50,6 +51,7 @@ const flat = new Flat({
   chooseStep: (place) => board.chooseStep(place),
   scroller: byId('page'),
   free: () => board.free,
+  lostFocus: () => board.toSteps(),
 });
 const board: Board = new Board(byId('page'), {
   flat: flat.element,
@@ -75,7 +77,7 @@ const board: Board = new Board(byId('page'), {
     resumeWalk: () => act(() => playback.resumeWalk(Date.now())),
     leaveWalk: () => act(() => playback.leaveWalk(Date.now())),
     madeUpDay: (on) => {
-      if (madeUpDay) act(() => begin(on ? madeUpDay.askMadeUpDay(Date.now) : askFactory, on));
+      if (madeUpDay) act(() => begin(on ? madeUpDay.askMadeUpDay(Date.now, madeUpDay.dayLineOf(location.search)) : askFactory, on));
     },
   },
 });

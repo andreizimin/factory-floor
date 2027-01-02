@@ -1,9 +1,10 @@
 // The guided walk: one run's way along the line, told once from place to place. In seconds from its start.
 import type { Run } from '../feed/format';
-import { PLACES, staysOf, type Approval, type Place } from './stays';
+import type { Place, Places } from './places';
+import { placedOf, type Approval } from './stays';
 import type { Piece } from './travel';
 
-/** One of the ten stops, and what happened to the run at its place. The flat floor reads the second part. */
+/** One stop, and what happened to the run at its place. The flat floor reads the second part. */
 export interface WalkStop {
   place: Place;
   /** Its position among the stops, from 1. */
@@ -24,27 +25,25 @@ const LONG_STOP = 8;
 const WAY = 2;
 /** From the start of a stop to the approval or the release that is seen there. */
 const MIDDLE = 4;
-const isBarrier = (p: Place) => p === 'intent-barrier' || p === 'behavior-barrier';
-const isSpecial = (p: Place) => isBarrier(p) || p === 'deploy-prod';
+const isSpecial = (line: Places, p: Place) => line.spot(p).barrier || p === 'deploy-prod';
 
 // @spec PLAY-061, PLAY-065
-export function stopsOf(run: Run): WalkStop[] {
-  const stays = staysOf(run);
-  const order = (p: Place) => PLACES.indexOf(p);
+export function stopsOf(run: Run, line: Places): WalkStop[] {
+  const stays = placedOf(run, line);
   let clock = 0;
-  return PLACES.map((place, i) => {
+  return line.all.map((place, i) => {
     const stood = stays.some((s) => s.place === place);
-    const sentBack = stays.filter((s, k) => s.place === place && stays[k + 1] && order(stays[k + 1]!.place) < i).length;
+    const sentBack = stays.filter((s, k) => s.place === place && stays[k + 1] && line.order(stays[k + 1]!.place) < i).length;
     const approval = stays.findLast((s) => s.approval?.place === place)?.approval ?? null;
     const from = clock;
-    clock += isSpecial(place) || sentBack || !stood ? LONG_STOP : STOP;
+    clock += isSpecial(line, place) || sentBack || !stood ? LONG_STOP : STOP;
     return { place, number: i + 1, from, to: clock, stood, sentBack, approval };
   });
 }
 
 // @spec PLAY-062, PLAY-063, PLAY-066
-export function planWalk(run: Run, reducedMotion: boolean): WalkPlan {
-  const stops = stopsOf(run);
+export function planWalk(run: Run, line: Places, reducedMotion: boolean): WalkPlan {
+  const stops = stopsOf(run, line);
   const length = stops.at(-1)!.to;
   const seats = stops.filter((s) => s.stood);
   const pieces: Piece[] = [];
@@ -56,9 +55,9 @@ export function planWalk(run: Run, reducedMotion: boolean): WalkPlan {
     if (!reducedMotion) add(leaves, arrives, i, { kind: 'way', from: at, to: seat.place, back: false, afterFailure: false }, at === 'deploy-prod');
     // It goes on in the middle of the first stop from here on where that is to be seen, else with the next stop.
     const next = seats[i + 1];
-    const special = stops.slice(seat.number - 1, next ? next.number - 1 : undefined).find((s) => isSpecial(s.place));
+    const special = stops.slice(seat.number - 1, next ? next.number - 1 : undefined).find((s) => isSpecial(line, s.place));
     leaves = !next ? length : special ? special.from + MIDDLE : stops[seat.number]!.from;
-    add(arrives, leaves, i, { kind: 'at', place: seat.place, state: isBarrier(seat.place) ? 'waiting' : 'working' });
+    add(arrives, leaves, i, { kind: 'at', place: seat.place, state: line.spot(seat.place).barrier ? 'waiting' : 'working' });
     at = seat.place;
   });
   if (at !== 'entrance' && !reducedMotion) add(length, length + WAY, seats.length, { kind: 'to-shelf', from: at }, at === 'deploy-prod');

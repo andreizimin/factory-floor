@@ -11,21 +11,26 @@ The scene draws the floor: a toy factory on a teal table, seen from above and in
 
 ## The line
 
-The belt runs from left to right along the back, turns at the right end and comes back along the front. The first half of the pipeline is at the back and the second half at the front, so the whole of it fits a wide screen. The shelf stands at the left, where the belt ends.
+The belt runs from left to right along the back, turns at the right end and comes back along the front. The first half of the places is at the back and the second half at the front, so the whole of it fits a wide screen. The shelf stands at the left, where the belt ends.
+
+The belt is as long as the places need (`playback` § Places). It grows to the left: the bend stays where it is, and the two rows end below each other, the shorter one with more room between its machines. Where half would fall between the gate and the step it sends a change back to, the line is divided one place later or earlier, so that the return rail can join them.
 
 | Place | What stands there | When it works |
 |---|---|---|
-| Intake | A dock with a roller door | The door opens |
-| Change order | A plotter with a large sheet | It writes lines on the sheet |
-| Approve the plan, Approve the result | A barrier with a lamp | While a crate waits, the barrier is down and the lamp pulses |
-| Build | Two robot arms | They weld, with sparks |
-| Gate | A scanner arch over the belt, open towards the camera, so that what is scanned stays in sight | A sheet of light sweeps the crate, and red light when the gate fails |
-| Deploy to dev | A glass dome with a mast | Rings leave the mast |
-| Preview | A large screen with three small robots, the reviewers | The robots look about |
-| Deploy to prod | A rocket on its pad | It steams, and leaves when the deploy has passed |
-| Check and record | A stamp | It stamps |
+| `intake` | A dock with a roller door | The door opens |
+| `change-order` | A plotter with a large sheet | It writes lines on the sheet |
+| The approval after any step | A barrier with a lamp | While a crate waits, the barrier is down and the lamp pulses |
+| `build` | Two robot arms | They weld, with sparks |
+| `gate` | A scanner arch over the belt, open towards the camera, so that what is scanned stays in sight | A sheet of light sweeps the crate, and red light when the gate fails |
+| `deploy-dev` | A glass dome with a mast | Rings leave the mast |
+| `preview` | A large screen with three small robots, the reviewers | The robots look about |
+| `deploy-prod` | A rocket on its pad | It steams, and leaves when the deploy has passed |
+| `check-and-record` | A stamp | It stamps |
+| Any other step | The general machine: a plain cabinet with a round window and a wheel behind it | The wheel turns |
 
-A machine moves only while a crate at it is being worked on, or in a show (§ Shows). It stands still when the page has lost the factory and cannot know whether work goes on. A crate that goes back from the gate to the build rides the coral rail that joins them. From anywhere else it is carried back in an arc above the line.
+The name under each place is the one the line gives.
+
+A machine moves only while a crate at it is being worked on, or in a show (§ Shows). It stands still when the page has lost the factory and cannot know whether work goes on. A crate that goes back from the gate to the step it sends changes back to rides the coral rail that joins them. From anywhere else it is carried back in an arc above the line.
 
 The places stand far enough apart that the first two crates of a queue are clear of the machine or barrier before; the third may not be.
 
@@ -35,15 +40,16 @@ When a step is chosen, its machine or barrier shows once what the step does. It 
 
 | Place | The show |
 |---|---|
-| Intake | The roller door goes up, a sheet of paper slides out and back in, and the door comes down |
-| Change order | The pen writes the sheet from the first line to the last |
-| Approve the plan, Approve the result | A stamp comes down on a blank sheet in front of the barrier's post, leaves a round mark and goes up again |
-| Build | The two arms weld, with sparks |
-| Gate | A sheet of light sweeps the empty arch |
-| Deploy to dev | The model under the dome rises and turns, and white rings leave the mast |
-| Preview | The three robots look about and hop, and the parts of the screen come forward |
-| Deploy to prod | The rocket trembles in its steam, without a flame, and stays on the pad |
-| Check and record | The stamp comes down twice |
+| `intake` | The roller door goes up, a sheet of paper slides out and back in, and the door comes down |
+| `change-order` | The pen writes the sheet from the first line to the last |
+| Any approval | A stamp comes down on a blank sheet in front of the barrier's post, leaves a round mark and goes up again |
+| `build` | The two arms weld, with sparks |
+| `gate` | A sheet of light sweeps the empty arch |
+| `deploy-dev` | The model under the dome rises and turns, and white rings leave the mast |
+| `preview` | The three robots look about and hop, and the parts of the screen come forward |
+| `deploy-prod` | The rocket trembles in its steam, without a flame, and stays on the pad |
+| `check-and-record` | The stamp comes down twice |
+| Any other step | The wheel turns once around |
 
 The light is there at once. The movement begins half a second later, when the camera has nearly arrived, and the whole show is over in under three seconds. It runs by the viewer's clock, so it is the same while a replay is paused or the page has lost the factory.
 
@@ -75,7 +81,11 @@ Each place has its name under it, and each crate on the line has its identifier 
 
 ## The camera
 
-The camera starts where the whole line is in view. On a screen taller than wide the line does not fit, so the camera shows the part around the crate that changed last. With no crate on the floor it shows where the line begins: the open end of the belt, Intake above it and, below, the place where the line ends. When the viewer moves the camera for the first time, the scene tells the board, whose hint has then done its work.
+The camera starts where the whole line is in view. On a screen taller than wide the line does not fit, so the camera shows the part around the crate that changed last. With no crate on the floor it shows where the line begins: the open end of the belt, the first place above it and, below, the last, where the line ends. When the viewer moves the camera for the first time, the scene tells the board, whose hint has then done its work.
+
+A longer line is seen from further away. Up to twenty places the whole of it fits a screen of 1024 by 640; the ends of an even longer one can lie outside the first view, and the list of steps and the flat floor have them.
+
+When the line changes while the page is open, it is built anew with the next picture, and what the old one took of the graphics chip's memory is given back. A chosen step that is still there stays in view.
 
 The viewer can turn, move closer and move away, within limits that keep the floor in view. When a run is chosen, the camera goes to its crate and stays with it, from whatever angle and distance the viewer gives it. When none is chosen any more, it goes back to the start. Without a chosen run or step, a camera the viewer has moved is left alone.
 
@@ -104,6 +114,7 @@ When the viewer's system asks for less motion, the camera goes to its places at 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
 | The look | An evening-lit toy factory in teal, bone and coral | A dark control room with neon; a realistic factory | A toy is friendly to a visitor and reads at a glance. Neon control rooms are what everyone draws. Realism needs models and costs smoothness. |
+| A step nobody has designed a machine for | One plain general machine | The step's name in the place of a machine; no machine | It has to work, rest and have its show like the others. That it is plain shows that it is new. |
 | The shape of the line | Two rows joined by a bend | One straight line; a ring | Ten places in one row are too small to read on a laptop. A ring has no beginning and no end. |
 | What says that a person is involved | A figure of a person | A color; a symbol on a sign | A color has to be learned, and amber and red are taken. A sign is one more thing on a machine. A person among machines needs no explanation. |
 | The two kinds of approval | One hand, with an open or a closed eye | Two different hands; two colors | Both are approvals, so the hand is the same. The eye says what differs, without color. |
@@ -118,6 +129,7 @@ When the viewer's system asks for less motion, the camera goes to its places at 
 
 ## Relies on
 
+- The places in their order, their names, which are barriers, and the gate with its way back (`playback` § Places, PLAY-001, PLAY-071). Pinned in `src/scene/scene.test.ts`.
 - Where every crate is, its state, which machines work, when the rocket leaves and what is on the shelf (`playback` § Places, § Live, § Replay). Pinned in `src/scene/scene.test.ts`.
 - Where a person always is, where one is needed, and when a thumbs up of which kind is shown (`playback` § Places, § Live, § Replay, PLAY-008, PLAY-009, PLAY-034, PLAY-036). Pinned in `src/scene/scene.test.ts`.
 - When a place is free for a show (`playback` § Places, PLAY-053). Pinned in `src/scene/scene.test.ts`.

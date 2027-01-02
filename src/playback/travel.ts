@@ -1,5 +1,6 @@
 // The way of a crate through its stays, as pieces of time that follow each other.
-import { PLACES, type Approval, type Place, type Stay, type StayState } from './stays';
+import type { Place, Places } from './places';
+import type { Approval, PlacedStay, StayState } from './stays';
 import type { Where } from './playback';
 
 export interface Piece {
@@ -20,16 +21,15 @@ export interface Piece {
   approval: Approval | null;
 }
 export interface Timing {
-  way(stay: Stay): number;
-  stay(stay: Stay, travelled: boolean): number;
+  way(stay: PlacedStay): number;
+  stay(stay: PlacedStay, travelled: boolean): number;
   failed: number;
   end: number;
 }
-const order = (p: Place | 'entrance') => (p === 'entrance' ? -1 : PLACES.indexOf(p));
 
 /** The pieces from where a crate stands through the stays from `next` on, and off the line if `end` says how. */
 // @spec PLAY-017, PLAY-021, PLAY-026, PLAY-027, PLAY-034
-export function travel(o: { stays: Stay[]; next: number; at: Place | 'entrance'; left: Stay | null; held: boolean; owed?: Approval | null; since: number; start: number; end: 'to-shelf' | 'leaving' | null; timing: Timing; reducedMotion: boolean }): Piece[] {
+export function travel(o: { line: Places; stays: PlacedStay[]; next: number; at: Place | 'entrance'; left: PlacedStay | null; held: boolean; owed?: Approval | null; since: number; start: number; end: 'to-shelf' | 'leaving' | null; timing: Timing; reducedMotion: boolean }): Piece[] {
   const pieces: Piece[] = [];
   let { at, left, held, since, start: clock } = o;
   let launch = false;
@@ -45,7 +45,7 @@ export function travel(o: { stays: Stay[]; next: number; at: Place | 'entrance';
     const stay = o.stays[i]!;
     const moves = stay.place !== at;
     if (moves) {
-      const back = order(stay.place) < order(at);
+      const back = o.line.order(stay.place) < o.line.order(at);
       if (left?.failed && back && !held && at !== 'entrance') add(o.timing.failed, i - 1, { kind: 'at', place: at, state: 'failed' });
       launch ||= left?.place === 'deploy-prod' && left.passed;
       approval ??= left?.approval ?? null;

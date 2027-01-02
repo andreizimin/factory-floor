@@ -1,30 +1,23 @@
 // Everything the board says.
 import type { FeedView } from '../feed/feed';
-import { STEPS, type Outcome, type Run } from '../feed/format';
+import type { Outcome, Run, Step } from '../feed/format';
+import { OWN_LINE } from '../feed/own-line';
 import { changedAt, type Crate, type Floor, type Where } from '../playback/playback';
-import { PLACES, staysOf, type Place, type Stay } from '../playback/stays';
+import type { Place, Places, Spot } from '../playback/places';
+import { staysOf, type Stay } from '../playback/stays';
 import { stopsOf, type WalkStop } from '../playback/walk';
 
-export const PLACE_NAMES: Record<Place, string> = {
-  intake: 'Intake', 'change-order': 'Change order', 'intent-barrier': 'Approve the plan', build: 'Build', gate: 'Gate',
-  'deploy-dev': 'Deploy to dev', preview: 'Preview', 'behavior-barrier': 'Approve the result', 'deploy-prod': 'Deploy to prod', 'check-and-record': 'Check and record',
-};
-// @spec BOARD-003
-export const HOW: Record<Place, string> = {
-  intake: 'A request for one of the apps is taken from the list of tickets and gets a copy of the app to work on.',
-  'change-order': 'The factory writes down what will change and what will not, before anything is touched.',
-  'intent-barrier': 'The plan waits here for Andrei, and nothing is built until he approves it.',
-  build: 'The change is designed, tested and written, in that order.',
-  gate: 'Every check of the app runs, and the work is compared with the plan, so that a change that fails goes back to the build.',
-  'deploy-dev': 'The change goes to a test address that works like the real app.',
-  preview: 'AI reviewers who did not build the change try it out and look for faults.',
-  'behavior-barrier': 'The change waits here for Andrei to try it, and nothing is released until he approves it.',
-  'deploy-prod': 'The change goes live for everyone who uses the app.',
-  'check-and-record': 'The live app is checked, and what happened is written down for the next time.',
-};
-/** What the guided walk says at each stop: what happens there and why. A change to what a step does concerns HOW as well. */
-// @spec BOARD-073
-export const WALK: Record<Place, string> = {
+/** The name of a place, or of a step the line no longer has. */
+// @spec BOARD-110
+const nameOf = (line: Places, { place, step }: { place: Place | null; step: Step }): string => (place !== null ? line.spot(place).name : (OWN_LINE.steps.find((s) => s.id === step)?.name ?? step));
+/** What a step's panel, "How it works" and a screen reader say of a place. */
+// @spec BOARD-003, BOARD-062
+export const wordsOf = ({ text, beside }: Spot): string[] => [text, ...(beside.length ? [besideAs(beside)] : [])];
+/** With which steps one runs. */
+// @spec BOARD-062, FLAT-002
+export const besideAs = (names: string[]): string => `At the same time as ${names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`}`;
+/** What the guided walk says at the places the page knows: what happens there and why. */
+const WALK = new Map<Place, string>(Object.entries({
   intake: "A request for one of Andrei's projects comes in. It gets a copy to work on, so that nothing live can break.",
   'change-order': 'The factory writes down what will change, so that there is a plan to agree on before any work is done.',
   'intent-barrier': 'Andrei is asked to approve the plan. Without his yes, nothing is built.',
@@ -35,7 +28,18 @@ export const WALK: Record<Place, string> = {
   'behavior-barrier': 'Andrei is asked to approve the result. Without his yes, nothing is released.',
   'deploy-prod': 'Only now does the change go live, so that nobody gets anything untested.',
   'check-and-record': 'The live version is checked, because a release can still go wrong.',
-};
+}));
+/** What the guided walk says at a stop, whatever its ticket; at a place the page does not know, how the factory's explanation begins. */
+// @spec BOARD-073
+export const toldAt = ({ place, text }: Spot): string => WALK.get(place) ?? /^.*?\.(?=\s|$)/s.exec(text)?.[0] ?? text;
+const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+/** What invites to the walk. */
+// @spec BOARD-070, BOARD-111
+export function invitationTo(run: Run, line: Places): string {
+  const seconds = stopsOf(run, line).at(-1)!.to;
+  const minutes = Math.round(seconds / 60);
+  return `New here? Follow one request for Andrei's projects through the factory, in about ${seconds < 90 ? 'a minute' : `${NUMBERS[minutes - 1] ?? minutes} minutes`}.`;
+}
 const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 /** What happened to the walk's ticket at a stop, as far as the record says. */
 // @spec BOARD-073
@@ -65,12 +69,12 @@ export const titleOf = (run: Run): string => (run.title === null ? 'Title not pu
 export function whereabouts(crate: Crate | null, run: Run, floor: Floor): string {
   if (floor.replay && floor.replay.playing !== run.id) return floor.replay.over.includes(run.id) ? ended(run) : 'Not yet';
   const { where } = crate ?? {};
-  if (where?.kind === 'way') return `${where.back ? 'Sent back to' : 'Moving to'} ${PLACE_NAMES[where.to]}`;
+  if (where?.kind === 'way') return `${where.back ? 'Sent back to' : 'Moving to'} ${floor.line.spot(where.to).name}`;
   if (where?.kind !== 'at') return ended(run);
-  const name = PLACE_NAMES[where.place];
+  const { name, barrier } = floor.line.spot(where.place);
   switch (where.state) {
     case 'working': return name;
-    case 'waiting': return where.place === 'intent-barrier' ? 'Waiting for Andrei to approve the plan' : where.place === 'behavior-barrier' ? 'Waiting for Andrei to approve the result' : 'Waiting for Andrei';
+    case 'waiting': return where.place === 'intent-barrier' ? 'Waiting for Andrei to approve the plan' : where.place === 'behavior-barrier' ? 'Waiting for Andrei to approve the result' : barrier ? `Waiting for Andrei at ${name}` : 'Waiting for Andrei';
     case 'asking': return 'Waiting for an answer from Andrei';
     case 'stopped': return `Stopped at ${name}, needs Andrei`;
     case 'failed': return `${name} did not pass`;
@@ -92,15 +96,15 @@ export function stateOf({ run, where }: Crate): string {
 }
 /** How a run stands at each place by its record. */
 // @spec FLAT-007
-export function stoodAt(run: Run): Record<Place, string[]> {
-  const stays = staysOf(run);
-  const furthest = Math.max(...stays.map((s) => PLACES.indexOf(s.place)));
-  return Object.fromEntries(stopsOf(run).map(({ place, approval, sentBack }, i) => {
+export function stoodAt(run: Run, line: Places): Map<Place, string[]> {
+  const stays = staysOf(run, line);
+  const furthest = Math.max(...stays.map((s) => (s.place === null ? -1 : line.order(s.place))));
+  return new Map(stopsOf(run, line).map(({ place, approval, sentBack }, i) => {
     const last = stays.findLastIndex((s) => s.place === place);
     const stay = stays[last];
     const how = stay ? (stay.present ? `Now: ${STATES[stay.state]}` : endOf(stay, stays[last + 1], run)) : approval ? approvedAs(approval.reviewed) : furthest > i ? 'Did not stop here' : 'Not reached';
     return [place, [how, ...(sentBack ? [`Sent back from here ${times(sentBack)}`] : [])]];
-  })) as Record<Place, string[]>;
+  }));
 }
 
 export interface Entry {
@@ -140,23 +144,23 @@ export function entries(floor: Floor, runs: Run[]): Entry[] {
 
 export interface PanelStay { place: string; ended: string; took: string | null; present: boolean }
 // @spec BOARD-023, BOARD-025, BOARD-028, BOARD-080
-export function panelStays(run: Run, until: number): PanelStay[] {
-  const stays = staysOf(run);
+export function panelStays(run: Run, until: number, line: Places): PanelStay[] {
+  const stays = staysOf(run, line);
   const reviewers = ({ state, present }: Stay): PanelStay[] =>
     run.review && present && state === 'working' ? [{ place: 'Reviewers', ended: `${run.review.done} of ${run.review.of} done`, took: length(until - Date.parse(run.review.startedAt)), present: false }] : [];
   return stays.flatMap((s, i) => {
     const end = s.present ? until : s.end && Date.parse(s.end);
-    const stay: PanelStay = { place: PLACE_NAMES[s.place], ended: endOf(s, stays[i + 1], run), took: s.start && end ? length(end - Date.parse(s.start)) : null, present: s.present };
+    const stay: PanelStay = { place: nameOf(line, s), ended: endOf(s, stays[i + 1], run), took: s.start && end ? length(end - Date.parse(s.start)) : null, present: s.present };
     const unseen = s.approval && !s.approval.waited ? s.approval : null;
-    return unseen ? [stay, { place: PLACE_NAMES[unseen.place], ended: approvedAs(unseen.reviewed), took: null, present: false }] : [stay, ...reviewers(s)];
+    return unseen ? [stay, { place: nameOf(line, { place: unseen.place, step: s.step }), ended: approvedAs(unseen.reviewed), took: null, present: false }] : [stay, ...reviewers(s)];
   });
 }
 export interface Headline { number: string; words: string }
 const span = (from: string, to: string) => Date.parse(to) - Date.parse(from);
 /** What sums a run up: each number with its words. */
 // @spec BOARD-089
-export function headlines(run: Run, until: number): Headline[] {
-  const way = [...run.steps.map((s) => s.step), run.step].map((s) => STEPS.indexOf(s));
+export function headlines(run: Run, until: number, line: Places): Headline[] {
+  const way = [...run.steps.map((s) => s.step), run.step].flatMap((s) => line.machineOf(s) ?? []).map((p) => line.order(p));
   const iterations = 1 + way.filter((s, i) => i > 0 && s < way[i - 1]!).length;
   const approvals = run.waits.filter((w) => w.kind === 'approval');
   return [
@@ -171,10 +175,10 @@ export function headlines(run: Run, until: number): Headline[] {
 export const tokensAs = (n: number): string => (n < 1000 ? `${n}` : n < 999_500 ? `${Math.round(n / 1000)}K` : `${(n / 1_000_000).toFixed(1)}M`);
 /** Where an open run is, by its record; null once it has ended. */
 // @spec BOARD-090
-export function nowAt(run: Run): string | null {
-  const stay = staysOf(run).find((s) => s.present);
+export function nowAt(run: Run, line: Places): string | null {
+  const stay = staysOf(run, line).find((s) => s.present);
   if (!stay) return null;
-  return PLACE_NAMES[stay.place] + (stay.state === 'waiting' || stay.state === 'asking' ? ', waiting for Andrei' : stay.state === 'stopped' ? ', stopped' : '');
+  return nameOf(line, stay) + (stay.state === 'waiting' || stay.state === 'asking' ? ', waiting for Andrei' : stay.state === 'stopped' ? ', stopped' : '');
 }
 // @spec BOARD-027
 export const approvedAs = (reviewed: boolean | null): string => (reviewed === null ? 'Approved' : reviewed ? 'Reviewed and approved' : 'Approved without looking');
@@ -184,7 +188,7 @@ function endOf(stay: Stay, next: Stay | undefined, run: Run): string {
   if (stay.state === 'stopped') return 'Dealt with';
   if (stay.state === 'waiting') return !next && run.outcome === 'rejected' ? 'Turned down' : stay.failed || (!next && !stay.passed) ? 'Did not go on' : approvedAs(stay.reviewed);
   if (stay.failed) return 'Did not pass';
-  const steppedIn = next ? next.place === stay.place && next.state !== 'working' : true;
+  const steppedIn = next ? next.step === stay.step && next.place === stay.place && next.state !== 'working' : true;
   return steppedIn && !stay.passed ? 'Interrupted' : 'Passed';
 }
 function length(ms: number): string {

@@ -6,7 +6,7 @@ Andrei's software factory carries requests for his projects from a Linear ticket
 
 ## Approach
 
-The factory floor is a public web page, https://andrei-factory.andreizimin.com, that shows the pipeline as a toy factory in 3D. A conveyor line passes eight machines, one for each step of a run, and two barriers, one for each of Andrei's approvals. Each run is a crate that rides the line.
+The factory floor is a public web page, https://andrei-factory.andreizimin.com, that shows the pipeline as a toy factory in 3D. A conveyor line passes a machine for each step of a run and a barrier for each of Andrei's approvals, which today are eight and two. Each run is a crate that rides the line.
 
 ### The picture is the record
 
@@ -29,7 +29,9 @@ What happens to a run has a place in the picture:
 | A run ships | The crate takes its place on a shelf |
 | A run is rejected, abandoned or taken back | The crate leaves the line without reaching the shelf |
 
-Only people look like people on the floor; everything else is plainly a machine. At which steps a person decides is not known to the page. The factory's description of itself says it, and the factory sends that description with the runs.
+Only people look like people on the floor; everything else is plainly a machine.
+
+Which steps there are, in what order, what each is called and does, and where a person decides, the page takes from the factory's description of itself, which the factory sends with the runs. A step that is added to the factory therefore stands on the floor by itself, as a plain general machine until someone designs one for it, and one that is removed is gone.
 
 ### Something to watch when nothing is running
 
@@ -43,13 +45,13 @@ While the floor is shown flat, the step's panel has a small drawing of the machi
 
 ### The same floor, laid flat
 
-A viewer can switch the picture to a plain drawing: the ten places of the line as boxes joined by arrows, with each open ticket in the box where it is. It is for a question the 3D picture answers only by looking around, how the line goes and how one ticket fared on it. Choosing a ticket shows in every box how it stood there.
+A viewer can switch the picture to a plain drawing: the places of the line as boxes joined by arrows, with each open ticket in the box where it is. It is for a question the 3D picture answers only by looking around, how the line goes and how one ticket fared on it. Choosing a ticket shows in every box how it stood there.
 
 It is the same floor at the same moment, live, in a replay and in the guided walk, and it claims nothing that the 3D picture does not. Nothing moves in it. The page opens in 3D, and a browser that cannot draw in 3D has the flat floor in its place.
 
 ### A walk for a first-time visitor
 
-A visitor can take a guided walk of a little over a minute. It follows the real ticket that shipped last from one end of the line to the other. At each of the ten places the camera stops, and a panel says in a line what happens there and why, where a person decides, and what happened to this ticket there.
+A visitor can take a guided walk of a little over a minute. It follows the real ticket that shipped last from one end of the line to the other. At each place the camera stops, and a panel says in a line what happens there and why, where a person decides, and what happened to this ticket there.
 
 The walk is a shortened telling. It passes each place once and says in words where the ticket was sent back. It claims nothing about the ticket that the record does not hold.
 
@@ -78,7 +80,7 @@ A second list names the steps of the line in their order. Choosing one shows its
 - **Controlling the factory.** Nothing can be started, answered or approved here. There is no sign-in.
 - **Deciding what is public.** The factory decides that before it sends anything. The page shows all it is given.
 - **Reports.** Counts, averages and trends of runs belong to the factory's metrics.
-- **A picture of any pipeline.** The floor shows this factory's eight steps, not whatever steps it is given.
+- **Other pipelines.** The floor draws whatever steps this factory's description lists, in one line. It is no tool for showing another pipeline.
 
 ## Tenets
 
@@ -106,8 +108,8 @@ Six components, each a leaf design under `docs/intent/`:
 
 | Component | Prefix | Owns |
 |---|---|---|
-| `feed` | FEED | Fetching the public file, checking that it can be used, and what the page does when it is late, missing or in a format it does not know. |
-| `playback` | PLAY | What the floor shows at any moment: where each run is, how it gets from one step to the next, when and how past runs are replayed, and the guided walk. |
+| `feed` | FEED | Fetching the public file, checking that it can be used, reading from it the line the factory describes, and what the page does when it is late, missing or in a format it does not know. |
+| `playback` | PLAY | The places on the line, and what the floor shows at any moment: where each run is, how it gets from one step to the next, when and how past runs are replayed, and the guided walk. |
 | `scene` | SCENE | The 3D picture: the line, the machines, the crates, the light and the camera. |
 | `flat` | FLAT | The flat picture: the line as boxes and arrows, the tickets in them, and how a chosen ticket stood at each place. |
 | `board` | BOARD | The page around the picture: the list of tickets, a ticket's panel, the list of steps, a step's panel, the replay's controls, the guided walk's invitation and panel, and all wording. |
@@ -122,6 +124,17 @@ The page is written in TypeScript with Three.js for the picture, built with Vite
 ### The page works out the movement
 
 The factory sends where each run is and what it has been through, never how to show it. The page derives all movement. The factory stays free of anything about pictures, and the page can change its look without a change to the factory.
+
+### The line comes from the factory's description
+
+The factory describes its own steps in one file, and runs by it. The floor draws its line from that same description, so that the two cannot drift apart and a change in the factory needs no work here. What the page adds is how a step looks: it has a machine for each step it knows and a general one for any other.
+
+Where there is no description, or one that cannot be used, the page has a copy of its own of the line as it was when the page was made. It then says of nobody that they decide there.
+
+Alternatives considered:
+
+- **Steps built into the page.** Each can be drawn and explained with care, but the floor is wrong from the day the factory changes until someone changes the floor.
+- **Names and order from the file, the set of steps from the page.** A new step would be missing from the picture, and a run that reaches it could not be shown.
 
 ### The page asks for the file
 
@@ -142,12 +155,12 @@ Alternatives considered:
 
 ### Every page but production can show every situation
 
-A preview is worth little if the factory happens to be idle. Every address other than production, such as the temporary site a ticket is tried on, shows the factory's real public file and can be switched to a made-up busy day that contains every situation in the table above. The production page has no such switch, because it shows no run and no event that did not happen.
+A preview is worth little if the factory happens to be idle. Every address other than production, such as the temporary site a ticket is tried on, shows the factory's real public file and can be switched to a made-up busy day that contains every situation in the table above. There the line of that day can also be made longer or shorter, to see a step that the factory does not have yet. The production page has no such switch, because it shows no run and no event that did not happen.
 
 ## Relies on
 
 - The page draws the public file the factory sends, in the format and with the title rule the factory defines (`andreizimin/software-factory-andrei`, `floor` § The public file, § When a title is public, FLOOR-001, FLOOR-003, FLOOR-010, FLOOR-011). To be pinned by `feed`.
-- The factory's description of itself, sent with the runs, names the approval of each step (`andreizimin/software-factory-andrei`, `shape` § Steps, SHAPE-002, and `floor` § The public file, FLOOR-014). To be pinned by `feed`.
+- The factory's description of itself, sent with the runs, gives the steps in their order, with the name, explanation and approval of each, the gate and the way back from it (`andreizimin/software-factory-andrei`, `shape` § Steps, SHAPE-002, and `floor` § The public file, FLOOR-014). To be pinned by `feed`.
 - Whether Andrei reviewed a change he approved is to be part of an approval in the runs. The factory does not record it yet. To be pinned by `feed`.
 - The machines and barriers are the factory's steps and approvals (`andreizimin/software-factory-andrei`, `conductor` § Steps, § Run status and outcome, RUN-001, RUN-004, RUN-005). To be pinned by `playback`.
 - The repository, its commands, its CI and its two environments follow the factory's contract (`andreizimin/software-factory-andrei`, `contract` § Layout, § Commands, § CI and environments). Checked by the factory's conformance check.

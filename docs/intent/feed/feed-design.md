@@ -20,12 +20,12 @@ While the page is hidden, the feed does not ask. When the page is shown again, i
 A file is used only if all of this holds:
 
 - Its format is 1.
-- Every run has every part the format names, with steps, statuses, outcomes and kinds the page knows, and times that are times.
+- Every run has every part the format names, with statuses, outcomes and kinds the page knows, and times that are times. An open run is at a step of the line (§ The line). Where it or an ended run was before, the line need not have any more.
 - It was made no earlier than the file already in use. Two copies of the file can arrive out of order through the content network.
 
 Four parts may be missing, because the factory's versions differ in whether they send them:
 
-- **The factory's description of itself**, `factory`. The page takes from its `steps` the `id` of each step whose `approval` is an object, which a list is not. Steps the page does not know are left out.
+- **The factory's description of itself**, `factory` (§ The line).
 - **Whether Andrei reviewed a change he approved**, `reviewed`, on an approval: true or false.
 - **The review under way**, `review`, on a run: when it began, `startedAt`, how many reviewers it has, `of`, and how many of them are done, `done`. It is null while nobody reviews the run.
 - **The tokens a run used**, `tokens`, on a run: one whole number, for all of its work together.
@@ -34,9 +34,19 @@ When one of them is missing or holds something else, the file is still used, and
 
 Parts the page does not know are ignored. A file that fails any check is refused as a whole, because a floor with one run left out would look complete and be wrong.
 
+## The line
+
+The line is what the factory's description says about its steps: their order, and for each its name, what it does, the approval at its end with its name and explanation, whether it is a gate, the step that a gate sends a change back to, and the steps that run at the same time. Two steps do that when they wait for the same one.
+
+A description is used only as a whole. It needs at least one step, and every step needs an identifier of its own, a name and an explanation, as does every approval a name and an explanation. What only adds to the picture, the gate, the way back and what runs alongside, is left out where it makes no sense.
+
+Otherwise, and until the first file is there, the feed passes on the page's own line: today's eight steps and two approvals, in the factory's words. It says that this is the page's own, because the page does not know then where Andrei decides.
+
+An open run at a step that the line does not have cannot be shown. Left out it would be missing, and anywhere else it would be in the wrong place. So its file is refused.
+
 ## What it says
 
-With the runs, the feed passes on the steps at which Andrei approves, as the file in use names them, and says which of these holds:
+With the runs, the feed passes on the line of the file in use, and says which of these holds:
 
 | State | When | What the page has |
 |---|---|---|
@@ -52,7 +62,9 @@ It also passes on when it last had a good answer, which is the moment up to whic
 
 ## The made-up day
 
-On every address other than production and on a developer's machine, the feed can take its files from a made-up busy day instead: a prepared series of public files, each with its moment, that together contain every situation the high-level design lists. They describe the factory as having its two approvals, and hold approvals given after a review, without one, and without a word about it, and a review under way from its first reviewer to its last. Some of its ended runs have tokens and some have none. They pass the same checks and take the same way through the page as real ones, so what is previewed is what the real page would do.
+On every address other than production and on a developer's machine, the feed can take its files from a made-up busy day instead: a prepared series of public files, each with its moment, that together contain every situation the high-level design lists. They hold the factory's description as it is today, approvals given after a review, without one, and without a word about it, and a review under way from its first reviewer to its last. Some of its ended runs have tokens and some have none. They pass the same checks and take the same way through the page as real ones, so what is previewed is what the real page would do.
+
+With `line=longer` in the page's address, that day's line has twelve steps and three approvals, and two of the steps run at the same time. With `line=shorter` it has seven steps, and one ended run was at the step that is gone. The address of production has no such effect.
 
 After its last file the made-up day starts again. Switching it on or off drops everything on the floor, and the page goes on as if it had just been opened.
 
@@ -64,19 +76,22 @@ The build for production leaves the made-up day out altogether.
 |---|---|---|---|
 | How often to ask | Every five seconds | Every second; every 30 seconds | With the factory's sending and the two seconds of caching, five keeps a change within the ten seconds the page aims for. Each second would cost battery for nothing. |
 | A file with one bad run | Refuse the file | Leave the run out | A missing crate cannot be seen to be missing. |
-| A description, a `reviewed`, a `review` or `tokens` that cannot be used | Take it as missing | Refuse the file | Without them the floor shows less, but nothing false. Refusing would take the runs away because of a part that only adds to what is shown. |
+| A `reviewed`, a `review` or `tokens` that cannot be used | Take it as missing | Refuse the file | Without them the floor shows less, but nothing false. Refusing would take the runs away because of a part that only adds to what is shown. |
+| A description with one faulty step | The page's own line in its place | Leave the step out; refuse the file | A line with a step missing looks complete and is wrong. The runs are still right, and nearly always the page's own line fits them. |
+| An open run at a step the line lacks | Refuse the file | Show the run at the step before | The run is not there. An older step in the record of a run only leaves a gap in what it has been through. |
+| Where the longer and the shorter line are tried | In the address, on the made-up day | A button; a step in the day itself | A button would be there for everyone who looks at a preview, and the day would show a step that the factory does not have. |
 | Where the made-up day enters | As files, at the feed | As states, at the picture | The whole page is then exercised by it. |
 
 ## Relies on
 
 - The file's format, its parts and its guarantee to hold the whole picture (`andreizimin/software-factory-andrei`, `floor` § The public file, FLOOR-001, FLOOR-002, FLOOR-003, FLOOR-006, FLOOR-007). Pinned in `src/feed/feed.test.ts` with a file made by the factory's own code and kept as a sample.
-- Which steps have an approval, from the factory's description of itself (`andreizimin/software-factory-andrei`, `shape` § Steps, SHAPE-002; `floor` § The public file, FLOOR-014). Unpinned until the factory sends it and the sample can be made with it.
+- The steps in their order, with names, explanations, approvals, gate, ways back and what runs alongside, from the factory's description of itself (`andreizimin/software-factory-andrei`, `shape` § Steps, SHAPE-002; `floor` § The public file, FLOOR-014). Pinned in `src/feed/feed.test.ts` with the description in a file the factory sent, kept as a sample.
 - That an approval says with `reviewed` whether Andrei looked at the change. The name is this page's proposal to the factory, which does not define it yet. Unpinned: under another name every approval would count as unknown.
 - What the review under way holds, and that it is null while there is none (`andreizimin/software-factory-andrei`, `floor` § The public file, FLOOR-018). Pinned in `src/feed/feed.test.ts` with a file the factory sent while a review was under way, kept as a sample.
 - That a run says with `tokens` how many it used. The name is this page's proposal to the factory, which does not send it yet. Unpinned: under another name the page would show no tokens.
-- The names of steps, statuses and outcomes (`andreizimin/software-factory-andrei`, `conductor` § Steps, § Run status and outcome, RUN-001, RUN-004, RUN-005). To be pinned by the same sample.
+- The names of statuses and outcomes (`andreizimin/software-factory-andrei`, `conductor` § Steps, § Run status and outcome, RUN-001, RUN-004, RUN-005). To be pinned by the same sample.
 - The address of the file, for how long copies of it are kept, and what is answered when there is none (`hosting` § The run data). Pinned in `e2e/live.spec.ts`.
 
 ## References
 
-- HLD § The picture is the record; § The page asks for the file; § Every page but production can show every situation.
+- HLD § The picture is the record; § The page asks for the file; § Every page but production can show every situation; § The line comes from the factory's description.

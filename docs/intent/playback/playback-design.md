@@ -13,22 +13,24 @@ It is a calculation without a clock, a screen or 3D of its own: given the runs, 
 
 ## Places
 
-The line has ten places in this order: `intake`, `change-order`, the intent barrier, `build`, `gate`, `deploy-dev`, `preview`, the behavior barrier, `deploy-prod`, `check-and-record`. After them comes the shelf.
+The places follow from the line the feed passes on: the machine of each step in the line's order, and right after it the barrier of its approval, if it has one. After them comes the shelf. Today that makes ten places: `intake`, `change-order`, the intent barrier, `build`, `gate`, `deploy-dev`, `preview`, the behavior barrier, `deploy-prod`, `check-and-record`. Steps that run at the same time stand one after the other, because a run's record names one step at a time.
+
+Everything that shows a moment gets the line with it, so that the picture, the boxes and the words are never of two different lines.
 
 An open run's crate stands where its record says:
 
 | Status | Place | State |
 |---|---|---|
 | `running` | The machine of its step | working |
-| `waiting-approval` in `change-order` or `preview` | The barrier after that machine | waiting |
+| `waiting-approval` | The barrier after the machine of its step | waiting |
 | `waiting-answer` | The machine of its step | asking |
 | `stopped` | The machine of its step | stopped |
 
-Should an approval ever be waited for in another step, the crate waits at that step's machine.
+Should an approval be waited for in a step that has no barrier on the line, as in a run from before the line changed, the crate waits at that step's machine.
 
 A project may leave out steps. Its crates pass the machines of those steps without stopping.
 
-A person always stands where the factory's description says that Andrei approves: at the barrier after `change-order` or `preview`, and at the machine of any other step. The line itself has its two barriers whatever the description says. Should an approval move to another step, the person moves with it and the barrier does not.
+A person always stands at every barrier, because the factory's description says that Andrei approves there. On the page's own line, which stands in for a missing description, nobody does.
 
 A person is needed, for as long as it lasts, wherever a crate waits, asks or has stopped.
 
@@ -38,11 +40,13 @@ A place is free for a show when nothing on the floor is at it, passes it or has 
 
 ## The past of a run
 
-From a run's attempts at steps and the times Andrei was needed, playback makes a list of stays: a place, a state, and from when to when. An attempt at `change-order` or `preview` in which an approval was asked for becomes two stays: at the machine until the request was shown to Andrei, and at the barrier until he dealt with it. The record does not say when the approval was first asked for, so the time a request lay unseen is counted as work at the machine.
+From a run's attempts at steps and the times Andrei was needed, playback makes a list of stays: a place, a state, and from when to when. An attempt at a step with a barrier in which an approval was asked for becomes two stays: at the machine until the request was shown to Andrei, and at the barrier until he dealt with it. The record does not say when the approval was first asked for, so the time a request lay unseen is counted as work at the machine.
 
 A question put to Andrei and a stop that needed him become stays too, at the machine of their step: asking or stopped, from when he was shown it until he dealt with it. If work went on around it, the crate works, asks, and works again.
 
 While a run waits, the file does not say since when. The start of that stay and the end of the work before it are then unknown, and nothing is made up for them.
+
+A step that the line no longer has keeps its stays, because they happened and the words tell of them. But they have no place: the crate goes from the stay before to the one after, and nobody sees an approval given there. A run that has ended and has no stay with a place is on the shelf if it shipped, and otherwise only in words. There is nothing of it to replay or to walk along.
 
 An approval that was given before it was shown leaves no stay at the barrier; the crate only passes it. Times that overlap, which happens because GitHub's clock is not the factory's, are cut so that no stay ends before it begins.
 
@@ -60,6 +64,8 @@ A run that has ended goes through its stays in the same way and then off the lin
 
 If the page was hidden for more than a minute, everything is put in place as when it opens, also what is new or has ended. Only the thumbs up for approvals that were given meanwhile are shown then, at each place the one of the attempt that ended last. The floor stays live until they are gone, and a replay then begins at its start. If the viewer has chosen the replay, it goes on and none is shown.
 
+When a file brings other places, or the same in another order, the old ways lead past machines that are gone. Everything is then put in place as after a minute hidden, and a replay begins anew, paused or not and as fast as it was. When only a name, an explanation, the gate or a way back is different, nothing moves for it.
+
 When the feed has lost the factory, nobody knows whether work goes on. The crates stay where they were last known to be, and their time stands still.
 
 - **Going back.** A crate whose run returns to an earlier step is carried back to it above the line.
@@ -68,7 +74,7 @@ When the feed has lost the factory, nobody knows whether work goes on. The crate
 - **Shipped.** The crate goes to the shelf. The shelf holds the 15 runs that shipped last.
 - **Rejected, abandoned or reverted.** The crate is lifted off the line and is gone. It is never put on the shelf.
 
-A run that is new to the file enters at `intake`, even when it is already further on, and travels to its place. One that ended a minute ago or longer does not travel. It began and ended while the page had lost the factory, and only the thumbs up for its approvals are shown.
+A run that is new to the file enters at the first place, even when it is already further on, and travels to its place. One that ended a minute ago or longer does not travel. It began and ended while the page had lost the factory, and only the thumbs up for its approvals are shown.
 
 Of a run that is new to the file and is not travelling, only what was approved after the file before was sent counts as missed. What is older was not missed: a file can bring back an old run, as the made-up day does when it starts over.
 
@@ -90,11 +96,11 @@ The made-up day is shown as live, as if each of its files had just been sent. It
 
 ## The guided walk
 
-The walk is for a visitor who has never heard of the factory. It takes the run that shipped last at the moment it is started and leads its crate once along the line, from place to place in their order. It stays with that run as its record was then, whatever a later file says, except that it drops the title when the factory holds it back.
+The walk is for a visitor who has never heard of the factory. It takes the run that shipped last at the moment it is started and leads its crate once along the line, from place to place in their order. It stays with that run as its record was then, and with the line as it was then, whatever a later file says, except that it drops the title when the factory holds it back.
 
 A real run is seldom tidy: it fails, goes back, asks, stops. Told in full it would take minutes and bury the story, so the walk leaves the returns and the interruptions out of the picture. It is the one place where the floor shows less than the record holds. For the words, playback says of each place whether the run ever stood there, how often it went back from there, and which approval is recorded there. It also says whether that approval's thumbs up has appeared yet, so that the words can come with it.
 
-A stop lasts seven seconds, and eight where there is more to see or to read: at the barriers, at `deploy-prod`, where the run went back from, and where it never stood. The crate arrives within two seconds. It waits at a barrier and is worked on at a machine. In the middle of a stop at a barrier it goes on, and the thumbs up appears if an approval is recorded there; in the middle of the stop at `deploy-prod` it goes on, and the rocket leaves. So both are seen while the camera is still there. The crate is then ahead of the walk for a moment and waits at its next place.
+A stop lasts seven seconds, and eight where there is more to see or to read: at every barrier, at `deploy-prod`, where the run went back from, and where it never stood. The crate arrives within two seconds. It waits at a barrier and is worked on at a machine. In the middle of a stop at a barrier it goes on, and the thumbs up appears if an approval is recorded there; in the middle of the stop at `deploy-prod` it goes on, and the rocket leaves. So both are seen while the camera is still there. The crate is then ahead of the walk for a moment and waits at its next place.
 
 Where the run never stood, the crate is not shown standing. It stays at the last place it stood at and passes this one on its way.
 
@@ -114,6 +120,9 @@ The walk has a time of its own, which stands still while the viewer has paused i
 | What was missed while the page was hidden or had lost the factory | A thumbs up is always shown, a rocket only when its crate still travels | Neither; both | Andrei approves outside this page and comes back to it afterwards, so without this he would seldom see the answer to his own approval. That a change has shipped is still to be seen: its crate is on the shelf. |
 | Which run the walk follows | The one that shipped last | A made-up example | The production page shows nothing that did not happen. A made-up run would always be tidy, but a visitor could not trust the rest of the page. |
 | Returns in the walk | Told in words | Shown, as in a replay | A run that was sent back five times would take several minutes, and the visitor would lose the order of the steps. |
+| Steps that run at the same time | One after the other on the line | A belt that forks | A run's record names one step at a time, so no crate could be shown in both branches. The words say that the steps run together. |
+| A stay at a step that is gone | Keep it in the words, without a place | Keep a place for it on the line; leave it out everywhere | A machine for a step the factory no longer has would say that it still has it. Leaving it out of the words would hide what the record holds. |
+| The line changes while the page is open | Put everything in place | Let the crates travel on | A way from or to a place that is gone cannot be drawn, and the line changes once in months. |
 | How long a stay at a barrier is | From when Andrei was shown the request | Guess when it was asked for | A guess would be shown as if it were known. |
 
 ## Open Questions & Future Decisions
@@ -125,12 +134,14 @@ The walk has a time of its own, which stands still while the viewer has paused i
 ## Relies on
 
 - Runs come complete, checked and in the format's names, with the state of the feed (`feed` § What it accepts, § What it says). Pinned in `src/playback/playback.test.ts`.
-- The steps with an approval, and whether a change was reviewed (`feed` § What it accepts, § What it says, FEED-015, FEED-016). Pinned in `src/playback/playback.test.ts`.
-- The steps in their order, and what each status means (`andreizimin/software-factory-andrei`, `conductor` § Steps, § Run status and outcome, RUN-001, RUN-004, RUN-005). Pinned in `src/playback/playback.test.ts` through the feed's sample.
+- The line: its steps in their order, the approval of each, and whether it is the page's own (`feed` § The line, FEED-015, FEED-040). Pinned in `src/playback/playback.test.ts`.
+- That an open run is at a step of the line (`feed` § The line, FEED-011). Pinned in `src/feed/feed.test.ts`.
+- Whether a change was reviewed (`feed` § What it accepts, FEED-016). Pinned in `src/playback/playback.test.ts`.
+- What each status means (`andreizimin/software-factory-andrei`, `conductor` § Steps, § Run status and outcome, RUN-001, RUN-004, RUN-005). Pinned in `src/playback/playback.test.ts` through the feed's sample.
 - A step-in's times are when a request was shown to Andrei and when he dealt with it (`andreizimin/software-factory-andrei`, `run-record` § Step-ins, REC-020, REC-022). Pinned in the same way.
 
 - How far apart the places and the crates of a queue are drawn, which decides from which crate on a queue takes the room of the place before (`scene` § The line). Pinned in `src/playback/playback.test.ts`.
 
 ## References
 
-- HLD § The picture is the record; § Something to watch when nothing is running; Key Design Decision *The page works out the movement*; tenet *True over lively*.
+- HLD § The picture is the record; § Something to watch when nothing is running; Key Design Decisions *The page works out the movement*, *The line comes from the factory's description*; tenet *True over lively*.

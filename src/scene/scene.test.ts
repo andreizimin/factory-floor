@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { feed, ms, reached, run, shipped } from '../testing/runs';
+import { describedAs, DESCRIBED, feed, LINE, LONGER, ms, PLACES, placesFrom, reached, run, shipped, SHORTER } from '../testing/runs';
 import { isFree, Playback, type Crate, type Floor, type Where } from '../playback/playback';
-import { PLACES, type Place } from '../playback/stays';
-import { AMBER, Colors, crateLook, distanceFor, paceOf, personLook, placeLook, positionOf, RED, rocketLook, Shows, STILL, thumbHeight, thumbLook, type ShowLook } from './look';
-import { buildMachine } from './machines';
+import type { Place, Places } from '../playback/places';
+import { AMBER, atTheBack, Colors, crateLook, distanceFor, Layout, paceOf, personLook, placeLook, RED, rocketLook, Shows, STILL, thumbHeight, thumbLook, type ShowLook } from './look';
+import { buildLine } from './line';
+import { buildMachine as build } from './machines';
 import { PersonModel, ThumbModel } from './people';
 import { pickAt } from './pick';
 import * as T from 'three';
@@ -11,11 +12,14 @@ import { Scene as Stage } from 'three';
 import { placeNames, type Name } from './names';
 import { EFFECTS, Smooth } from './smooth';
 
+const layout = new Layout(LINE);
+const positionOf = (place: Place) => layout.positionOf(place);
+const buildMachine = (stage: T.Object3D, place: Place) => build(stage, layout, place);
 const crate = (where: Where, over = {}): Crate => ({ run: run(over), where, arrived: true });
 const at = (place: Place, state: 'working' | 'waiting' | 'asking' | 'stopped' | 'failed' = 'working', queue = 0): Where => ({ kind: 'at', place, state, queue });
 const way = (from: Place, to: Place, progress: number, back = false, afterFailure = false): Where => ({ kind: 'way', from, to, progress, back, afterFailure });
-const floor = (crates: Crate[], current = true): Floor => ({ mode: 'live', chosenByViewer: false, current, until: 0, openRuns: crates.length, crates, rocket: null, people: [], needed: [], thumbs: [], replay: null, walk: null });
-const look = (where: Where, over = {}, reducedMotion = false) => crateLook(crate(where, over), { color: '#3388aa', reducedMotion });
+const floor = (crates: Crate[], current = true): Floor => ({ line: LINE, mode: 'live', chosenByViewer: false, current, until: 0, openRuns: crates.length, crates, rocket: null, people: [], needed: [], thumbs: [], replay: null, walk: null });
+const look = (where: Where, over = {}, reducedMotion = false) => crateLook(crate(where, over), { layout, color: '#3388aa', reducedMotion });
 
 describe('the line', () => {
   // @spec SCENE-001
@@ -27,6 +31,73 @@ describe('the line', () => {
     for (let i = 1; i < 5; i++) {
       expect(back[i]!.x).toBeGreaterThan(back[i - 1]!.x);
       expect(front[i]!.x).toBeLessThan(front[i - 1]!.x);
+    }
+  });
+  // @spec SCENE-001
+  it('has the ten places of today where the design has them', () => {
+    const x = [-13, -7, -2.4, 3, 9.5, 9.5, 3.5, -2, -7.5, -14];
+    PLACES.forEach((p, i) => {
+      expect(positionOf(p).x).toBeCloseTo(x[i]!, 2);
+      expect(positionOf(p).z).toBeCloseTo(i < 5 ? -5 : 5, 2);
+    });
+    expect([layout.shelf, layout.edge, layout.ends.back, layout.ends.front].map((n) => +n.toFixed(2))).toEqual([-20.7, -24.5, -17, -20.5]);
+  });
+  /** A line of so many places, with a gate at one of them that goes back to another, and approvals in between. */
+  const made = (n: number, gate = -1, back = gate - 1, approvals = 0): Places => {
+    const steps = Array.from({ length: n - approvals }, (_, i) => ({ id: `s${i}`, name: `S${i}`, description: 'x', approval: i < approvals ? { name: 'x', description: 'x' } : null, gate: i === gate, backTo: `s${back}` }));
+    return placesFrom({ steps });
+  };
+  // @spec SCENE-001
+  it('has room for every place on a line of any length', () => {
+    const gaps = (l: Layout) => l.line.all.slice(1).map((p, i) => Math.hypot(l.positionOf(p).x - l.positionOf(l.line.all[i]!).x, l.positionOf(p).z - l.positionOf(l.line.all[i]!).z));
+    const least = Math.min(...gaps(layout));
+    for (let n = 1; n <= 20; n++)
+      for (const approvals of [0, Math.floor(n / 3)]) {
+        const line = made(n, -1, -2, approvals);
+        const l = new Layout(line);
+        expect([n, line.all.length]).toEqual([n, n]);
+        for (const gap of gaps(l)) expect(gap).toBeGreaterThanOrEqual(least - 1e-9);
+        const rows = [line.all.filter((p) => l.isBack(p)), line.all.filter((p) => !l.isBack(p))];
+        expect([n, rows[0]!.length]).toEqual([n, Math.ceil(n / 2)]);
+        // the belt goes past all of them, and the shelf stands beyond its end
+        for (const p of line.all) expect(l.stop(p)).toBeGreaterThan(0);
+        expect(l.stop(line.all.at(-1)!)).toBeLessThan(l.belt);
+        for (const p of line.all) expect(l.positionOf(p).x - l.shelf).toBeGreaterThan(5);
+        expect(l.along(l.belt).x).toBeCloseTo(l.ends.front, 5);
+      }
+  });
+  // @spec SCENE-001, SCENE-006
+  it('keeps a gate and the step it goes back to in one row where one place more or fewer does it', () => {
+    expect([atTheBack(LINE), atTheBack(placesFrom(LONGER)), atTheBack(placesFrom(SHORTER))]).toEqual([5, 8, 5]);
+    // between the fifth and the sixth of ten: the gate comes along to the back
+    expect(atTheBack(made(10, 5))).toBe(6);
+    // two places lie between them, and one more at the back is not enough, but one fewer is
+    expect(atTheBack(made(10, 6, 4))).toBe(4);
+    // nothing brings them together, so half it is, and there is no rail
+    const apart = made(10, 8, 1);
+    expect([atTheBack(apart), new Layout(apart).rail]).toEqual([5, null]);
+    expect(layout.rail).toEqual({ from: 'gate', to: 'build' });
+    expect(new Layout(made(6)).rail).toBeNull();
+  });
+  // @spec SCENE-006
+  it('carries a crate back along the rail where there is one, and over the line otherwise', () => {
+    const [line, apart] = [made(10, 3, 1), made(10, 8, 1)];
+    const at = (l: Places, from: string, to: string) => crateLook(crate(way(from, to, 0.5, true)), { layout: new Layout(l), color: '', reducedMotion: false }).at;
+    const belt = new Layout(line).positionOf('s0');
+    expect(at(line, 's3', 's1').y).toBeCloseTo(belt.y);
+    expect(at(line, 's3', 's1').z).toBeGreaterThan(belt.z + 1);
+    for (const where of [at(line, 's3', 's0'), at(line, 's5', 's3'), at(apart, 's8', 's1')]) expect(where.y).toBeGreaterThan(belt.y + 3);
+  });
+  // @spec SCENE-002, SCENE-060
+  it('is built whole for any line', () => {
+    for (const factory of [LONGER, SHORTER, describedAs('news'), describedAs('a', 'b')]) {
+      const stage = new Stage();
+      const l = new Layout(placesFrom(factory));
+      buildLine(stage, l)(1);
+      for (const place of l.line.all) build(stage, l, place);
+      const names: string[] = [];
+      stage.traverse((o) => names.push(o.name));
+      expect(names.filter((n) => n === 'barrier-arm')).toHaveLength(l.line.spots.filter((x) => x.barrier).length);
     }
   });
   // @spec SCENE-003
@@ -86,7 +157,7 @@ describe('people', () => {
   // @spec SCENE-009, SCENE-018
   it('stand where one always is or is needed, with a hand up only when needed', () => {
     const p = new Playback({ reducedMotion: false });
-    p.update(feed([reached('gate', { id: 'a', status: 'waiting-answer' }), reached('preview', { id: 'b', status: 'waiting-approval' })], ms(99), { approvals: ['change-order', 'preview'] }), ms(99));
+    p.update(feed([reached('gate', { id: 'a', status: 'waiting-answer' }), reached('preview', { id: 'b', status: 'waiting-approval' })], ms(99), { line: DESCRIBED }), ms(99));
     const f = p.floor(ms(99));
     expect(Object.fromEntries(PLACES.map((x) => [x, personLook(x, f)]).filter(([, l]) => l !== 'none'))).toEqual({ 'intent-barrier': 'calm', gate: 'calls', 'behavior-barrier': 'calls' });
   });
@@ -361,13 +432,17 @@ describe('a show', () => {
     expect([shows.at, shows.of('build')]).toEqual([null, STILL]);
   });
 
+  /** A line with a step nobody has designed a machine for, and an approval of its own. */
+  const other = new Layout(placesFrom(LONGER));
+  const EVERY = [...PLACES, 'design', 'design-barrier'];
   /** A place with its machine, and its show at any moment of it. The floor's own time stands still, as in a paused replay. */
   const staged = (place: Place) => {
     const stage = new Stage();
-    const machine = buildMachine(stage, place);
+    const { line } = PLACES.includes(place) ? layout : other;
+    const machine = build(stage, PLACES.includes(place) ? layout : other, place);
     const set = (show: ShowLook) => {
       machine.move(0, 0, 'off', null, show);
-      machine.signal(placeLook(place, FREE), false, false, 0, 1);
+      machine.signal(placeLook(place, { ...FREE, line }), false, false, 0, 1);
       stage.updateMatrixWorld(true);
     };
     const visible = (): T.Object3D[] => {
@@ -395,7 +470,7 @@ describe('a show', () => {
     new Map((objects as Lit[]).filter((o) => o.name !== 'cone' && seen(o)).map((o) => [o.uuid, JSON.stringify([o.matrixWorld.elements.map((n) => Math.round(n * 1e4) / 1e4 + 0), o.material?.opacity, o.material?.color?.getHex(), o.material?.emissive?.getHex(), o.material?.emissiveIntensity, o.intensity])]));
 
   // @spec SCENE-050, SCENE-052, SCENE-054
-  it.each(PLACES)('at %s moves after the camera has come, under a white cone, and leaves everything as it was', (place) => {
+  it.each(EVERY)('at %s moves after the camera has come, under a white cone, and leaves everything as it was', (place) => {
     const { visible, named, play, machine } = staged(place);
     const before = state(visible());
     const room = machine.room.clone();
@@ -415,7 +490,7 @@ describe('a show', () => {
     expect(machine.room).toEqual(room);
   });
   // @spec SCENE-052
-  it.each(PLACES)('at %s that is cut short takes away at once what it brought, and comes to rest', (place) => {
+  it.each(EVERY)('at %s that is cut short takes away at once what it brought, and comes to rest', (place) => {
     const { visible, named, set } = staged(place);
     const before = state(visible());
     for (const cut of [700, 1100, 1500, 1900, 2300]) {
@@ -431,7 +506,7 @@ describe('a show', () => {
     }
   });
   // @spec SCENE-053
-  it.each(PLACES)('at %s uses no sign that says something about a run', (place) => {
+  it.each(EVERY)('at %s uses no sign that says something about a run', (place) => {
     const { visible, named, play } = staged(place);
     const signs = () => JSON.stringify([...state([...named('lamp'), ...named('barrier-arm')]).values()]);
     const before = signs();
@@ -464,7 +539,7 @@ describe('a show', () => {
     for (const p of peaks) expect(peaks.filter((q) => q >= p && q < p + 1).length).toBeLessThanOrEqual(3);
   });
   // @spec SCENE-054
-  it.each(PLACES)('at %s stays within half a crate of its room', (place) => {
+  it.each(EVERY)('at %s stays within half a crate of its room', (place) => {
     const { machine, visible, play } = staged(place);
     const near = machine.room.clone().expandByScalar(1.12 / 2 + 1e-6);
     // the floor is no part of a machine's room, and nothing goes under it

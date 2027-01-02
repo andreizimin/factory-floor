@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PLACE_NAMES } from '../board/words';
 import type { Run } from '../feed/format';
 import { Playback } from '../playback/playback';
-import { PLACES } from '../playback/stays';
-import { at, attempt, feed, looked, ms, reached, run, shipped, wait } from '../testing/runs';
-import { boxesOf, homeOf, type Box, type BoxName } from './flat';
+import { at, attempt, describedAs, DESCRIBED, feed, LINE, lineFrom, LONGER, looked, ms, PLACES, placesFrom, reached, run, shipped, SHORTER, wait } from '../testing/runs';
+import { boxesOf, homeOf, rowsOf, type Box, type BoxName } from './flat';
 
 /** The floor that playback gives for these runs, and the boxes of it. */
 const floorOf = (runs: Run[], now = ms(90), over: Parameters<typeof feed>[2] = {}) => {
@@ -19,11 +17,12 @@ const live = (runs: Run[], chosen: string | null = null, now = ms(90)) => boxesO
 describe('the boxes', () => {
   // Pins playback § Places (PLAY-001, PLAY-008).
   // @spec FLAT-001, FLAT-002
-  it('are the ten places in their order and "Shipped", and say where a person always decides', () => {
+  it('are the places in their order and "Shipped", and say where a person always decides', () => {
     const now = ms(90);
-    const boxes = boxesOf(floorOf([], now, { approvals: ['change-order', 'preview', 'deploy-prod'] }).floor(now), [], null);
+    const boxes = boxesOf(floorOf([], now, { line: DESCRIBED }).floor(now), [], null);
     expect(boxes.map((b) => b.name)).toEqual([...PLACES, 'shipped']);
-    expect(boxes.filter((b) => b.decides).map((b) => b.name)).toEqual(['intent-barrier', 'behavior-barrier', 'deploy-prod']);
+    expect(boxes.filter((b) => b.decides).map((b) => b.name)).toEqual(['intent-barrier', 'behavior-barrier']);
+    expect(boxesOf(floorOf([], now, { line: lineFrom(LONGER) }).floor(now), [], null).map((b) => b.name)).toEqual([...placesFrom(LONGER).all, 'shipped']);
   });
   // Pins board § The list of tickets (BOARD-079).
   // @spec FLAT-003, FLAT-004
@@ -140,8 +139,44 @@ describe('a chosen run', () => {
     expect(floor.walk!.stop!.place).toBe('intake');
     expect(inside(boxesOf(floor, runs, null))).toEqual({ intake: [['x', 'Working', 'plain']] });
   });
+  // @spec FLAT-012, FLAT-007, FLAT-008
   it('has its home where it is, where it ended, or in "Shipped"', () => {
-    expect([reached('gate'), reached('preview', { status: 'waiting-approval' }), shipped('a', 1), { ...reached('build'), status: 'ended', outcome: 'abandoned', endedAt: at(25) } as Run].map(homeOf)).toEqual(['gate', 'behavior-barrier', 'shipped', 'build']);
-    expect(Object.keys(PLACE_NAMES)).toEqual([...PLACES]);
+    expect([reached('gate'), reached('preview', { status: 'waiting-approval' }), shipped('a', 1), { ...reached('build'), status: 'ended', outcome: 'abandoned', endedAt: at(25) } as Run].map((r) => homeOf(r, LINE))).toEqual(['gate', 'behavior-barrier', 'shipped', 'build']);
+    // on a line that has lost the step it ended at, and one that has none of its steps
+    const gone = { ...reached('deploy-dev'), status: 'ended', outcome: 'abandoned', endedAt: at(45) } as Run;
+    expect([SHORTER, describedAs('news')].map((f) => homeOf(gone, placesFrom(f)))).toEqual(['gate', null]);
+    const boxes = boxesOf(floorOf([gone], ms(90), { line: lineFrom(SHORTER) }).floor(ms(90)), [gone], gone.id);
+    expect([box(boxes, 'gate').stood, box(boxes, 'preview').stood, boxes.filter((b) => b.wentOn).map((b) => b.name)]).toEqual([['Passed'], ['Not reached'], ['intake', 'change-order', 'intent-barrier', 'build']]);
+  });
+});
+
+describe('the rows', () => {
+  type Spots = Parameters<typeof rowsOf>[0];
+  const spots = (n: number, gate = -1, back = gate - 1): Spots => Array.from({ length: n }, (_, i) => ({ place: `p${i}`, step: `p${i}`, barrier: false, name: '', text: '', beside: [], gate: i === gate, backTo: i === gate ? `p${back}` : null }));
+  /** Every way to cut so many boxes into rows of at most five. */
+  const all = (n: number): number[][] => (n === 0 ? [[]] : [1, 2, 3, 4, 5].filter((k) => k <= n).flatMap((k) => all(n - k).map((rest) => [k, ...rest])));
+  // @spec FLAT-010
+  it('are two of five for the line of today, and the longest first otherwise', () => {
+    expect(rowsOf(LINE.spots)).toEqual([5, 5]);
+    expect([1, 4, 5, 6, 7, 9, 11, 14].map((n) => rowsOf(spots(n)))).toEqual([[1], [4], [5], [3, 3], [4, 3], [5, 4], [4, 4, 3], [5, 5, 4]]);
+  });
+  // @spec FLAT-010
+  it('are as few and as even as they can be without parting two boxes that an arrow back joins', () => {
+    for (let n = 1; n <= 13; n++)
+      for (let gate = 0; gate < n; gate++) {
+        const rows = rowsOf(spots(n, gate));
+        const ends = (r: number[]) => r.slice(0, -1).map((_, i) => r.slice(0, i + 1).reduce((a, b) => a + b, 0));
+        const allowed = all(n).filter((r) => gate === 0 || !ends(r).includes(gate));
+        const rank = (r: number[]) => [r.length, Math.max(...r) - Math.min(...r), ...r.map((k) => 5 - k)];
+        const before = (a: number[], b: number[]) => a.map((v, i) => v - (b[i] ?? 0)).find((d) => d !== 0) ?? 0;
+        expect([n, gate, rows]).toEqual([n, gate, allowed.sort((a, b) => before(rank(a), rank(b)))[0]]);
+      }
+  });
+  // @spec FLAT-010
+  it('are found at once for a long line, and part a gate from a step further away', () => {
+    const before = performance.now();
+    for (const n of [20, 30]) expect(rowsOf(spots(n, 15)).every((k) => k > 0 && k <= 5)).toBe(true);
+    expect(performance.now() - before).toBeLessThan(1000);
+    expect(rowsOf(spots(10, 5, 2))).toEqual([5, 5]);
   });
 });

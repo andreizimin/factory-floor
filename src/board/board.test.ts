@@ -1,15 +1,20 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { at, attempt, feed, looked, ms, reached, run, shipped, wait } from '../testing/runs';
+import { at, attempt, describedAs, DESCRIBED, describedWith, feed, LINE, lineFrom, LONGER, looked, ms, nameOf, PLACES, placesFrom, reached, run, shipped, SHORTER, wait, wordsAt } from '../testing/runs';
 import type { FeedView } from '../feed/feed';
 import type { Outcome, Run } from '../feed/format';
 import { Playback, type Where } from '../playback/playback';
 import { AMBER, RED } from '../scene/look';
-import { PLACES, type Place } from '../playback/stays';
+import type { Place } from '../playback/places';
 import { Board, type Actions } from './board';
+import { OWN_LINE } from '../feed/own-line';
 import { Flat } from '../flat/flat';
-import { entries, headlines, HOW, nowAt, panelStays, tokensAs, PLACE_NAMES, standing, titleOf, WALK, whereabouts } from './words';
+import { besideAs, entries, invitationTo, headlines as headlinesOn, nowAt as nowOn, panelStays as panelStaysOn, tokensAs, standing, titleOf, toldAt, whereabouts, wordsOf } from './words';
 
+const panelStays = (r: Run, until: number) => panelStaysOn(r, until, LINE);
+const headlines = (r: Run, until: number) => headlinesOn(r, until, LINE);
+const nowAt = (r: Run) => nowOn(r, LINE);
+const walkAt = (place: Place) => toldAt(LINE.spot(place));
 const live = (runs: Run[], now: number, over: Partial<FeedView> = {}) => {
   const p = new Playback({ reducedMotion: false });
   const f = feed(runs, now, over);
@@ -29,7 +34,7 @@ describe('words', () => {
     [{ kind: 'at', place: 'intent-barrier', state: 'waiting', queue: 0 }, 'Waiting for Andrei to approve the plan'],
     [{ kind: 'at', place: 'behavior-barrier', state: 'waiting', queue: 0 }, 'Waiting for Andrei to approve the result'],
     [{ kind: 'at', place: 'build', state: 'asking', queue: 0 }, 'Waiting for an answer from Andrei'],
-    [{ kind: 'at', place: 'deploy-prod', state: 'stopped', queue: 0 }, 'Stopped at Deploy to prod, needs Andrei'],
+    [{ kind: 'at', place: 'deploy-prod', state: 'stopped', queue: 0 }, `Stopped at ${nameOf('deploy-prod')}, needs Andrei`],
     [{ kind: 'at', place: 'gate', state: 'failed', queue: 0 }, 'Gate did not pass'],
     [{ kind: 'way', from: 'build', to: 'gate', progress: 0.5, back: false, afterFailure: false }, 'Moving to Gate'],
     [{ kind: 'way', from: 'gate', to: 'build', progress: 0.5, back: true, afterFailure: true }, 'Sent back to Build'],
@@ -44,11 +49,52 @@ describe('words', () => {
     expect(whereabouts(null, r, live([r, run({ id: 'x' })], ms(26)).floor)).toBe(words);
   });
   // @spec BOARD-003
-  it('has a name and one sentence for every place', () => {
-    for (const p of PLACES) {
-      expect(PLACE_NAMES[p]).toMatch(/\S/);
-      expect(HOW[p]).toMatch(/^[A-Z][^.]*\.$/);
-    }
+  it('says of a place what the factory says of it', () => {
+    const factory = describedWith();
+    factory.steps.forEach(({ id, name, description, approval }) => {
+      expect(LINE.spot(id)).toMatchObject({ name, text: description });
+      expect(wordsOf(LINE.spot(id))).toEqual([description]);
+      if (approval) expect(wordsOf(LINE.spot(LINE.approvalOf(id)!))).toEqual([approval.description]);
+    });
+    expect(['intent-barrier', 'behavior-barrier'].map(nameOf)).toEqual(['Intent approval', 'Behavior approval']);
+  });
+  // @spec BOARD-012, BOARD-090
+  it('names an approval the page does not know by its own name', () => {
+    const r = run({ step: 'design', status: 'waiting-approval', stepStartedAt: at(0) });
+    expect(entries(live([r], ms(1), { line: lineFrom(LONGER) }).floor, [r])[0]!.words).toBe('Waiting for Andrei at Design approval');
+    expect(nowOn(r, placesFrom(LONGER))).toBe('Design approval, waiting for Andrei');
+  });
+  // @spec BOARD-062
+  it('says with which steps one runs', () => {
+    const line = placesFrom(LONGER);
+    expect(wordsOf(line.spot('safety'))).toEqual(['Does the safety. It is a new step.', 'At the same time as The speed']);
+    expect(wordsOf(line.spot('speed'))[1]).toBe('At the same time as The safety');
+    expect([['A'], ['A', 'B'], ['A', 'B', 'C']].map(besideAs)).toEqual(['At the same time as A', 'At the same time as A and B', 'At the same time as A, B and C']);
+  });
+  // @spec BOARD-110, BOARD-089, BOARD-090
+  it("names a step that is gone as the page's own line does, or by its id", () => {
+    const r = run({ step: 'build', stepStartedAt: at(40), steps: [attempt('intake', 0, 10), attempt('deploy-dev', 10, 20), attempt('odd-step', 20, 30), attempt('gate', 30, 40)] });
+    const line = placesFrom(describedAs('intake', 'build', 'gate'));
+    const own = (id: string) => describedWith().steps.find((s) => s.id === id)!.name;
+    expect(panelStaysOn(r, ms(41), line).map((s) => s.place)).toEqual([own('intake'), own('deploy-dev'), 'odd-step', own('gate'), own('build')]);
+    expect(headlinesOn(r, ms(41), line)[1]).toEqual({ number: '2', words: 'Iterations' });
+    expect(nowOn({ ...r, step: 'odd-step' }, line)).toBe('odd-step');
+    // without the step that came back, nothing went back
+    expect(headlinesOn(r, ms(41), placesFrom(describedAs('intake', 'build')))[1]).toEqual({ number: '1', words: 'Iteration' });
+  });
+  // @spec BOARD-073
+  it('tells of a place the walk has no line for how its description begins', () => {
+    const spot = (text: string) => ({ ...LINE.spot('gate'), place: 'new', text });
+    expect(['One. Two.', 'Version 2.0 is made. Then more.', 'No stop at all', 'Ends here.', 'Two\nlines. More.'].map((t) => toldAt(spot(t)))).toEqual(['One.', 'Version 2.0 is made.', 'No stop at all', 'Ends here.', 'Two\nlines.']);
+    expect(toldAt({ ...spot('x'), place: 'constructor' })).toBe('x');
+  });
+  // @spec BOARD-111
+  it('invites to a walk as long as it is', () => {
+    const said = (factory: object) => invitationTo(shipped('a', 80), placesFrom(factory));
+    expect(said(describedWith())).toBe("New here? Follow one request for Andrei's projects through the factory, in about a minute.");
+    expect(said(LONGER)).toMatch(/, in about two minutes\.$/);
+    const many = describedAs(...Array.from({ length: 100 }, (_, i) => `s${i}`), 'build');
+    expect(said(many)).toMatch(/, in about 13 minutes\.$/);
   });
 });
 
@@ -170,12 +216,12 @@ describe('the panel', () => {
   it('has a line for an approval given before it was shown', () => {
     const r = reached('build', { waits: [looked('change-order', 20, 20, false)] });
     expect(panelStays(r, ms(25)).map((s) => [s.place, s.ended, s.took])).toEqual([
-      ['Intake', 'Passed', '10 min'], ['Change order', 'Passed', '10 min'], [PLACE_NAMES['intent-barrier'], 'Approved without looking', null], ['Build', 'Now', '5 min'],
+      ['Intake', 'Passed', '10 min'], ['Change order', 'Passed', '10 min'], [nameOf('intent-barrier'), 'Approved without looking', null], ['Build', 'Now', '5 min'],
     ]);
     const waited = reached('build', { waits: [looked('change-order', 14, 20, false)] });
-    expect(panelStays(waited, ms(25)).filter((s) => s.place === PLACE_NAMES['intent-barrier'])).toHaveLength(1);
+    expect(panelStays(waited, ms(25)).filter((s) => s.place === nameOf('intent-barrier'))).toHaveLength(1);
     const questioned = reached('build', { waits: [looked('change-order', 12, 14, true), wait('question', 'change-order', 15, 16)] });
-    expect(panelStays(questioned, ms(25)).filter((s) => s.place === PLACE_NAMES['intent-barrier'])).toHaveLength(1);
+    expect(panelStays(questioned, ms(25)).filter((s) => s.place === nameOf('intent-barrier'))).toHaveLength(1);
   });
   // @spec BOARD-023, BOARD-025
   it('gives each stay, how it ended and how long it took', () => {
@@ -185,7 +231,7 @@ describe('the panel', () => {
     });
     expect(panelStays(r, ms(97)).map((s) => [s.place, s.ended, s.took])).toEqual([
       ['Intake', 'Passed', '30 s'], ['Change order', 'Interrupted', '1 min 30 s'], ['Change order', 'Answered', '3 min'], ['Change order', 'Passed', '5 min'],
-      [PLACE_NAMES['intent-barrier'], 'Approved', '1 h 10 min'], ['Build', 'Did not pass', '5 min'], ['Build', 'Passed', '5 min'], ['Gate', 'Now', '7 min'],
+      [nameOf('intent-barrier'), 'Approved', '1 h 10 min'], ['Build', 'Did not pass', '5 min'], ['Build', 'Passed', '5 min'], ['Gate', 'Now', '7 min'],
     ]);
   });
   // Pins feed § What it accepts: whether Andrei looked is `reviewed`.
@@ -249,7 +295,7 @@ describe('the headline numbers', () => {
   // @spec BOARD-090
   it('say where an open run is, and that it waits', () => {
     expect(nowAt(reached('build'))).toBe('Build');
-    expect(nowAt(reached('preview', { status: 'waiting-approval' }))).toBe(`${PLACE_NAMES['behavior-barrier']}, waiting for Andrei`);
+    expect(nowAt(reached('preview', { status: 'waiting-approval' }))).toBe(`${nameOf('behavior-barrier')}, waiting for Andrei`);
     expect(nowAt(reached('change-order', { status: 'waiting-answer' }))).toBe('Change order, waiting for Andrei');
     expect(nowAt(reached('gate', { status: 'stopped' }))).toBe('Gate, stopped');
     for (const outcome of ['shipped', 'rejected', 'abandoned', 'reverted'] as const) expect(nowAt(ended(outcome))).toBeNull();
@@ -320,7 +366,7 @@ describe('the board', () => {
     root = document.querySelector('#page')!;
     actions = { choose: vi.fn(), pause: vi.fn(), resume: vi.fn(), seek: vi.fn(), speed: vi.fn(), seekRun: vi.fn(), madeUpDay: vi.fn(), startWalk: vi.fn(), pauseWalk: vi.fn(), resumeWalk: vi.fn(), leaveWalk: vi.fn() };
     laidFlat = vi.fn();
-    flat = new Flat({ color: () => 'red', chooseRun: (id) => board.chooseRun(id), chooseStep: (p) => board.chooseStep(p), scroller: root, free: () => board.free });
+    flat = new Flat({ color: () => 'red', chooseRun: (id) => board.chooseRun(id), chooseStep: (p) => board.chooseStep(p), scroller: root, free: () => board.free, lostFocus: () => board.toSteps() });
     root.scrollBy = vi.fn();
     board = new Board(root, { actions: actions as unknown as Actions, madeUpDay, stage, small: () => small, color: () => 'rgb(1, 2, 3)', flat: flat.element, laidFlat });
   };
@@ -345,7 +391,7 @@ describe('the board', () => {
   it('shows the page and its list', () => {
     show(several);
     expect(root.querySelector('h1')!.textContent).toBe('Factory floor');
-    expect(root.textContent).toContain("Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval.");
+    expect(root.textContent).toContain("Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes a barrier without his approval.");
     expect(button(/^Live$/)!.getAttribute('aria-pressed')).toBe('true');
     button(/^Replay$/)!.click();
     expect(actions.choose).toHaveBeenCalledWith('replay');
@@ -485,7 +531,7 @@ describe('the board', () => {
     expect([steps().getAttribute('aria-expanded'), listed()]).toEqual(['false', []]);
     steps().click();
     expect(steps().getAttribute('aria-expanded')).toBe('true');
-    expect(listed().map((e) => [e.getAttribute('data-step'), e.textContent])).toEqual(PLACES.map((p) => [p, PLACE_NAMES[p]]));
+    expect(listed().map((e) => [e.getAttribute('data-step'), e.textContent])).toEqual(PLACES.map((p) => [p, nameOf(p)]));
     steps().click();
     expect([steps().getAttribute('aria-expanded'), listed()]).toEqual(['false', []]);
   });
@@ -496,12 +542,12 @@ describe('the board', () => {
     steps().click();
     step('gate').click();
     expect([board.chosen, board.step, marked(), panel()]).toEqual([null, 'gate', ['gate'], stepPanel()]);
-    expect(stepPanel()!.querySelector('h2')!.textContent).toBe(PLACE_NAMES.gate);
-    expect(stepPanel()!.textContent).toContain(HOW.gate);
+    expect(stepPanel()!.querySelector('h2')!.textContent).toBe(nameOf('gate'));
+    expect(stepPanel()!.textContent).toContain(wordsAt('gate'));
     step('intent-barrier').click();
     expect([board.step, marked()]).toEqual(['intent-barrier', ['intent-barrier']]);
-    expect(stepPanel()!.textContent).toContain(HOW['intent-barrier']);
-    expect(stepPanel()!.textContent).not.toContain(HOW.gate);
+    expect(stepPanel()!.textContent).toContain(wordsAt('intent-barrier'));
+    expect(stepPanel()!.textContent).not.toContain(wordsAt('gate'));
     entry('b').click();
     expect([board.chosen, board.step, marked(), stepPanel()]).toEqual(['b', null, [], undefined]);
   });
@@ -577,7 +623,7 @@ describe('the board', () => {
   });
   const heard = () => root.querySelector('[aria-live]')!.textContent;
   const listItem = (place: Place) => root.querySelector<HTMLElement>(`button[data-step="${place}"]`)!;
-  const stepWords = (place: Place) => `${PLACE_NAMES[place]}. ${HOW[place]}`;
+  const stepWords = (place: Place) => `${nameOf(place)}. ${wordsAt(place)}`;
   // @spec BOARD-084
   it('tells a screen reader of a newly chosen step while the focus stays where it is', () => {
     const p = show([...several, shipped('s', 90)]);
@@ -646,7 +692,7 @@ describe('the board', () => {
         forward().click();
         return [board.step, inList(), panel()!.querySelector('h2')!.textContent, ends()];
       });
-      expect(there).toEqual(PLACES.map((p, i) => [p, [p], PLACE_NAMES[p], [String(i === 0), String(i === PLACES.length - 1)]]));
+      expect(there).toEqual(PLACES.map((p, i) => [p, [p], nameOf(p), [String(i === 0), String(i === PLACES.length - 1)]]));
       const before = board.choice;
       forward().click();
       expect([board.step, board.choice]).toEqual([PLACES.at(-1), before]);
@@ -673,7 +719,7 @@ describe('the board', () => {
       expect([board.chosen, board.step]).toEqual([null, PLACES[0]]);
       button(/^How it works$/)!.click();
       forward().click();
-      expect([board.step, panel()!.querySelector('h2')!.textContent]).toEqual([PLACES[1], PLACE_NAMES[PLACES[1]!]]);
+      expect([board.step, panel()!.querySelector('h2')!.textContent]).toEqual([PLACES[1], nameOf(PLACES[1]!)]);
       escape();
       expect([board.step, ends()]).toEqual([null, ['true', 'false']]);
     });
@@ -686,7 +732,7 @@ describe('the board', () => {
       for (const [b, place] of [[forward(), PLACES[0]], [forward(), PLACES[1]], [back(), PLACES[0]]] as const) {
         b.focus();
         b.click();
-        expect([document.activeElement === b, heard()]).toEqual([true, expect.stringContaining(HOW[place!])]);
+        expect([document.activeElement === b, heard()]).toEqual([true, expect.stringContaining(wordsAt(place!))]);
       }
       // At the end of the line the button stays in reach.
       back().focus();
@@ -728,6 +774,86 @@ describe('the board', () => {
       expect([visible(back()), visible(forward()), key('ArrowRight'), board.step]).toEqual([true, true, true, PLACES[0]]);
     });
   });
+  describe('when the line changes', () => {
+    const on = (factory: object, runs = several) => {
+      const { f, floor } = live(runs, ms(95), { line: lineFrom(factory) });
+      board.show(f, floor, ms(95));
+    };
+    const how = () => [...root.querySelectorAll('[data-how]')].map((e) => e.getAttribute('data-how'));
+    const names = () => listed().map((e) => e.getAttribute('data-step'));
+    // @spec BOARD-112, BOARD-060, BOARD-003
+    it('has the new places everywhere, and new ends', () => {
+      on(describedWith());
+      steps().click();
+      on(LONGER);
+      const { all } = placesFrom(LONGER);
+      expect([names(), how()]).toEqual([all, all]);
+      root.querySelector<HTMLElement>('[aria-label="Forward one step"]')!.click();
+      board.chooseStep('check-and-record');
+      const end = () => root.querySelector('[aria-label="Forward one step"]')!.getAttribute('aria-disabled');
+      expect(end()).toBe('false');
+      on(SHORTER);
+      expect([names(), board.step, end()]).toEqual([placesFrom(SHORTER).all, 'check-and-record', 'true']);
+    });
+    // @spec BOARD-112, BOARD-084
+    it('has new words in the open panel, the lists and the entries, with the choice and the focus left alone', () => {
+      on(describedWith());
+      steps().click();
+      step('gate').focus();
+      step('gate').click();
+      const before = board.choice;
+      const other = describedWith();
+      const gate = other.steps.find((s) => s.id === 'gate')!;
+      Object.assign(gate, { name: 'Checks', description: 'Runs the checks.' });
+      on(other);
+      expect([stepPanel()!.querySelector('h2')!.textContent, stepPanel()!.textContent!.includes('Runs the checks.'), step('gate').textContent]).toEqual(['Checks', true, 'Checks']);
+      expect(entry('a').textContent).toContain('Checks');
+      expect(root.querySelector('[data-how="gate"]')!.textContent).toContain('Runs the checks.');
+      expect([board.step, board.choice, document.activeElement === step('gate'), marked()]).toEqual(['gate', before, true, ['gate']]);
+    });
+    // @spec BOARD-112, BOARD-066
+    it('lets go a step that is gone, and leaves the focus on a button', () => {
+      for (const where of [() => step('deploy-dev'), () => stepPanel()!.querySelector<HTMLElement>('button.close')!]) {
+        make();
+        on(describedWith());
+        steps().click();
+        step('deploy-dev').focus();
+        step('deploy-dev').click();
+        where().focus();
+        on(SHORTER);
+        expect([board.step, stepPanel(), marked(), document.activeElement === steps()]).toEqual([null, undefined, [], true]);
+      }
+      // a chosen run and a focus elsewhere stay
+      on(describedWith());
+      entry('a').focus();
+      entry('a').click();
+      on(SHORTER);
+      expect([board.chosen, document.activeElement === entry('a')]).toEqual(['a', true]);
+    });
+  });
+  // @spec BOARD-113
+  it('marks a step whose words go on below the edge, and scrolls them with the arrow keys', () => {
+    show(several);
+    board.chooseStep('gate');
+    const sheet = stepPanel()!;
+    const mark = sheet.querySelector<HTMLElement>('.goes-on')!;
+    const bottoms = (words: number, edge: number) => {
+      sheet.getBoundingClientRect = () => ({ bottom: edge }) as DOMRect;
+      sheet.querySelector<HTMLElement>('.words')!.getBoundingClientRect = () => ({ bottom: words }) as DOMRect;
+      board.measured();
+      return visible(mark);
+    };
+    expect([bottoms(300, 200), bottoms(200, 200), bottoms(120, 200)]).toEqual([true, false, false]);
+    expect(mark.getAttribute('aria-hidden')).toBe('true');
+    const key = (name: string, over: KeyboardEventInit = {}) => {
+      const e = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...over });
+      sheet.querySelector('button')!.dispatchEvent(e);
+      return [e.defaultPrevented, sheet.scrollTop];
+    };
+    sheet.scrollTop = 0;
+    expect([key('ArrowDown'), key('ArrowDown'), key('ArrowUp'), key('ArrowDown', { shiftKey: true })]).toEqual([[true, 40], [true, 80], [true, 40], [false, 40]]);
+    expect(board.step).toBe('gate');
+  });
   // @spec BOARD-064
   it('hides the list when the screen becomes small under something chosen', () => {
     for (const [choose, left] of [[() => {}, 10], [() => step('gate').click(), 0], [() => entry('a').click(), 0], [() => button(/^How it works$/)!.click(), 0]] as const) {
@@ -766,17 +892,17 @@ describe('the board', () => {
   // @spec BOARD-008
   it('says where a person decides, and only there', () => {
     const marked = () => [...root.querySelectorAll('[data-how]')].filter((e) => [...e.querySelectorAll('*')].some((x) => visible(x) && x.textContent === 'A person decides here')).map((e) => e.getAttribute('data-how'));
-    const told = (approvals: FeedView['approvals']) => {
-      const { f, floor } = live(several, ms(45), { approvals });
+    const told = (line: FeedView['line']) => {
+      const { f, floor } = live(several, ms(45), { line });
       board.show(f, floor, ms(45));
     };
     button(/^How it works$/)!.click();
-    told([]);
+    told(OWN_LINE);
     expect(marked()).toEqual([]);
-    told(['change-order', 'preview']);
+    told(DESCRIBED);
     expect(marked()).toEqual(['intent-barrier', 'behavior-barrier']);
-    told(['gate']);
-    expect(marked()).toEqual(['gate']);
+    told(lineFrom(describedWith('gate')));
+    expect(marked()).toEqual(['gate-barrier']);
   });
   // @spec BOARD-005
   it('offers the made-up day only where it exists', () => {
@@ -968,6 +1094,22 @@ describe('the board', () => {
     // the two approvals have the same barrier and the same stamp
     expect(new Set(all).size).toBe(9);
   });
+  // @spec BOARD-068, BOARD-069
+  it('has the general drawing for a step the page does not know, and the barrier for its approval', () => {
+    const at = (place: Place) => {
+      const { f, floor } = live([], ms(95), { line: lineFrom(LONGER) });
+      board.show(f, floor, ms(95));
+      board.chooseStep(place);
+      return drawing()!.outerHTML;
+    };
+    board.cannotDraw();
+    expect(at('safety')).toBe(at('speed'));
+    expect(at('safety')).toContain('d-wheel');
+    expect(at('build')).not.toBe(at('safety'));
+    expect(at('design-barrier')).toBe(at('intent-barrier'));
+    expect(acts()).toBe(true);
+    for (const signal of [AMBER, RED, '--sun', 'amber']) expect(at('safety').toLowerCase()).not.toContain(signal);
+  });
   // @spec BOARD-041, BOARD-042
   it('announces an arrival once, nothing on the way, and nothing in a replay', () => {
     const said: string[] = [];
@@ -1055,7 +1197,7 @@ describe('the board', () => {
     const g = feed([next], now);
     p.update(g, now + 500);
     expect(watch(p, g, now + 500, 8)).toEqual(new Set(['Reviewed and approved', 'Build']));
-    expect(said).toEqual(['T-1, Approve the plan: Reviewed and approved.', 'T-1: Build.']);
+    expect(said).toEqual(['T-1, Intent approval: Reviewed and approved.', 'T-1: Build.']);
 
     make();
     said.length = 0;
@@ -1068,7 +1210,7 @@ describe('the board', () => {
     const late = feed([shipped('s1', 0), shipped('s2', 1000)], back);
     q.update(late, back);
     watch(q, late, back, 6);
-    expect(said).toEqual(['s2, Approve the plan: Approved. s2, Approve the result: Approved.']);
+    expect(said).toEqual(['s2, Intent approval: Approved. s2, Behavior approval: Approved.']);
   });
   describe('the guided walk', () => {
     const start = ms(200);
@@ -1162,17 +1304,19 @@ describe('the board', () => {
     });
     // @spec BOARD-073
     it('says at each stop what happens there and why', () => {
-      page([one], { approvals: ['change-order'] });
+      page([one], { line: DESCRIBED });
       button(/^Start the walk$/)!.click();
-      expect(seen()).toEqual(['ZZF-1, garden', 'Stop 1 of 10', 'A better list', 'Intake', WALK.intake]);
+      expect(seen()).toEqual(['ZZF-1, garden', 'Stop 1 of 10', 'A better list', 'Intake', walkAt('intake')]);
       later(19);
-      expect(seen()).toEqual(['ZZF-1, garden', 'Stop 3 of 10', 'A better list', 'Approve the plan', 'A person decides here', WALK['intent-barrier'], 'Andrei approved this one.']);
+      expect(seen()).toEqual(['ZZF-1, garden', 'Stop 3 of 10', 'A better list', 'Intent approval', 'A person decides here', walkAt('intent-barrier'), 'Andrei approved this one.']);
       later(23);
-      expect(seen()).toEqual(['ZZF-1, garden', 'Stop 4 of 10', 'A better list', 'Build', WALK.build]);
+      expect(seen()).toEqual(['ZZF-1, garden', 'Stop 4 of 10', 'A better list', 'Build', walkAt('build')]);
       send([{ ...one, title: null }]);
       expect(seen()).toContain('Title not public yet');
-      expect(Object.keys(WALK)).toEqual([...PLACES]);
-      for (const line of Object.values<string>(WALK)) expect(line.split(' ').length).toBeLessThanOrEqual(22);
+      for (const place of PLACES) {
+        expect([place, walkAt(place) === wordsAt(place)]).toEqual([place, false]);
+        expect(walkAt(place).split(' ').length).toBeLessThanOrEqual(22);
+      }
     });
     // @spec BOARD-073
     it('says what happened to the ticket at a stop, and claims nothing that is not recorded', () => {
@@ -1185,7 +1329,7 @@ describe('the board', () => {
         for (let s = 0; s < 90; s++) {
           later(s);
           const { stop } = p.floor(time).walk!;
-          if (stop) found[stop.place] = seen().slice(seen().indexOf(WALK[stop.place]) + 1) as string[];
+          if (stop) found[stop.place] = seen().slice(seen().indexOf(walkAt(stop.place)) + 1) as string[];
         }
         return found;
       };
@@ -1227,7 +1371,7 @@ describe('the board', () => {
       board.chooseStep('gate');
       expect([p.floor(time).walk, board.chosen, board.step]).toEqual([null, null, 'gate']);
       expect(document.activeElement).toBe(panel());
-      expect(spoken()).not.toContain(HOW.gate);
+      expect(spoken()).not.toContain(wordsAt('gate'));
       // a replay behind the walk goes to the chosen run
       escape();
       p.choose('replay', time);
@@ -1323,7 +1467,7 @@ describe('the board', () => {
       for (let s = 7; s < 85; s++) later(s), listen();
       // ten stops, two approvals and the end
       expect(said).toHaveLength(13);
-      expect(said.slice(2, 4)).toEqual([`ZZF-1, garden. Stop 3 of 10. A better list. Approve the plan. ${WALK['intent-barrier']}`, 'Andrei approved this one.']);
+      expect(said.slice(2, 4)).toEqual([`ZZF-1, garden. Stop 3 of 10. A better list. Intent approval. ${walkAt('intent-barrier')}`, 'Andrei approved this one.']);
       expect(said.at(-1)).toMatch(/That is the whole line\. This ticket went live\. It took 1 h 20 min/);
       // what moved meanwhile is not told afterwards
       button(/^Leave the walk$/)!.click();
@@ -1349,6 +1493,19 @@ describe('the board', () => {
     entry('a').click();
     expect(root.querySelector('img')).toBeNull();
     expect(entry('a').textContent).toContain(bad);
+    // the factory's words too
+    const factory = { steps: [{ id: 'gate', name: bad, description: bad, approval: { name: bad, description: bad } }, { id: 'b', name: 'B', description: bad, after: null }] };
+    const { f, floor } = live([reached('gate', { id: 'a' }), { ...shipped('s', 90), steps: [attempt('gate', 1, 2)] }], ms(95), { line: lineFrom(factory) });
+    board.show(f, floor, ms(95));
+    button(/^How it works$/)!.click();
+    for (const place of ['gate', 'gate-barrier', 'b']) {
+      board.chooseStep(place);
+      expect(stepPanel()!.textContent).toContain(bad);
+    }
+    button(/^Flat view$/)!.click();
+    board.show(f, floor, ms(96));
+    button(/^Guided walk$/)?.click();
+    expect([...document.querySelectorAll('img')]).toEqual([]);
   });
   // The scene keeps drawing while the list is used: an entry must not be replaced under the pointer or lose the focus.
   it('keeps the entries it has', () => {

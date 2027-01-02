@@ -10,9 +10,9 @@ It draws nothing that `playback` does not give, and says it in the words of the 
 
 ## What a box shows
 
-There is a box for each of the ten places, in the order of the line, and one for what has shipped. A box has the place's number and name, a small drawing of its machine at rest, and the tickets that are there. An arrow leads from each box to the next. One more leads from Gate back to Build, the only way back that the line has of its own. A ticket that a person or the reviewers sent back from elsewhere says so in words, in the box it left.
+There is a box for each place, in the order of the line (`playback` § Places), and one for what has shipped. A box has the place's number and name, a small drawing of its machine at rest, and the tickets that are there. An arrow leads from each box to the next. One more leads from the gate back to the step right before it, where that is the one it sends changes back to, as Build is today. Should other steps stand between the two, an arrow would have to go around them, and the gate's box says "Goes back to" and the name instead. A ticket that a person or the reviewers sent back from elsewhere says so in words, in the box it left.
 
-The two approvals are boxes with another outline, and wherever a person always decides the box says "A person decides here". Gate says "Checks that must pass".
+The approvals are boxes with another outline, and wherever a person always decides the box says "A person decides here". A gate says "Checks that must pass". Steps that run at the same time say "At the same time as" and name each other.
 
 A ticket has its project's color, its identifier and its state:
 
@@ -47,23 +47,25 @@ When something is chosen, or the guided walk comes to a stop, the page is scroll
 
 ## Two arrangements
 
-Where there is room, the places stand in two rows of five, each read from left to right, with an arrow from the end of the first to the beginning of the second. Build and Gate stand side by side in both arrangements, so the arrow back is short. Otherwise all boxes stand in one column. The room is measured where the boxes stand, beside an open panel, and in the size of the text, so large text gets the column too.
+Where there is room, the places stand in rows of at most five, as few and as even as possible, each read from left to right, with an arrow from the end of each to the beginning of the next. Today these are two rows of five. No row ends between two boxes that an arrow back joins, so that arrow is always short. Otherwise all boxes stand in one column. The room is measured where the boxes stand, beside an open panel, and in the size of the text, so large text gets the column too.
 
 ## Decisions & Alternatives
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
 | How it is drawn | As parts of the page | One drawing with text in it | Text in the page wraps, grows with the viewer's setting, and can be chosen with a keyboard and read by a screen reader. |
-| The second row | Read from left to right, like the first | From right to left, as the line bends in the scene | People read a diagram like text. The arrow between the rows says where it goes on. |
+| A longer line | More rows | Longer rows | With more than five in a row, the boxes are too narrow for their words on a small laptop. |
+| The next row | Read from left to right, like the first | From right to left, as the line bends in the scene | People read a diagram like text. The arrow between the rows says where it goes on. |
 | A ticket on its way | In the box it goes to | On the arrow | An arrow on a phone has no room for words, and the way takes two seconds. |
-| Steps side by side | None | The reviewers as boxes of their own | No steps of the factory run at the same time. The reviewers do, and their count stands with the ticket. |
+| Steps that run at the same time | One after the other, and said in words | Boxes side by side on two arrows; the reviewers as boxes of their own | No steps of the factory do so today, and a ticket could only be shown in one of them. The reviewers do, and their count stands with the ticket. |
 | Which picture of a chosen run | Its whole record | The moment of the replay | The box and the run's panel are read together and have to say the same. |
 
 ## Relies on
 
+- The places in their order, their names, which are barriers, the gate with its way back, and what runs alongside (`playback` § Places, PLAY-001). Pinned in `src/flat/flat.test.ts`.
 - Where every ticket is and in which state, what has shipped and when a thumbs up is shown (`playback` § Places, § Live, § Replay, PLAY-001, PLAY-008, PLAY-034). Pinned in `src/flat/flat.test.ts`.
 - What happened to a run at each place, and how often it was sent back from there (`playback` § The guided walk, PLAY-061, PLAY-065). Pinned in `src/flat/flat.test.ts`.
-- The names of the places and the words for how a stay and an approval ended (`board` § Choosing a run, § The list of tickets, BOARD-012, BOARD-023, BOARD-025, BOARD-027, BOARD-079). Pinned in `src/flat/flat.test.ts`.
+- The words for how a stay and an approval ended (`board` § Choosing a run, § The list of tickets, BOARD-012, BOARD-023, BOARD-025, BOARD-027, BOARD-079). Pinned in `src/flat/flat.test.ts`.
 - The drawings of the machines (`board` § Choosing a step, BOARD-068). Pinned in `e2e/flat.spec.ts`.
 - What is chosen, and where the board's panels and buttons leave room (`board` § The page, BOARD-087, BOARD-088). Pinned in `e2e/flat.spec.ts`.
 - Each project's color (`scene` § Crates). Unpinned.

@@ -1,10 +1,12 @@
 // The factory's public file, format 1, as its `floor` component defines it.
-export const STEPS = ['intake', 'change-order', 'build', 'gate', 'deploy-dev', 'preview', 'deploy-prod', 'check-and-record'] as const;
+import { OWN_LINE } from './own-line';
+
 export const STATUSES = ['running', 'waiting-approval', 'waiting-answer', 'stopped', 'ended'] as const;
 export const OUTCOMES = ['shipped', 'rejected', 'abandoned', 'reverted'] as const;
 export const KINDS = ['approval', 'question', 'rescue'] as const;
 export const SIZES = ['small', 'medium'] as const;
-export type Step = (typeof STEPS)[number];
+/** The identifier of a step, as the factory gives it. */
+export type Step = string;
 export type Status = (typeof STATUSES)[number];
 export type Outcome = (typeof OUTCOMES)[number];
 export type Kind = (typeof KINDS)[number];
@@ -40,10 +42,26 @@ export interface Run {
   /** How many the run used in all. Missing or null where the file does not say. */
   tokens?: number | null;
 }
+/** What the factory says of one of its steps. */
+export interface LineStep {
+  id: Step;
+  name: string;
+  description: string;
+  /** What Andrei is asked at its end, if anything. */
+  approval: { name: string; description: string } | null;
+  gate: boolean;
+  /** The earlier step it sends a change back to. */
+  backTo: Step | null;
+  /** The steps that run at the same time. */
+  beside: Step[];
+}
+/** The steps in their order. `own` is the page's own line, which does not say where Andrei decides. */
+export interface Line { steps: LineStep[]; own: boolean }
 export interface PublicFile { format: 1; sentAt: string; runs: Run[]; factory?: unknown }
 
 type Check = (v: unknown) => boolean;
 const text: Check = (v) => typeof v === 'string';
+const words: Check = (v) => typeof v === 'string' && v.trim() !== '';
 const yesNo: Check = (v) => typeof v === 'boolean';
 const time: Check = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) && !Number.isNaN(Date.parse(v));
 const oneOf = (names: readonly string[]): Check => (v) => names.includes(v as string);
@@ -53,10 +71,10 @@ const parts = (checks: Record<string, Check>): Check => (v) => typeof v === 'obj
 
 const isRun = parts({
   id: text, project: text, ticket: text, title: orNull(text), size: oneOf(SIZES), mustStop: yesNo,
-  step: oneOf(STEPS), status: oneOf(STATUSES), outcome: orNull(oneOf(OUTCOMES)),
+  step: words, status: oneOf(STATUSES), outcome: orNull(oneOf(OUTCOMES)),
   startedAt: time, stepStartedAt: time, endedAt: orNull(time),
-  steps: listOf(parts({ step: oneOf(STEPS), attempt: Number.isInteger, startedAt: time, endedAt: time, passed: yesNo })),
-  waits: listOf(parts({ kind: oneOf(KINDS), step: oneOf(STEPS), shownAt: time, dealtAt: time })),
+  steps: listOf(parts({ step: words, attempt: Number.isInteger, startedAt: time, endedAt: time, passed: yesNo })),
+  waits: listOf(parts({ kind: oneOf(KINDS), step: words, shownAt: time, dealtAt: time })),
 });
 const isFile = parts({ format: (v) => v === 1, sentAt: time, runs: listOf(isRun) });
 
@@ -72,16 +90,34 @@ const isCount: Check = (v) => Number.isInteger(v) && (v as number) >= 0;
 export function accept(raw: unknown): PublicFile | null {
   if (!isFile(raw)) return null;
   const file = raw as PublicFile;
+  const { steps } = lineOf(file);
+  if (file.runs.some((r) => r.status !== 'ended' && !steps.some((s) => s.id === r.step))) return null;
   const known = (w: Wait): Wait => (!('reviewed' in w) || (w.kind === 'approval' && yesNo(w.reviewed)) ? w : { ...w, reviewed: undefined });
   return { ...file, runs: file.runs.map((r) => ({ ...r, waits: r.waits.map(known), ...('review' in r && !isReview(r.review) ? { review: null } : {}), ...('tokens' in r && !isCount(r.tokens) ? { tokens: null } : {}) })) };
 }
 
 const isObject: Check = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
-/** The steps at which Andrei approves, by the factory's description of itself; none when the file has no usable one. */
+const isDescribed = parts({ id: words, name: words, description: words, approval: (v) => !isObject(v) || parts({ name: words, description: words })(v) });
+interface Described { id: string; name: string; description: string; approval?: unknown; gate?: unknown; backTo?: unknown; after?: unknown }
+
+/** The line by the factory's description of itself, or the page's own where that cannot be used as a whole. */
 // @spec FEED-015
-export function approvalsOf(file: PublicFile): Step[] {
-  const steps = isObject(file.factory) ? (file.factory as { steps?: unknown }).steps : null;
-  if (!listOf(isObject)(steps)) return [];
-  const approved = (steps as { id?: unknown; approval?: unknown }[]).filter((s) => isObject(s.approval)).map((s) => s.id);
-  return STEPS.filter((s) => approved.includes(s));
+export function lineOf(file: Pick<PublicFile, 'factory'>): Line {
+  const raw = isObject(file.factory) ? (file.factory as { steps?: unknown }).steps : null;
+  if (!listOf(isDescribed)(raw)) return OWN_LINE;
+  const steps = raw as Described[];
+  if (!steps.length || new Set(steps.map((s) => s.id)).size < steps.length) return OWN_LINE;
+  return {
+    own: false,
+    steps: steps.map(({ id, name, description, approval, gate, backTo, after }, i) => {
+      const asked = isObject(approval) ? (approval as { name: string; description: string }) : null;
+      return {
+        id, name, description,
+        approval: asked && { name: asked.name, description: asked.description },
+        gate: gate === true,
+        backTo: steps.slice(0, i).find((s) => s.id === backTo)?.id ?? null,
+        beside: text(after) ? steps.filter((s, k) => k !== i && s.after === after).map((s) => s.id) : [],
+      };
+    }),
+  };
 }
