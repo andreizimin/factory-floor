@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-28 |
-| Approved | |
-| Completed | |
+| Approved | 2027-01-01 |
+| Completed | 2027-01-01 |
 | Ticket | ZZF-136 |
 
 ## Request
@@ -197,27 +197,31 @@ Filled in after the change is complete. This section is the record of how intent
 
 | Level | Predicted | Actual | Notes |
 |---|---|---|---|
-| HLD | n changes | n changes | |
-| LLDs | n sections | n sections | |
-| Specs | +a ~r −d | +a ~r −d | |
-| Tests | n files | n files | |
-| Code | n files | n files | |
+| HLD | 7 places | 7 places | |
+| LLDs | `feed`, `playback`, `scene`, `flat`, `board` | The same five | |
+| Specs | +9 ~29 −0 | +9 ~29 −0 | |
+| Tests | 9 files | 9 files | |
+| Code | 20 files, 2 of them new | 20 files, 2 of them new | |
 
 ### Surprises
 
-Anything the prediction missed or got wrong, and why: a hidden dependency, a spec that turned out ambiguous, a test that exposed a wrong assumption.
+- The code was brought over from the trial before most of the new tests were written, so those tests did not fail first. In their place, seven faults were put into the code one at a time, and the unit tests found each.
+- Going back to an older version of the page: a version from before this change knows only its own eight steps. Should the factory have added a step by then, that version refuses a file with an open ticket at the new step and says that it does not understand what the factory sent. Later versions take the steps from the file.
+- The first version looked through the record of every ticket for each picture, to see whether the line still has a place for it. That made one of the unit tests three times as slow. The page now looks once per ticket and line.
+- In the flat view a name of one very long word ran out of its box. Such a word is now broken, and only such a word.
+- Chrome left the last pixel or two at a panel's lower edge free of the mark, and words showed there. The mark now reaches past the edge.
 
 ### Commits
 
 | Hash | Message |
 |---|---|
-| `abc1234` | ... |
+| `fca910d` | CO-023: The floor draws the line from the factory's own description: the change |
 
 ### Measurements
 
 | | |
 |---|---|
-| Tests before → after | unit n → n, browser n → n |
-| Lines changed | +n −n (code), +n −n (tests), +n −n (docs) |
-| Agent time | approximate active time |
-| Deployed | YYYY-MM-DD, or not deployed |
+| Tests before → after | unit 410 → 481, browser 178 → 196 |
+| Lines changed | +896 −356 (code), +947 −174 (tests), +178 −108 (docs, without this change order) |
+| Agent time | not measured |
+| Deployed | not deployed |
