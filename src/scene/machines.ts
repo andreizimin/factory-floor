@@ -1,8 +1,8 @@
 // What stands at each place on the line, and how it moves when it works.
 import * as T from 'three';
-import type { Place } from '../playback/stays';
+import type { Place } from '../playback/places';
 import { add, ball, box, cylinder, glow, group, M } from './kit';
-import { AMBER, glide, positionOf, RED, rocketLook, STILL, type PlaceLook, type ShowLook } from './look';
+import { AMBER, glide, RED, rocketLook, STILL, type Layout, type PlaceLook, type ShowLook } from './look';
 
 /** `work` goes from 0 (still) to 1 (at work); `rocket` is seconds since it left. */
 type Move = (time: number, work: number, scan: PlaceLook['scan'], rocket: number | null) => void;
@@ -46,7 +46,7 @@ function spotlight(room: T.Box3): T.Group {
 
 /** A machine that can also put on its show. What a show adds takes no part in the room the camera frames. */
 // @spec SCENE-003, SCENE-050, SCENE-052, SCENE-053, SCENE-054
-function withShow(scene: T.Scene, g: T.Group, room: T.Box3, { move, show, brought }: Moves, signal: Machine['signal']): Machine {
+function withShow(scene: T.Object3D, g: T.Group, room: T.Box3, { move, show, brought }: Moves, signal: Machine['signal']): Machine {
   const cone = spotlight(room);
   scene.add(cone);
   if (brought) g.add(named('brought', brought));
@@ -60,8 +60,8 @@ function withShow(scene: T.Scene, g: T.Group, room: T.Box3, { move, show, brough
   return { body: g, room, move: set, signal };
 }
 
-function base(scene: T.Scene, place: Place, width: number) {
-  const p = positionOf(place);
+function base(scene: T.Object3D, layout: Layout, place: Place, width: number) {
+  const p = layout.positionOf(place);
   const g = group(scene, p.x, 0, p.z - 2.15);
   add(g, box(width, 0.3, 1.9, 0.1), M.dark, 0, 0.15, 0);
   const lamp = glow('#ffc27a');
@@ -73,7 +73,10 @@ function base(scene: T.Scene, place: Place, width: number) {
   return { g, signal };
 }
 
-const BUILDERS: Record<Exclude<Place, 'intent-barrier' | 'behavior-barrier'>, [number, (g: T.Group) => Moves]> = {
+/** How wide a machine's foot is, and what stands on it. */
+type Builder = [number, (g: T.Group) => Moves];
+/** The machines of the steps the page knows. */
+const BUILDERS = new Map<Place, Builder>(Object.entries<Builder>({
   /** A dock with a roller door. */
   intake: [4.2, (g) => {
     add(g, box(3.6, 3, 1.6, 0.12), M.bone, 0, 1.7, 0);
@@ -363,16 +366,29 @@ const BUILDERS: Record<Exclude<Place, 'intent-barrier' | 'behavior-barrier'>, [n
       show: ({ seconds, amount }) => void (stamp.position.y = 3.3 - amount * 1.2 * Math.max(0, Math.sin((seconds - 0.05) * TURN)) ** 2),
     };
   }],
-};
+}));
+/** The general machine, for any other step: a cabinet with a round window and a wheel behind it. */
+const GENERAL: Builder = [4, (g) => {
+  add(g, box(3.4, 2.5, 1.6, 0.14), M.bone, 0, 1.5, 0);
+  add(g, box(3.8, 0.35, 2, 0.1), M.coral, 0, 2.9, 0);
+  add(g, cylinder(0.85, 0.85, 0.12, 36), M.dark, 0, 1.55, 0.8).rotation.x = Math.PI / 2;
+  const wheel = named('wheel', group(g, 0, 1.55, 0.9));
+  for (let i = 0; i < 3; i++) add(wheel, box(0.18, 1.45, 0.1, 0.04), M.steel).rotation.z = (i * Math.PI) / 3;
+  add(wheel, cylinder(0.2, 0.2, 0.16, 20), M.coral).rotation.x = Math.PI / 2;
+  return {
+    move: (t, work) => void (wheel.rotation.z = -work * t * 2),
+    show: ({ seconds, amount }) => void (wheel.rotation.z = -amount * glide(seconds, 0.1, 1.8) * TURN),
+  };
+}];
 
 function roomOf(g: T.Group): T.Box3 {
   g.updateWorldMatrix(true, true);
   return new T.Box3().setFromObject(g, true);
 }
 
-function barrier(scene: T.Scene, place: 'intent-barrier' | 'behavior-barrier'): Machine {
-  const p = positionOf(place);
-  const g = group(scene, p.x + (place === 'intent-barrier' ? 1.05 : -1.05), 0, p.z - 1.35);
+function barrier(scene: T.Object3D, layout: Layout, place: Place): Machine {
+  const p = layout.positionOf(place);
+  const g = group(scene, p.x + (layout.isBack(place) ? 1.05 : -1.05), 0, p.z - 1.35);
   add(g, box(0.6, 1.5, 0.6, 0.1), M.bone, 0, 0.75, 0);
   const lamp = glow(AMBER);
   add(g, ball(0.34), lamp, 0, 1.85, 0).name = 'lamp';
@@ -411,10 +427,10 @@ function barrier(scene: T.Scene, place: 'intent-barrier' | 'behavior-barrier'): 
 }
 
 // @spec SCENE-002
-export function buildMachine(scene: T.Scene, place: Place): Machine {
-  if (place === 'intent-barrier' || place === 'behavior-barrier') return barrier(scene, place);
-  const [width, build] = BUILDERS[place];
-  const { g, signal } = base(scene, place, width);
+export function buildMachine(scene: T.Object3D, layout: Layout, place: Place): Machine {
+  if (layout.line.spot(place).barrier) return barrier(scene, layout, place);
+  const [width, build] = BUILDERS.get(place) ?? GENERAL;
+  const { g, signal } = base(scene, layout, place, width);
   const moves = build(g);
   moves.move(0, 0, 'off', null);
   return withShow(scene, g, roomOf(g), moves, signal);

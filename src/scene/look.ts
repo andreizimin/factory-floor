@@ -1,6 +1,6 @@
 // How the floor looks, worked out without drawing: what moves, glows and stands where.
 import { isFree, type Crate, type Floor, type Where } from '../playback/playback';
-import type { Place } from '../playback/stays';
+import type { Place, Places } from '../playback/places';
 
 export interface Point { x: number; y: number; z: number }
 export interface PlaceLook { moving: boolean; barrierDown: boolean; lamp: boolean; scan: 'off' | 'pass' | 'fail' }
@@ -10,53 +10,115 @@ export type PersonLook = 'none' | 'calm' | 'calls';
 export const AMBER = '#ffc933';
 export const RED = '#ff2a10';
 
-// The belt: along the back, around the bend, along the front. `s` is the way along it.
-const BACK = 30;
+/** The half circle that joins the rows. */
 const BEND = Math.PI * 5;
-const FRONT = 33.5;
-export const BELT = BACK + BEND + FRONT;
+/** Where the bend begins: both rows end there at the right, whatever the line. */
+const TURN = 13;
+/** The place before the bend and the one after it. */
+const LAST = 9.5;
 export const CRATE_HEIGHT = 1.32;
-export function along(s: number): Point & { turn: number } {
-  if (s < BACK) return { x: -17 + s, y: CRATE_HEIGHT, z: -5, turn: 0 };
-  if (s < BACK + BEND) {
-    const a = (s - BACK) / 5;
-    return { x: 13 + 5 * Math.sin(a), y: CRATE_HEIGHT, z: -5 * Math.cos(a), turn: -a };
-  }
-  return { x: 13 - (s - BACK - BEND), y: CRATE_HEIGHT, z: 5, turn: -Math.PI };
-}
-const back = (x: number) => x + 17;
-const front = (x: number) => BACK + BEND + 13 - x;
-// @spec SCENE-001
-const STOPS: Record<Place | 'entrance', number> = {
-  entrance: -1, intake: back(-13), 'change-order': back(-7), 'intent-barrier': back(-2.4), build: back(3), gate: back(9.5),
-  'deploy-dev': front(9.5), preview: front(3.5), 'behavior-barrier': front(-2), 'deploy-prod': front(-7.5), 'check-and-record': front(-14),
-};
 /** Between two crates that wait at one place. */
 const QUEUE = 1.45;
-/** How far in front of the belt the rail back to the build runs. */
-export const RAIL = 2.1;
-
+/** How far in front of the belt the return rail runs. */
+const RAIL = 2.1;
+/** From the place before to each of these; a crate and the machine beside it need it. */
+const ROOM = new Map<Place, number>([['intent-barrier', 4.6], ['build', 5.4], ['gate', 6.5], ['deploy-prod', 5.5], ['check-and-record', 6.5]]);
 const point = ({ x, y, z }: Point): Point => ({ x, y, z });
-export function positionOf(place: Place): Point {
-  return point(along(STOPS[place]));
+const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
+
+/** How many places stand at the back: half, or so many that the gate and the step it goes back to stand in one row. */
+// @spec SCENE-001
+export function atTheBack({ spots, all }: Places): number {
+  const half = Math.ceil(all.length / 2);
+  const gate = spots.find((s) => s.gate);
+  const parted = (back: number) => !!gate?.backTo && all.indexOf(gate.place) >= back && all.indexOf(gate.backTo) < back;
+  return [half, half + 1, half - 1].find((back) => back > 0 && back <= all.length && !parted(back)) ?? half;
+}
+
+/** Where everything on a line stands. */
+// @spec SCENE-001
+export class Layout {
+  /** How long the belt is. */
+  readonly belt: number;
+  /** Where its row at the back and the one at the front end at the left. */
+  readonly ends: { back: number; front: number };
+  /** The shelf, and the left edge of the table. */
+  readonly shelf: number;
+  readonly edge: number;
+  /** The gate and the step the return rail leads to. */
+  // @spec SCENE-006
+  readonly rail: { from: Place; to: Place } | null;
+  /** The way along the belt to each place. */
+  private readonly stops = new Map<Place | 'entrance', number>([['entrance', -1]]);
+  private readonly back: ReadonlySet<Place>;
+
+  constructor(readonly line: Places) {
+    const count = atTheBack(line);
+    const rows = [line.spots.slice(0, count), line.spots.slice(count)] as const;
+    this.back = new Set(rows[0].map((s) => s.place));
+    const gate = line.spots.find((s) => s.gate);
+    this.rail = gate?.backTo && this.back.has(gate.place) === this.back.has(gate.backTo) ? { from: gate.place, to: gate.backTo } : null;
+    // The shorter row gets more room between its places, so that both end below each other, the front one a little further on.
+    const rooms = rows.map((row) => row.slice(1).map((s) => ROOM.get(s.place) ?? (s.barrier ? 5.5 : 6)));
+    const long = Math.max(sum(rooms[0]!), sum(rooms[1]!) - 1);
+    const first = LAST - long;
+    this.ends = { back: first - 4, front: first - 7.5 };
+    this.shelf = first - 7.7;
+    this.edge = this.shelf - 3.8;
+    const bend = TURN - this.ends.back;
+    this.belt = bend + BEND + TURN - this.ends.front;
+    rows.forEach((row, k) => {
+      const more = (k ? long + 1 : long) / (sum(rooms[k]!) || 1);
+      row.forEach((s, i) => {
+        const gone = more * sum(rooms[k]!.slice(0, i));
+        this.stops.set(s.place, k ? bend + BEND + TURN - LAST + gone : 4 + gone);
+      });
+    });
+  }
+  /** `s` is the way along the belt: along the back, around the bend, along the front. */
+  along(s: number): Point & { turn: number } {
+    const back = TURN - this.ends.back;
+    if (s < back) return { x: this.ends.back + s, y: CRATE_HEIGHT, z: -5, turn: 0 };
+    if (s < back + BEND) {
+      const a = (s - back) / 5;
+      return { x: TURN + 5 * Math.sin(a), y: CRATE_HEIGHT, z: -5 * Math.cos(a), turn: -a };
+    }
+    return { x: TURN - (s - back - BEND), y: CRATE_HEIGHT, z: 5, turn: -Math.PI };
+  }
+  stop(place: Place | 'entrance'): number {
+    return this.stops.get(place)!;
+  }
+  positionOf(place: Place): Point {
+    return point(this.along(this.stop(place)));
+  }
+  isBack(place: Place): boolean {
+    return this.back.has(place);
+  }
+  /** Beside the barrier's post or the machine, behind the belt. */
+  personAt(place: Place): Point {
+    const { x, z } = this.positionOf(place);
+    return { x: x - (this.line.spot(place).barrier ? (this.isBack(place) ? 0.75 : -0.75) : 2.9), y: 0, z: z - 1.9 };
+  }
+  /** The point on the floor that a place's name hangs from: in front of the belt, and of the rail where that runs. */
+  nameAt(place: Place): Point {
+    const { x, z } = this.positionOf(place);
+    const [at, rail] = [this.line.order(place), this.rail];
+    const railed = !!rail && at >= this.line.order(rail.to) && at <= this.line.order(rail.from);
+    return { x: x - (place === 'change-order' ? 0.5 : 0), y: 0.1, z: z + (railed ? 2.9 : 1.55) };
+  }
 }
 
 // @spec SCENE-003, SCENE-004, SCENE-005
 export function placeLook(place: Place, floor: Floor): PlaceLook {
   const states = floor.crates.flatMap((c) => (c.where.kind === 'at' && c.where.place === place ? [c.where.state] : []));
   const moving = floor.current && states.includes('working');
-  const waiting = place.endsWith('-barrier') && states.includes('waiting');
+  const waiting = floor.line.spot(place).barrier && states.includes('waiting');
   return { moving, barrierDown: waiting, lamp: waiting, scan: states.includes('failed') ? 'fail' : moving ? 'pass' : 'off' };
 }
 
 // @spec SCENE-009, SCENE-018
 export function personLook(place: Place, floor: Floor): PersonLook {
   return floor.needed.includes(place) ? 'calls' : floor.people.includes(place) ? 'calm' : 'none';
-}
-/** Beside the barrier's post or the machine, behind the belt. */
-export function personAt(place: Place): Point {
-  const { x, z } = positionOf(place);
-  return { x: x - (place === 'intent-barrier' ? 0.75 : place === 'behavior-barrier' ? -0.75 : 2.9), y: 0, z: z - 1.9 };
 }
 /** How high the lower edge of a thumbs up is: over the crate. */
 const HIGH = 2.6;
@@ -82,22 +144,23 @@ export const glide = (seconds: number, from: number, length: number) => ease(Mat
 const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 
 // @spec SCENE-006, SCENE-008
-function whereabouts(where: Where): Point {
+function whereabouts(where: Where, layout: Layout): Point {
+  const along = (s: number) => point(layout.along(s));
   switch (where.kind) {
     case 'at':
-      return point(along(STOPS[where.place] - where.queue * QUEUE));
+      return along(layout.stop(where.place) - where.queue * QUEUE);
     case 'shelf':
-      return { x: -20.7, y: 0.97 + Math.floor(where.slot / 5) * 1.4, z: 3.6 - (where.slot % 5) * 1.8 };
+      return { x: layout.shelf, y: 0.97 + Math.floor(where.slot / 5) * 1.4, z: 3.6 - (where.slot % 5) * 1.8 };
     case 'leaving':
-      return { ...positionOf(where.from), y: CRATE_HEIGHT + 16 * where.progress * where.progress };
+      return { ...layout.positionOf(where.from), y: CRATE_HEIGHT + 16 * where.progress * where.progress };
     case 'to-shelf':
-      return point(along(mix(STOPS[where.from], BELT, ease(where.progress))));
+      return along(mix(layout.stop(where.from), layout.belt, ease(where.progress)));
     case 'way': {
       const u = ease(where.progress);
-      if (!where.back || where.from === 'entrance') return point(along(mix(STOPS[where.from], STOPS[where.to], u)));
-      const [a, b] = [positionOf(where.from), positionOf(where.to)];
+      if (!where.back || where.from === 'entrance') return along(mix(layout.stop(where.from), layout.stop(where.to), u));
+      const [a, b] = [layout.positionOf(where.from), layout.positionOf(where.to)];
       const straight = { x: mix(a.x, b.x, u), y: a.y, z: mix(a.z, b.z, u) };
-      if (where.from === 'gate' && where.to === 'build') return { ...straight, z: straight.z + RAIL * Math.min(1, 6 * u, 6 * (1 - u)) };
+      if (where.from === layout.rail?.from && where.to === layout.rail.to) return { ...straight, z: straight.z + RAIL * Math.min(1, 6 * u, 6 * (1 - u)) };
       return { ...straight, y: a.y + 5.5 * Math.sin(Math.PI * u) };
     }
   }
@@ -112,12 +175,12 @@ export function paceOf(floor: Floor): number {
 }
 
 // @spec SCENE-014, SCENE-015, SCENE-016, SCENE-017
-export function crateLook(crate: Crate, o: { color: string; reducedMotion: boolean }): CrateLook {
+export function crateLook(crate: Crate, o: { layout: Layout; color: string; reducedMotion: boolean }): CrateLook {
   const { where } = crate;
   const state = where.kind === 'at' ? where.state : null;
   const red = state === 'stopped' || state === 'failed' || (where.kind === 'way' && where.afterFailure);
   return {
-    at: whereabouts(where), color: o.color, glow: red ? 'red' : state === 'waiting' || state === 'asking' ? 'amber' : 'none',
+    at: whereabouts(where, o.layout), color: o.color, glow: red ? 'red' : state === 'waiting' || state === 'asking' ? 'amber' : 'none',
     shakes: state === 'stopped' && !o.reducedMotion, asks: state === 'asking', bands: crate.run.mustStop, visible: where.kind !== 'leaving' || where.progress < 1,
   };
 }

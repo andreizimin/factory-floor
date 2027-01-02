@@ -6,12 +6,13 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { PLACE_NAMES } from '../board/words';
+import { OWN_LINE } from '../feed/own-line';
 import { changedAt, type Floor } from '../playback/playback';
-import { PLACES, type Place } from '../playback/stays';
+import { drawnAlike, Places, type Place } from '../playback/places';
 import { CrateModel } from './crate';
-import { buildLine } from './line';
-import { along, crateLook, distanceFor, paceOf, personAt, personLook, placeLook, positionOf, Shows, thumbHeight, thumbLook, type Colors, type CrateLook } from './look';
+import { M } from './kit';
+import { buildLine, RIGHT } from './line';
+import { crateLook, distanceFor, Layout, paceOf, personLook, placeLook, Shows, thumbHeight, thumbLook, type Colors, type CrateLook } from './look';
 import { buildMachine, type Machine } from './machines';
 import { placeNames, type Name } from './names';
 import { EYE, PersonModel, THUMB, ThumbModel } from './people';
@@ -27,8 +28,10 @@ const CLICK = 6;
 const MARGIN = 10;
 /** Above a chosen step's machine, where another place's name would still seem to be the machine's, in pixels. */
 const ABOVE = 48;
-/** What the camera looks at to show the whole line; and, where that does not fit, the part where it begins. */
-const [LINE, BEGINNING] = [new T.Vector3(-1.5, 0.3, 0.6), new T.Vector3(-13, 0.3, -0.6)];
+/** From the edges of the table to what of the line must be in the picture, at the left and at the right. */
+const [LEFT_ROOM, RIGHT_ROOM] = [0.5, 1.5];
+/** Half of the width and of the length, on the floor, that the light with its shadows is set to. */
+const [LIT_WIDE, LIT_DEEP] = [28, 22];
 /** How near and how far the camera itself goes. */
 const [NEAR, FAR] = [9, 92];
 
@@ -55,10 +58,23 @@ const shownIn = (floor: Floor, chosen: Chosen): Shown => (floor.walk ? { run: nu
 interface Free { width: number; height: number }
 interface Label { element: HTMLElement; width: number; height: number }
 
-/** The point on the floor that a place's name hangs from. */
-function nameAt(place: Place): T.Vector3 {
-  const { x, z } = positionOf(place);
-  return new T.Vector3(x - (place === 'change-order' ? 0.5 : 0), 0.1, z + (place === 'build' || place === 'gate' ? 2.9 : 1.55));
+const vector = ({ x, y, z }: { x: number; y: number; z: number }) => new T.Vector3(x, y, z);
+/** Gives back what the graphics chip holds for something that is not drawn any more. What everything is made of stays. */
+function giveBack(gone: T.Object3D): void {
+  const shared = new Set<T.Material>(Object.values(M));
+  gone.traverse((o) => {
+    if (o instanceof T.InstancedMesh) o.dispose();
+    const { geometry, material } = o as Partial<T.Mesh>;
+    geometry?.dispose();
+    for (const m of [material ?? []].flat()) if (!shared.has(m)) m.dispose();
+  });
+  gone.removeFromParent();
+}
+/** A point as a camera sees it that looks from `from` at `to`: x to the right, y up, z towards it. */
+function seenFrom(from: T.Vector3, to: T.Vector3, p: T.Vector3): { x: number; y: number; z: number } {
+  const right = new T.Vector3(0, 1, 0).cross(from).normalize();
+  const v = p.clone().sub(to);
+  return { x: v.dot(right), y: v.dot(from.clone().cross(right)), z: v.dot(from) };
 }
 const corners = ({ min, max }: T.Box3) => [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new T.Vector3(x, y, z))));
 
@@ -76,7 +92,10 @@ export class Scene {
   private readonly people = new Map<Place, PersonModel>();
   private readonly thumbs = new Map<Place, ThumbModel>();
   private readonly labels = new Map<string, Label>();
-  private readonly moveBelt: (time: number) => void;
+  /** The line that is drawn, where it stands, and all that belongs to it. */
+  private layout = new Layout(new Places(OWN_LINE));
+  private laid = new T.Group();
+  private moveBelt: (time: number) => void = () => {};
   private readonly smooth = new Smooth();
   private lost = false;
   private frames = 0;
@@ -104,20 +123,13 @@ export class Scene {
     this.scene.environment = new T.PMREMGenerator(gl).fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.35;
     this.scene.add(new T.HemisphereLight('#d9fbff', BACKGROUND, 0.75), this.sun);
-    this.sun.position.set(-16, 26, 17);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.04;
-    Object.assign(this.sun.shadow.camera, { left: -28, right: 28, top: 22, bottom: -22, near: 1, far: 80 });
-
-    this.moveBelt = buildLine(this.scene);
-    for (const p of PLACES) {
-      this.machines.set(p, buildMachine(this.scene, p));
-      const name = this.label(p, PLACE_NAMES[p], 'place');
-      name.dataset['place'] = p;
-      name.addEventListener('click', () => hooks.chooseStep(p));
-    }
+    Object.assign(this.sun.shadow.camera, { top: LIT_DEEP, bottom: -LIT_DEEP, near: 1, far: 80 });
+    this.scene.add(this.sun.target);
+    this.lay(this.layout.line);
 
     this.composer = new EffectComposer(gl, new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: 4 }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -156,6 +168,35 @@ export class Scene {
     this.hooks.cannotDraw();
   }
 
+  /** Builds the line with its machines and names, in place of the one there was. */
+  // @spec SCENE-001, SCENE-060
+  private lay(line: Places): void {
+    giveBack(this.laid);
+    for (const place of this.machines.keys()) this.unlabel(place);
+    for (const m of [...this.people.values(), ...this.thumbs.values()]) giveBack(m.group);
+    for (const all of [this.machines, this.work, this.people, this.thumbs]) all.clear();
+    this.layout = new Layout(line);
+    this.laid = new T.Group();
+    this.scene.add(this.laid);
+    this.moveBelt = buildLine(this.laid, this.layout);
+    for (const { place, name } of line.spots) {
+      this.machines.set(place, buildMachine(this.laid, this.layout, place));
+      const label = this.label(place, name, 'place');
+      label.dataset['place'] = place;
+      label.addEventListener('click', () => this.hooks.chooseStep(place));
+    }
+    // The light with its shadows reaches as far as the table does.
+    const { edge } = this.layout;
+    const [middle, half] = [(RIGHT + edge) / 2 + 1, (LIT_WIDE * (RIGHT - edge)) / 47];
+    this.sun.position.set(middle - 16, 26, 17);
+    this.sun.target.position.set(middle, 0, 0);
+    Object.assign(this.sun.shadow.camera, { left: -half, right: half });
+    this.sun.shadow.camera.updateProjectionMatrix();
+  }
+  private unlabel(id: string): void {
+    this.labels.get(id)?.element.remove();
+    this.labels.delete(id);
+  }
   private label(id: string, text: string, kind: string): HTMLElement {
     const element = document.createElement('span');
     element.dataset['name'] = id;
@@ -196,10 +237,14 @@ export class Scene {
     this.paused();
   }
 
-  draw(floor: Floor, chosen: Chosen, now: number): void {
+  draw(floor: Floor, choice: Chosen, now: number): void {
     // The browser reports the loss only after it has happened.
     if (this.gl.getContext().isContextLost()) this.stop();
     if (this.lost) return;
+    const anew = !drawnAlike(floor.line, this.layout.line);
+    if (anew) this.lay(floor.line);
+    // The words let a step go that is gone from the line, but they come less often than the picture.
+    const chosen = choice.step !== null && !floor.line.has(choice.step) ? { ...choice, step: null } : choice;
     const passed = this.last === null ? 16 : now - this.last;
     this.last = now;
     // the first frames are slow because everything is being prepared
@@ -214,7 +259,7 @@ export class Scene {
     const soft = 1 - Math.exp(-seconds * 7);
     const pulse = calm ? 0.6 : 0.5 + 0.5 * Math.sin(this.pulse * 4.5);
 
-    const looks = this.showCrates(floor, pulse, calm ? 1 : 1 - Math.exp(-seconds * 14));
+    const looks = this.showCrates(floor, pulse, calm || anew ? 1 : 1 - Math.exp(-seconds * 14));
     this.shows.update(chosen, floor, now, calm);
     for (const [place, machine] of this.machines) {
       const look = placeLook(place, floor);
@@ -236,12 +281,12 @@ export class Scene {
   /** A figure is made when its place first needs one. */
   // @spec SCENE-009, SCENE-018, SCENE-023
   private showPeople(floor: Floor, soft: number, calm: boolean): void {
-    for (const place of PLACES) {
+    for (const place of floor.line.all) {
       const look = personLook(place, floor);
       let person = this.people.get(place);
       if (!person && look !== 'none') {
         person = new PersonModel();
-        const { x, y, z } = personAt(place);
+        const { x, y, z } = this.layout.personAt(place);
         person.group.position.set(x, y, z);
         this.people.set(place, person);
         this.scene.add(person.group);
@@ -269,7 +314,7 @@ export class Scene {
         model.show(null, calm);
         continue;
       }
-      const { x, z } = positionOf(place);
+      const { x, z } = this.layout.positionOf(place);
       const at = new T.Vector3(x, thumbLook(thumb.seconds, calm).height, z);
       const up = new T.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
       const depth = at.clone().sub(this.camera.position).dot(this.camera.getWorldDirection(new T.Vector3()));
@@ -312,7 +357,7 @@ export class Scene {
     const looks = new Map<string, CrateLook>();
     for (const crate of floor.crates) {
       const { run } = crate;
-      const look = crateLook(crate, { color: this.hooks.colors.of(run.project), reducedMotion: this.hooks.reducedMotion() });
+      const look = crateLook(crate, { layout: this.layout, color: this.hooks.colors.of(run.project), reducedMotion: this.hooks.reducedMotion() });
       looks.set(run.id, look);
       let model = this.crates.get(run.id);
       const at = new T.Vector3(look.at.x, look.at.y, look.at.z);
@@ -332,8 +377,7 @@ export class Scene {
       if (looks.has(id)) continue;
       model.drop();
       this.crates.delete(id);
-      this.labels.get(id)!.element.remove();
-      this.labels.delete(id);
+      this.unlabel(id);
     }
     return looks;
   }
@@ -374,8 +418,10 @@ export class Scene {
     } else if (chosen.run || !(this.turned || this.ownDistance)) {
       const half = Math.tan((this.camera.fov * Math.PI) / 360);
       const latest = tall ? this.latest(floor) : undefined;
-      const to = latest ? new T.Vector3(latest.x, 0.3, latest.z) : tall ? BEGINNING : LINE;
-      const far = tall ? 40 : Math.min(FAR, (height / half) * Math.max(22.5 / free.width, 9.5 / free.height));
+      const { edge, line } = this.layout;
+      const [from, until] = [edge + LEFT_ROOM, RIGHT - RIGHT_ROOM];
+      const to = latest ? new T.Vector3(latest.x, 0.3, latest.z) : tall ? new T.Vector3(this.layout.positionOf(line.all[0]!).x, 0.3, -0.6) : new T.Vector3((from + until) / 2, 0.3, 0.6);
+      const far = tall ? 40 : Math.min(FAR, Math.max((height / half) * Math.max((until - from) / 2 / free.width, 9.5 / free.height), this.whole(to, free)));
       close(target, to, step);
       close(this.camera.position, FROM.clone().multiplyScalar(far).add(to), step);
     }
@@ -392,14 +438,19 @@ export class Scene {
     this.fog.near = d + 18;
     this.fog.far = d + 75;
   }
+  /** How far from `to` the camera must stand to have the shelf and the bend in the free part. A long line needs more than its width says, because its ends are seen at an angle. */
+  // @spec SCENE-038
+  private whole(to: T.Vector3, free: Free): number {
+    const { shelf } = this.layout;
+    const ends = [...corners(new T.Box3(new T.Vector3(shelf - 0.85, 0, -4.7), new T.Vector3(shelf + 0.85, 3.7, 4.7))), new T.Vector3(RIGHT - 3.6, 0.7, 0)];
+    return distanceFor(ends.map((p) => seenFrom(FROM, to, p)), free, { height: this.size.height, fov: this.camera.fov });
+  }
   /** How far from `to` the camera must stand, looking from `from`, to show all of a step and its name; and by how much, seen from there, they are above the middle. */
   // @spec SCENE-037
   private fit(place: Place, to: T.Vector3, from: T.Vector3, free: Free): { distance: number; above: number } {
-    const right = new T.Vector3(0, 1, 0).cross(from).normalize();
-    const up = from.clone().cross(right);
-    const seen = (p: T.Vector3) => ((v) => ({ x: v.dot(right), y: v.dot(up), z: v.dot(from) }))(p.sub(to));
+    const seen = (p: T.Vector3) => seenFrom(from, to, p);
     const machine = corners(this.machines.get(place)!.room).map(seen);
-    const hook = seen(nameAt(place));
+    const hook = seen(vector(this.layout.nameAt(place)));
     const { width, height } = this.labels.get(place)!;
     const screen = { height: this.size.height, fov: this.camera.fov };
     const inner = { width: free.width - 2 * MARGIN, height: free.height - 2 * MARGIN };
@@ -432,13 +483,16 @@ export class Scene {
 
   /** What a step's machine or barrier takes of the screen. */
   private boxOf(place: Place): { left: number; right: number; top: number; bottom: number } {
-    const at = corners(this.machines.get(place)!.room).map((p) => this.onScreen(p));
+    return this.around(this.machines.get(place)!.room);
+  }
+  private around(room: T.Box3): { left: number; right: number; top: number; bottom: number } {
+    const at = corners(room).map((p) => this.onScreen(p));
     const [xs, ys] = [at.map((p) => p.x), at.map((p) => p.y)];
     return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
   }
   /** Whether a place's name would stand on or just above the chosen machine, as if it were that machine's. */
   private wouldLabel(place: Place, box: { left: number; right: number; top: number; bottom: number }): boolean {
-    const { x, y } = this.onScreen(nameAt(place));
+    const { x, y } = this.onScreen(vector(this.layout.nameAt(place)));
     const { width, height } = this.labels.get(place)!;
     return x + width / 2 > box.left && x - width / 2 < box.right && y + height > box.top - ABOVE && y < box.bottom;
   }
@@ -454,7 +508,7 @@ export class Scene {
     };
     // the chosen step is shown with its name, so that name has its room before the others
     const { step } = this.chosen;
-    if (step) add(step, 'crate', nameAt(step), false);
+    if (step) add(step, 'crate', vector(this.layout.nameAt(step)), false);
     const own = step && this.boxOf(step);
     for (const c of floor.crates) {
       const look = looks.get(c.run.id)!;
@@ -464,10 +518,10 @@ export class Scene {
     }
     // Where a person always is comes first, so that its name stays when another with an equal claim wants the room.
     const human = (p: Place) => floor.people.includes(p);
-    for (const p of [...PLACES.filter(human), ...PLACES.filter((x) => !human(x))]) {
+    for (const p of [...floor.line.all.filter(human), ...floor.line.all.filter((x) => !human(x))]) {
       if (p === step || (own && this.wouldLabel(p, own))) continue;
       const busy = floor.crates.some((c) => c.where.kind === 'at' && c.where.place === p);
-      add(p, busy ? 'busy-place' : 'place', nameAt(p), false);
+      add(p, busy ? 'busy-place' : 'place', vector(this.layout.nameAt(p)), false);
     }
     // A place's name does not stand in front of a thumbs up, nor a crate's in front of its eye.
     // @spec SCENE-024
@@ -533,12 +587,14 @@ export class Scene {
     const thumbs = [...this.thumbs].flatMap(([place, model]) => (model.thumb ? [[place, { reviewed: model.thumb.reviewed, size: model.grown, ...this.roomOf(model), eye: this.roomOf(model, EYE) }] as const] : []));
     return {
       show: this.shows.at,
-      chosenStep: this.chosen.step && this.boxOf(this.chosen.step),
+      chosenStep: this.chosen.step === null ? null : this.boxOf(this.chosen.step),
       people: Object.fromEntries([...this.people].flatMap(([p, { look }]) => (look === 'none' ? [] : [[p, look] as const]))),
       thumbs: Object.fromEntries(thumbs),
-      places: Object.fromEntries([...this.machines.keys()].map((p) => [p, screen(new T.Vector3().copy(positionOf(p)))])),
+      places: Object.fromEntries([...this.machines.keys()].map((p) => [p, screen(vector(this.layout.positionOf(p)))])),
       crates: Object.fromEntries([...this.crates].map(([id, c]) => [id, { ...screen(c.group.position), texts: c.texts }])),
-      start: { belt: screen(new T.Vector3().copy(along(0))), machine: this.boxOf('intake') },
+      start: { belt: screen(vector(this.layout.along(0))), machine: this.boxOf(this.layout.line.all[0]!) },
+      shelf: this.around(new T.Box3().setFromCenterAndSize(new T.Vector3(this.layout.shelf, 1.85, 0), new T.Vector3(1.7, 3.7, 9.4))),
+      memory: { geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures },
       camera: round(this.camera.position), target: round(this.orbit.target), frames: this.frames,
     };
   }

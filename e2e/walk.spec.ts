@@ -1,9 +1,9 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import type { PublicFile, Run } from '../src/feed/format';
-import { PLACE_NAMES, WALK } from '../src/board/words';
-import { PLACES, type Place } from '../src/playback/stays';
+import { toldAt } from '../src/board/words';
+import type { Place } from '../src/playback/places';
 import type { View } from '../src/scene/view';
-import { at, attempt, describedWith, looked, reached, shipped } from '../src/testing/runs';
+import { at, attempt, describedWith, LINE, LONGER, looked, nameOf, PLACES, placesFrom, reached, shipped } from '../src/testing/runs';
 
 // The guided walk in a browser. Its times and its words are tested without one, in src/playback and src/board.
 // The page's clock is stopped, so that a slow machine sees the same moments, and less motion is asked for, so that
@@ -23,14 +23,14 @@ const long = shipped('b', 80, {
 });
 const runs = [reached('gate', { id: 'a', ticket: 'APP-1' }), shipped('c', 30), { ...long, startedAt: at(0) }];
 
-const test = base.extend<{ send: (runs: Run[]) => void }>({
+const test = base.extend<{ send: (runs: Run[], factory?: object) => void }>({
   send: async ({ page, baseURL, isMobile }, use, { tags }) => {
     // As in floor.spec.ts: only what looks at the picture is painted, because painting is slow without a graphics chip.
     if (!tags.includes('@painted') && !(isMobile && tags.includes('@painted-on-phone'))) await page.addInitScript(() => {
       for (const draw of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements'] as const) WebGL2RenderingContext.prototype[draw] = () => undefined;
     });
     let file: PublicFile;
-    const send = (runs: Run[]) => void (file = { format: 1, sentAt: at(90), runs, factory: describedWith('change-order', 'preview') });
+    const send = (runs: Run[], factory: object = describedWith()) => void (file = { format: 1, sentAt: at(90), runs, factory });
     send(runs);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -64,7 +64,7 @@ const wait = async (page: Page, seconds: number) => {
 const start = async (page: Page) => {
   await button(page, 'Guided walk').press('Enter');
   await page.clock.runFor(400);
-  await expect(heading(page)).toHaveText(PLACE_NAMES.intake);
+  await expect(heading(page)).toHaveText(nameOf('intake'));
 };
 const toNext = (page: Page) => wait(page, 7.6);
 /** What the walk's panel and the page around it leave of the screen. */
@@ -178,10 +178,38 @@ for (const [kind, sizes] of [['upright', [[360, 640], [390, 664], [820, 1180]]],
           await expect(panel(page).getByRole('heading', { level: 2 })).toBeVisible({ visible: height >= 480 || place === 'intake' || place === 'the end' });
         }
         if (place === 'the end') await expect(panel(page)).toContainText('This ticket went live.');
-        else await expect(panel(page)).toContainText(WALK[place]);
+        else await expect(panel(page)).toContainText(toldAt(LINE.spot(place)));
         if (place !== 'the end') await toNext(page);
       }
     });
+
+// @spec BOARD-073, BOARD-078, PLAY-061
+for (const [kind, width, height] of [['upright', 360, 640], ['sideways', 640, 340]] as const)
+  test(`a longer line with long names fits the walk's panel: ${kind}`, async ({ page, isMobile, send }) => {
+    test.skip(isMobile, 'the sizes are its own');
+    test.setTimeout(120_000);
+    const name = (s: string) => `${s} of everything there is now`.slice(0, 30);
+    const factory = { ...LONGER, steps: LONGER.steps.map((s) => ({ ...s, name: name(s.name), description: `${'What this step does is told in many words '.repeat(3).slice(0, 109)}. And more.`, approval: s.approval && { name: name(s.approval.name), description: `${'Who decides here is told in many words '.repeat(3).slice(0, 109)}. And more.` } })) };
+    send(runs, factory);
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await button(page, 'Guided walk').press('Enter');
+    await page.clock.runFor(400);
+    const { all, spots } = placesFrom(factory);
+    for (const [i, place] of all.entries()) {
+      await expect(heading(page)).toHaveText(spots[i]!.name);
+      await expect(panel(page)).toContainText(`Stop ${i + 1} of ${all.length}`);
+      await expect(panel(page)).toContainText(toldAt(spots[i]!));
+      await expect(panel(page)).not.toContainText('And more.');
+      await expect(async () => {
+        await page.clock.runFor(50);
+        const { scrolls, inside, aboveFooter, upright, sideways } = await room(page);
+        expect({ place, scrolls, inside, aboveFooter, free: kind === 'upright' ? upright >= 0.3 : sideways >= 0.4 }).toEqual({ place, scrolls: false, inside: true, aboveFooter: true, free: true });
+      }).toPass({ timeout: 10_000 });
+      await toNext(page);
+    }
+    await expect(panel(page)).toContainText('This ticket went live.');
+  });
 
 // @spec BOARD-081
 test('the words about an approval come without moving anything', async ({ page, send }) => {
@@ -191,7 +219,7 @@ test('the words about an approval come without moving anything', async ({ page, 
   await start(page);
   // a plain run's first stops last seven seconds
   await wait(page, 14.5);
-  await expect(heading(page)).toHaveText(PLACE_NAMES['intent-barrier']);
+  await expect(heading(page)).toHaveText(nameOf('intent-barrier'));
   const places = () => panel(page).evaluate((e) => [e, ...e.querySelectorAll('h3, .decides, .keys, button')].map((x) => (({ top, left, width, height }) => [top, left, width, height])(x.getBoundingClientRect())));
   const words = panel(page).getByText('Andrei approved this one.');
   await expect(words).toBeHidden();
@@ -217,7 +245,7 @@ test('with large text the panel scrolls and keeps its buttons in sight', async (
   for (const name of ['Pause', 'Leave the walk']) await expect(button(page, name)).toBeInViewport({ ratio: 1 });
   await panel(page).evaluate((e) => (e.scrollTop = 50));
   await toNext(page);
-  await expect(heading(page)).toHaveText(PLACE_NAMES['change-order']);
+  await expect(heading(page)).toHaveText(nameOf('change-order'));
   expect(await panel(page).evaluate((e) => e.scrollTop)).toBe(0);
 });
 
@@ -226,7 +254,7 @@ test('the camera goes to each stop, as to a chosen step, and back at the end', a
   send(runs);
   await open(page);
   const seen = async (place: Place) => {
-    await expect(heading(page)).toHaveText(PLACE_NAMES[place]);
+    await expect(heading(page)).toHaveText(nameOf(place));
     const { step, free } = await page.evaluate(() => {
       const [header, footer, aside] = ['header', 'footer', 'aside.walk'].map((s) => document.querySelector(s)!.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
       const under = innerWidth <= innerHeight;
@@ -260,7 +288,7 @@ test('the thumbs up of an approval is in sight above the panel', { tag: '@painte
   await start(page);
   await toNext(page);
   await toNext(page);
-  await expect(heading(page)).toHaveText(PLACE_NAMES['intent-barrier']);
+  await expect(heading(page)).toHaveText(nameOf('intent-barrier'));
   await wait(page, 4.5);
   const { thumb, top, bottom } = await page.evaluate(() => {
     const [header, footer, aside] = ['header', 'footer', 'aside.walk'].map((s) => document.querySelector(s)!.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
@@ -289,7 +317,7 @@ test('the next stop takes back a camera that the viewer has turned', async ({ pa
   await page.clock.runFor(400);
   expect(Math.abs((await angle()) - front)).toBeGreaterThan(0.1);
   await toNext(page);
-  await expect(heading(page)).toHaveText(PLACE_NAMES['change-order']);
+  await expect(heading(page)).toHaveText(nameOf('change-order'));
   expect(Math.abs((await angle()) - front)).toBeLessThan(0.01);
 });
 
@@ -301,7 +329,7 @@ test('in the flat view each stop has its box in sight, clear of the panel', asyn
   await start(page);
   for (const [i, place] of PLACES.entries()) {
     if (i > 0) await toNext(page);
-    await expect(heading(page)).toHaveText(PLACE_NAMES[place]);
+    await expect(heading(page)).toHaveText(nameOf(place));
     const shown = await page.evaluate((name) => {
       const b = document.querySelector(`[data-box="${name}"]`)!.getBoundingClientRect();
       const over = [...document.querySelectorAll('header, .corner, aside')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
@@ -410,7 +438,7 @@ test('a click on a machine leaves the walk for that step', async ({ page, isMobi
   // the walk's first stop shows Intake large, with the place on the belt before it
   const at = (await view(page)).places['intake']!;
   await page.mouse.click(at.x, at.y - 60);
-  await expect(page.locator('aside.step').getByRole('heading')).toHaveText(PLACE_NAMES.intake);
+  await expect(page.locator('aside.step').getByRole('heading')).toHaveText(nameOf('intake'));
   await expect(panel(page)).toBeHidden();
 });
 

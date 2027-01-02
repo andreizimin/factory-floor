@@ -1,12 +1,11 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import type { PublicFile, Run } from '../src/feed/format';
-import { HOW, PLACE_NAMES } from '../src/board/words';
-import { PLACES, type Place } from '../src/playback/stays';
+import type { Place } from '../src/playback/places';
 import type { View } from '../src/scene/view';
-import { at, describedWith, looked, reached, shipped } from '../src/testing/runs';
+import { at, describedAs, describedWith, LONGER, looked, nameOf, PLACES, placesFrom, reached, shipped, SHORTER, wordsAt } from '../src/testing/runs';
 
 /** The page with the runs a test gives it; nothing else is reachable. */
-const test = base.extend<{ factory: { send: (runs: Run[], ...approvals: string[]) => void; asked: number; elsewhere: string[] } }>({
+const test = base.extend<{ factory: { send: (runs: Run[], ...approvals: string[]) => void; line: (factory: object, runs: Run[]) => void; asked: number; elsewhere: string[] } }>({
   factory: async ({ page, baseURL, isMobile }, use, { tags }) => {
     // Painting takes most of the time where there is no graphics chip, and few tests are about the picture. So everything
     // runs but the painting, except in tests tagged @painted, and on the phone also in those tagged @painted-on-phone.
@@ -15,7 +14,8 @@ const test = base.extend<{ factory: { send: (runs: Run[], ...approvals: string[]
     });
     let sent = 0;
     let file: PublicFile = { format: 1, sentAt: at(90), runs: [] };
-    const factory = { send: (runs: Run[], ...approvals: string[]) => void (file = { format: 1, sentAt: at(90 + ++sent), runs, factory: describedWith(...approvals) }), asked: 0, elsewhere: [] as string[] };
+    const line = (described: object, runs: Run[]) => void (file = { format: 1, sentAt: at(90 + ++sent), runs, factory: described });
+    const factory = { line, send: (runs: Run[], ...approvals: string[]) => line(describedWith(...approvals), runs), asked: 0, elsewhere: [] as string[] };
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route((url) => url.origin !== baseURL, (route) => {
@@ -74,7 +74,7 @@ const stepPanel = (page: Page) => page.locator('aside.step');
 const pick = async (page: Page, place: Place) => {
   if (!(await stepList(page).isVisible())) await stepsButton(page).press('Enter');
   await stepItem(page, place).press('Enter');
-  await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES[place]);
+  await expect(stepPanel(page).getByRole('heading')).toHaveText(nameOf(place));
 };
 /** What the header, the footer and everything open at the sides leave free, as the viewer sees it. */
 const freePart = (page: Page) => page.evaluate(() => {
@@ -98,6 +98,16 @@ const expectShown = async (page: Page, place: Place) => {
   const others = await page.locator(`[data-place]:not([data-place="${place}"]):visible`).evaluateAll((es) => es.map((e) => ({ name: e.textContent, ...(e.getBoundingClientRect().toJSON() as DOMRect) })));
   expect([place, others.filter((o) => o.right > step.left + 1 && o.left < step.right - 1 && o.bottom > step.top - 47 && o.top < step.bottom - 1).map((o) => o.name)]).toEqual([place, []]);
 };
+/** The lines of the words in a step's panel, and the panel's upper and lower edge. */
+const wordLines = (page: Page) => stepPanel(page).evaluate((e) => {
+  const rects = [...e.querySelectorAll('.words p')].flatMap((p) => {
+    const range = document.createRange();
+    range.selectNodeContents(p.firstChild!);
+    return [...range.getClientRects()];
+  });
+  const { top, bottom } = e.getBoundingClientRect();
+  return { top, bottom, heading: e.querySelector('h2')!.getBoundingClientRect().top, lines: [...new Set(rects.map((r) => Math.round(r.bottom)))] };
+});
 const angle = ({ camera: c, target: t }: View) => Math.atan2(c.x - t.x, c.z - t.z);
 const no3d = (page: Page) => page.addInitScript(() => {
   const get = HTMLCanvasElement.prototype.getContext;
@@ -154,11 +164,11 @@ test('a person stands at the approvals, also when no run is open, and nowhere el
 // @spec SCENE-009, SCENE-018
 test('a person comes to a step that asks and goes when work goes on', { tag: '@painted-on-phone' }, async ({ page, factory }) => {
   await open(page);
-  expect((await view(page)).people).toEqual({ 'behavior-barrier': 'calls' });
+  expect((await view(page)).people).toEqual({ 'intent-barrier': 'calm', 'behavior-barrier': 'calls' });
   factory.send([reached('gate', { id: 'a', ticket: 'APP-1', status: 'waiting-answer' }), ...several.slice(1)]);
-  await expect.poll(async () => (await view(page)).people, { timeout: 30_000 }).toEqual({ gate: 'calls', 'behavior-barrier': 'calls' });
+  await expect.poll(async () => (await view(page)).people, { timeout: 30_000 }).toEqual({ 'intent-barrier': 'calm', gate: 'calls', 'behavior-barrier': 'calls' });
   factory.send(several);
-  await expect.poll(async () => (await view(page)).people, { timeout: 30_000 }).toEqual({ 'behavior-barrier': 'calls' });
+  await expect.poll(async () => (await view(page)).people, { timeout: 30_000 }).toEqual({ 'intent-barrier': 'calm', 'behavior-barrier': 'calls' });
 });
 
 // Both rows, because the one at the back is close to the header.
@@ -392,7 +402,7 @@ test("a click on a place's name chooses that step", async ({ page }) => {
   const name = page.locator('[data-name][data-place]:visible').first();
   const place = (await name.getAttribute('data-place')) as Place;
   await name.click();
-  await expect(stepPanel(page)).toContainText(HOW[place]);
+  await expect(stepPanel(page)).toContainText(wordsAt(place));
   await expect(page.getByRole('heading', { name: 'How it works' })).toBeHidden();
   await settled(page);
   await expectShown(page, place);
@@ -417,7 +427,7 @@ test('a click on a machine does the same as one on its name, and one on a crate 
   await page.mouse.move(x, y);
   expect(await pointer(page)).toBe('pointer');
   await page.mouse.click(x, y);
-  await expect(stepPanel(page)).toContainText(HOW.build);
+  await expect(stepPanel(page)).toContainText(wordsAt('build'));
   expect(await showAfter(page, 100)).toBe('build');
   const byMachine = await stepPanel(page).innerText();
   await page.keyboard.press('Escape');
@@ -460,7 +470,7 @@ test('a drag that begins on a machine, the right button and a click beside the l
   await settled(page);
   const again = await onMachine(page, 'build');
   await page.mouse.click(again.x, again.y);
-  await expect(stepPanel(page)).toContainText(HOW.build);
+  await expect(stepPanel(page)).toContainText(wordsAt('build'));
 });
 
 // @spec SCENE-035, SCENE-056, BOARD-004
@@ -473,7 +483,7 @@ test('a tap on a machine chooses its step, one on a crate its ticket, and a seco
   const gate = await onMachine(page, 'gate');
   // A phone gives a tap close to a button to that button, and the row of buttons is right above this machine.
   await page.touchscreen.tap(gate.x, gate.y + 16);
-  await expect(stepPanel(page)).toContainText(HOW.gate);
+  await expect(stepPanel(page)).toContainText(wordsAt('gate'));
   await page.keyboard.press('Escape');
   await expect(stepPanel(page)).toBeHidden();
   await settled(page);
@@ -495,7 +505,7 @@ test('a tap on a machine chooses its step, one on a crate its ticket, and a seco
   await expect(page.locator('aside:visible')).toHaveCount(0);
   await settled(page);
   await fingers(await onMachine(page, 'gate'), false);
-  await expect(stepPanel(page)).toContainText(HOW.gate);
+  await expect(stepPanel(page)).toContainText(wordsAt('gate'));
 });
 
 // Pins playback's order of the places, and what board and scene say of a chosen step, against each other.
@@ -510,7 +520,7 @@ for (const half of [PLACES.slice(0, 5), PLACES.slice(5)]) {
     const start = await view(page);
     await expect(stepList(page)).toBeHidden();
     await stepsButton(page).click();
-    await expect(stepList(page).getByRole('button')).toHaveText(PLACES.map((p) => PLACE_NAMES[p]));
+    await expect(stepList(page).getByRole('button')).toHaveText(PLACES.map((p) => nameOf(p)));
     for (const place of half) {
       await pick(page, place);
       // room beside the panel only on the laptop
@@ -677,14 +687,14 @@ test('on a phone held sideways a step has room', async ({ page, factory, isMobil
   await open(page);
   // the page measures itself anew a moment after the window has changed
   const room = (what: string) => expect(async () => {
-    const { free, scrolls } = await page.evaluate(() => {
-      const panel = document.querySelector('aside.step')!;
+    const free = await page.evaluate(() => {
       const [header, footer] = [document.querySelector('header')!, document.querySelector('footer')!].map((e) => e.getBoundingClientRect());
-      return { free: (footer!.top - header!.bottom) / innerHeight, scrolls: panel.scrollHeight > panel.clientHeight };
+      return (footer!.top - header!.bottom) / innerHeight;
     });
-    expect([what, free >= 0.4, scrolls]).toEqual([what, true, false]);
+    const { top, bottom, heading, lines } = await wordLines(page);
+    expect([what, free >= 0.4, heading >= top, lines.slice(0, 3).every((l) => l <= bottom)]).toEqual([what, true, true, true]);
   }).toPass({ timeout: 10_000 });
-  const longest = PLACES.reduce((a, b) => (HOW[a].length >= HOW[b].length ? a : b));
+  const longest = PLACES.reduce((a, b) => (wordsAt(a).length >= wordsAt(b).length ? a : b));
   for (const [width, height] of [[640, 340], [740, 360], [932, 430]] as const) {
     await page.setViewportSize({ width, height });
     await pick(page, longest);
@@ -712,6 +722,140 @@ test('on a phone held sideways a step has room', async ({ page, factory, isMobil
   await page.keyboard.press('Escape');
   await expect(page.getByRole('slider')).toBeVisible();
 });
+// @spec BOARD-113
+test('words that do not fit are marked, and can be scrolled to', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the sizes are the same on both');
+  await jump(page);
+  await open(page);
+  const mark = stepPanel(page).locator('.goes-on');
+  const longest = PLACES.reduce((a, b) => (wordsAt(a).length >= wordsAt(b).length ? a : b));
+  for (const flat of [false, true]) {
+    if (flat) await page.getByRole('button', { name: 'Flat view' }).press('Enter');
+    for (const [width, height] of [[360, 550], [640, 340]] as const) {
+      const where = `${width}${flat ? ', flat' : ''}`;
+      await page.setViewportSize({ width, height });
+      await pick(page, longest);
+      await expect(mark, where).toBeVisible();
+      // a click goes through it
+      expect(await mark.evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
+      await stepPanel(page).getByRole('button', { name: 'Close the step' }).focus();
+      await page.keyboard.press('ArrowDown');
+      expect(await stepPanel(page).evaluate((e) => e.scrollTop), where).toBeGreaterThan(20);
+      for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowDown');
+      await expect(mark, where).toBeHidden();
+      const { bottom, lines } = await wordLines(page);
+      const above = flat ? await page.locator('.stepper button').first().evaluate((e) => e.getBoundingClientRect().top) : bottom;
+      expect(lines.at(-1)!, where).toBeLessThanOrEqual(above + 1);
+      await page.keyboard.press('ArrowUp');
+      await expect(stepPanel(page).getByRole('heading')).toHaveText(nameOf(longest));
+      await page.keyboard.press('Escape');
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await pick(page, longest);
+  await expect(mark).toBeHidden();
+});
+
+/** Twenty places, the most that the first view has room for. */
+const LONGEST = describedAs('intake', 'change-order', 'build', 'gate', 'preview', 'deploy-prod', ...Array.from({ length: 12 }, (_, i) => `more-${i}`));
+LONGEST.steps.forEach((s) => (s.approval = describedWith().steps.find(({ id }) => id === s.id)?.approval ?? null));
+// @spec SCENE-001, SCENE-030, SCENE-038, SCENE-022
+for (const [places, line] of [[15, LONGER], [20, LONGEST]] as const) test(`a line of ${places} places is whole in the picture, with its shelf`, async ({ page, factory, isMobile }) => {
+  test.skip(isMobile, 'the sizes are its own');
+  await jump(page);
+  factory.line(line, several);
+  await open(page);
+  const { all, spots } = placesFrom(line);
+  expect(all).toHaveLength(places);
+  await expect(page.locator('[data-place]')).toHaveText(spots.map((s) => s.name));
+  for (const [width, height] of [[1024, 640], [1280, 800], [1920, 1080]] as const) {
+    await page.setViewportSize({ width, height });
+    await settled(page);
+    const v = await view(page);
+    expect(Object.keys(v.places)).toEqual(all);
+    const free = await freePart(page);
+    expectInside(`the shelf, ${width}`, v.shelf, free);
+    for (const place of all) {
+      const { x, y } = v.places[place]!;
+      expectInside(`${place}, ${width}`, { left: x, right: x, top: y, bottom: y }, free);
+    }
+  }
+});
+// @spec SCENE-037, SCENE-038, SCENE-052
+test('a step the page does not know is shown whole as well, and has its show', async ({ page, factory }) => {
+  await jump(page);
+  factory.line(LONGER, several);
+  await open(page);
+  await expect.poll(async () => 'news' in (await view(page)).places).toBe(true);
+  for (const place of ['design', 'design-barrier', 'news']) {
+    await stepsButton(page).press('Enter');
+    await stepItem(page, place).press('Enter');
+    await settled(page);
+    await expectShown(page, place);
+    await page.keyboard.press('Escape');
+    if (await stepList(page).isVisible()) await page.keyboard.press('Escape');
+  }
+  // where less motion is asked for there is no show
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.reload();
+  await expect(entry(page, 'a')).toBeVisible();
+  await expect.poll(async () => 'news' in (await view(page)).places).toBe(true);
+  await stepsButton(page).press('Enter');
+  await stepItem(page, 'news').press('Enter');
+  await expect.poll(async () => (await view(page)).show, { timeout: 30_000 }).toBe('news');
+});
+
+// @spec SCENE-060, BOARD-112, PLAY-071, FEED-041
+test('the picture follows a line that changes, and gives back what the old one took', async ({ page, factory }) => {
+  test.setTimeout(240_000);
+  await jump(page);
+  await page.clock.install();
+  await open(page);
+  await stopClock(page);
+  await pick(page, 'gate');
+  const shown = async (factory: object) => {
+    const { all } = placesFrom(factory);
+    await bySeconds(page, async () => Object.keys((await view(page)).places), all);
+    expect(await page.locator('[data-place]').evaluateAll((es) => es.map((e) => (e as HTMLElement).dataset['place']))).toEqual(all);
+    return (await view(page)).memory;
+  };
+  const taken: View['memory'][] = [];
+  for (let i = 0; i < 5; i++) for (const line of [LONGER, describedWith()]) {
+    factory.line(line, several);
+    taken.push(await shown(line));
+  }
+  // the same line takes the same room, however often it came
+  expect(taken[9]!.geometries).toBeLessThanOrEqual(taken[1]!.geometries);
+  expect(taken[9]!.textures).toBeLessThanOrEqual(taken[1]!.textures);
+  expect(taken[8]!.geometries).toBeLessThanOrEqual(taken[2]!.geometries);
+  // the step that was chosen still is, and is in view
+  await expect(stepPanel(page).getByRole('heading')).toHaveText(nameOf('gate'));
+  await page.clock.runFor(1000);
+  await expectShown(page, 'gate');
+  // one that goes is let go
+  await pick(page, 'deploy-dev');
+  factory.line(SHORTER, several);
+  await shown(SHORTER);
+  await expect(stepPanel(page)).toBeHidden();
+  expect((await view(page)).chosenStep).toBeNull();
+});
+
+// @spec SCENE-034, SCENE-060
+test('a camera the viewer has moved stays when the line changes', async ({ page, factory, isMobile }) => {
+  test.skip(isMobile, 'a phone has no mouse');
+  await jump(page);
+  await open(page);
+  await settled(page);
+  await page.mouse.move(640, 300);
+  await page.mouse.wheel(0, -300);
+  await settled(page);
+  const { camera } = await view(page);
+  factory.line(LONGER, several);
+  await expect.poll(async () => Object.keys((await view(page)).places).length, { timeout: 30_000 }).toBe(placesFrom(LONGER).all.length);
+  await settled(page);
+  expect(apart((await view(page)).camera, camera)).toBeLessThan(0.05);
+});
+
 // @spec BOARD-001, BOARD-002, BOARD-067, BOARD-070
 test('on a phone held upright a step has room', async ({ page, factory, isMobile }) => {
   test.skip(isMobile, 'the sizes are the same on both');
@@ -722,7 +866,7 @@ test('on a phone held upright a step has room', async ({ page, factory, isMobile
     const [header, panel, footer] = ['header', 'aside.step', 'footer'].map((s) => document.querySelector(s)!.getBoundingClientRect());
     return (Math.min(panel!.top, footer!.top) - header!.bottom) / innerHeight;
   });
-  const longest = PLACES.reduce((a, b) => (HOW[a].length >= HOW[b].length ? a : b));
+  const longest = PLACES.reduce((a, b) => (wordsAt(a).length >= wordsAt(b).length ? a : b));
   const sizes = [[360, 550], [390, 664], [700, 900]] as const;
   const room = async (what: string) => {
     for (const [width, height] of sizes) {
@@ -800,7 +944,7 @@ test('a picked step puts on its show, from the list, from its name and again, bu
   await expect(stepPanel(page)).toBeHidden();
   expect(await showAfter(page, 100)).toBeNull();
   await page.locator('[data-place="change-order"]').dispatchEvent('click');
-  await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES['change-order']);
+  await expect(stepPanel(page).getByRole('heading')).toHaveText(nameOf('change-order'));
   expect(await showAfter(page, 100)).toBe('change-order');
 });
 
@@ -1092,9 +1236,9 @@ test('the made-up day replaces the real runs and gives them back', { tag: '@pain
 test('a run that moves is followed by its crate and its words', async ({ page, factory }) => {
   await open(page);
   factory.send([reached('deploy-dev', { id: 'a', ticket: 'APP-1' }), ...several.slice(1)]);
-  await expect(entry(page, 'a')).toContainText('Moving to Deploy to dev', { timeout: 30_000 });
+  await expect(entry(page, 'a')).toContainText(`Moving to ${nameOf('deploy-dev')}`, { timeout: 30_000 });
   await expect(entry(page, 'a')).not.toContainText('Moving to');
-  await expect(entry(page, 'a')).toContainText('Deploy to dev');
+  await expect(entry(page, 'a')).toContainText(nameOf('deploy-dev'));
 });
 
 // @spec BOARD-040
@@ -1139,7 +1283,7 @@ test('the list of steps shows that it goes on', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the sizes are the same on both');
   await jump(page);
   await open(page);
-  const mark = page.locator('.goes-on');
+  const mark = page.locator('nav > .goes-on');
   const list = stepList(page);
   const end = () => list.evaluate((e) => e.scrollTo(0, e.scrollHeight));
   const goesOn = async () => {
@@ -1163,7 +1307,7 @@ test('the list of steps shows that it goes on', async ({ page, isMobile }) => {
     await expect(stepItem(page, place)).toBeFocused();
     // the mark goes in the frame after the list has scrolled
     await expect.poll(() => page.evaluate(() => {
-      const [m, f] = [document.querySelector('.goes-on')!.getBoundingClientRect(), document.activeElement!.getBoundingClientRect()];
+      const [m, f] = [document.querySelector('nav > .goes-on')!.getBoundingClientRect(), document.activeElement!.getBoundingClientRect()];
       return m.height > 0 && f.bottom > m.top + 1;
     }), { message: place, timeout: 2_000 }).toBe(false);
     await page.keyboard.press('Tab');
@@ -1179,7 +1323,7 @@ test('the list of steps shows that it goes on', async ({ page, isMobile }) => {
   const beneath = await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('[data-step]')?.getAttribute('data-step'), [x, y]);
   expect(PLACES).toContain(beneath);
   await page.mouse.click(x, y);
-  await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES[beneath as Place]);
+  await expect(stepPanel(page).getByRole('heading')).toHaveText(nameOf(beneath as Place));
 });
 
 const way = (page: Page, name: 'Back' | 'Forward') => page.getByRole('button', { name: `${name} one step` });
@@ -1270,13 +1414,13 @@ test('Forward and Back take the camera along the line', async ({ page, isMobile 
     if (isMobile) await way(page, 'Forward').tap();
     else if (place === 'gate') await page.keyboard.press('ArrowRight');
     else await way(page, 'Forward').click();
-    await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES[place]);
+    await expect(stepPanel(page).getByRole('heading')).toHaveText(nameOf(place));
     await settled(page);
     await expectShown(page, place);
   }
   await expect(way(page, 'Forward')).toBeDisabled();
   await way(page, 'Back').press('Enter');
-  await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES[PLACES.at(-2)!]);
+  await expect(stepPanel(page).getByRole('heading')).toHaveText(nameOf(PLACES.at(-2)!));
   await expect(way(page, 'Back')).toBeFocused();
 });
 // @spec BOARD-095

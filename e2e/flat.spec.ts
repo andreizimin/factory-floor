@@ -1,9 +1,8 @@
 import { expect, test as base, type Page } from '@playwright/test';
-import { PLACE_NAMES } from '../src/board/words';
 import type { Run } from '../src/feed/format';
-import { PLACES, type Place } from '../src/playback/stays';
+import type { Place } from '../src/playback/places';
 import type { View } from '../src/scene/view';
-import { at, describedWith, looked, reached, shipped } from '../src/testing/runs';
+import { at, describedWith, LONGER, looked, nameOf, PLACES, placesFrom, reached, shipped, SHORTER } from '../src/testing/runs';
 
 // The flat floor in a browser. What each box holds is tested without one, in src/flat.
 // Nothing here looks at the 3D picture, so it is not painted.
@@ -14,14 +13,14 @@ const runs: Run[] = [
   reached('change-order', { id: 'asks', ticket: 'ZZF-1236', status: 'waiting-answer' }), reached('preview', { id: 'waits', ticket: 'ZZF-1237', status: 'waiting-approval', waits: [looked('change-order', 14, 20, false)] }),
   reached('check-and-record', { id: 'stopped', ticket: 'ZZF-1238', status: 'stopped' }), ...[10, 20, 30, 40, 50, 60].map((end) => shipped(`s${end}`, end)),
 ];
-const test = base.extend<{ send: (runs: Run[]) => void }>({
+const test = base.extend<{ send: (runs: Run[], factory?: object) => void }>({
   send: [async ({ page, baseURL }, use) => {
     await page.addInitScript(() => {
       for (const draw of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements'] as const) WebGL2RenderingContext.prototype[draw] = () => undefined;
     });
     let file: object;
     let sent = 0;
-    const send = (now: Run[]) => void (file = { format: 1, sentAt: at(90 + ++sent), runs: now, factory: describedWith('change-order', 'preview') });
+    const send = (now: Run[], factory: object = describedWith()) => void (file = { format: 1, sentAt: at(90 + ++sent), runs: now, factory });
     send(runs);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -53,6 +52,27 @@ const inSight = (page: Page, name: string) => page.evaluate((n) => {
   const over = [...document.querySelectorAll('header, .corner, aside, .how')].map(rect).filter((r) => r.width > 0);
   return b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth && over.every((r) => b.right <= r.left || b.left >= r.right || b.bottom <= r.top || b.top >= r.bottom);
 }, name);
+/** Texts that are cut off or lie over another, and whether the page can be scrolled sideways. */
+const faults = (page: Page) => page.evaluate(() => {
+  const shown = (e: Element) => e.getClientRects().length > 0;
+  const texts = [...document.querySelectorAll('.flat-floor :is(p, .step-name > span, .ticket b, .ticket span, h3:not(:has(button)))')].filter((e) => shown(e) && e.textContent);
+  const boxes = texts.map((e) => ({ text: e.textContent, in: e.closest('[data-box]')!.getBoundingClientRect(), rects: [...e.getClientRects()], cut: e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' }));
+  const found: string[] = [];
+  for (const [i, a] of boxes.entries()) {
+    if (a.cut || a.rects.some((r) => r.left < a.in.left || r.right > a.in.right + 0.5 || r.bottom > a.in.bottom + 0.5)) found.push(`cut: ${a.text}`);
+    for (const b of boxes.slice(i + 1)) if (a.rects.some((r) => b.rects.some((q) => r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 3 && r.bottom > q.top + 3))) found.push(`over: ${a.text} / ${b.text}`);
+  }
+  const page = document.querySelector('#page')!;
+  if (page.scrollWidth > page.clientWidth || document.documentElement.scrollWidth > innerWidth) found.push('sideways');
+  return found;
+});
+/** How many arrows there are, and how many of them lie over a box. */
+const arrows = (page: Page) => page.evaluate(() => {
+  const rect = (e: Element) => e.getBoundingClientRect();
+  const boxes = [...document.querySelectorAll('[data-box]')].map(rect);
+  const arrows = [...document.querySelectorAll('.flat-floor .arrow')].map(rect).filter((r) => r.width > 0);
+  return { arrows: arrows.length, over: arrows.filter((a) => boxes.some((b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1)).length };
+});
 const scrolled = (page: Page) => page.evaluate(() => document.querySelector('#page')!.scrollTop);
 
 // @spec BOARD-087, SCENE-042
@@ -121,8 +141,8 @@ test('whatever is chosen has its box in sight, clear of its panel', async ({ pag
       await page.keyboard.press('Escape');
     }
     for (const place of ['check-and-record', 'intake', 'deploy-dev'] as Place[]) {
-      await box(page, place).getByRole('button', { name: PLACE_NAMES[place] }).press('Enter');
-      await expect(page.locator('aside.step').getByRole('heading')).toHaveText(PLACE_NAMES[place]);
+      await box(page, place).getByRole('button', { name: nameOf(place) }).press('Enter');
+      await expect(page.locator('aside.step').getByRole('heading')).toHaveText(nameOf(place));
       await expect.poll(() => inSight(page, place), `${place}, ${width} × ${height}`).toBe(true);
       await expect(box(page, place)).toHaveClass(/chosen/);
       await page.keyboard.press('Escape');
@@ -161,12 +181,7 @@ test('the boxes stand in two rows of five where there is room, and otherwise in 
   // The arrows lie between the boxes they join.
   for (const [width, height] of [[1280, 800], [390, 740]] as const) {
     await page.setViewportSize({ width, height });
-    const lies = await page.evaluate(() => {
-      const rect = (e: Element) => e.getBoundingClientRect();
-      const boxes = [...document.querySelectorAll('[data-box]')].map(rect);
-      const arrows = [...document.querySelectorAll('.flat-floor .arrow')].map(rect).filter((r) => r.width > 0);
-      return { arrows: arrows.length, over: arrows.filter((a) => boxes.some((b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1)).length };
-    });
+    const lies = await arrows(page);
     expect(lies).toEqual({ arrows: 11, over: 0 });
   }
 });
@@ -176,29 +191,46 @@ test('no text is cut off or lies over another, at any size', async ({ page, isMo
   test.setTimeout(240_000);
   await open(page);
   await entry(page, 'a').press('Enter');
-  const faults = () => page.evaluate(() => {
-    const shown = (e: Element) => e.getClientRects().length > 0;
-    const texts = [...document.querySelectorAll('.flat-floor :is(p, .step-name > span, .ticket b, .ticket span, h3:not(:has(button)))')].filter((e) => shown(e) && e.textContent);
-    const boxes = texts.map((e) => ({ text: e.textContent, in: e.closest('[data-box]')!.getBoundingClientRect(), rects: [...e.getClientRects()], cut: e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' }));
-    const found: string[] = [];
-    for (const [i, a] of boxes.entries()) {
-      if (a.cut || a.rects.some((r) => r.left < a.in.left || r.right > a.in.right + 0.5 || r.bottom > a.in.bottom + 0.5)) found.push(`cut: ${a.text}`);
-      for (const b of boxes.slice(i + 1)) if (a.rects.some((r) => b.rects.some((q) => r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 3 && r.bottom > q.top + 3))) found.push(`over: ${a.text} / ${b.text}`);
-    }
-    const page = document.querySelector('#page')!;
-    if (page.scrollWidth > page.clientWidth || document.documentElement.scrollWidth > innerWidth) found.push('sideways');
-    return found;
-  });
   const panel = page.locator('aside:visible');
   for (const text of ['usual', 'twice as large']) {
     if (text !== 'usual') await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
     for (const [width, height] of (isMobile ? [[360, 640], [390, 740], [740, 340]] : [[1024, 640], [1280, 800], [1920, 1080]]) as [number, number][]) {
       await page.setViewportSize({ width, height });
-      expect(await faults(), `${width} × ${height}, ${text}`).toEqual([]);
+      expect(await faults(page), `${width} × ${height}, ${text}`).toEqual([]);
       if (width > height && width >= (text === 'usual' ? 1024 : 2048)) {
         const beside = (await panel.boundingBox())!.x;
         for (const e of [flat(page), page.locator('.list')]) expect((await e.boundingBox())!.x + (await e.boundingBox())!.width).toBeLessThanOrEqual(beside);
       }
+    }
+  }
+});
+
+// @spec FLAT-001, FLAT-002, FLAT-010, FLAT-011, FLAT-012, BOARD-112
+test('another line is laid out as well, and a change is followed at once', async ({ page, send, isMobile }) => {
+  test.setTimeout(240_000);
+  await open(page);
+  const word = { ...LONGER, steps: LONGER.steps.map((s) => (s.id === 'news' ? { ...s, name: 'Benachrichtigungsverarbeitungen', gate: true, backTo: 'build' } : s)) };
+  const rows = () => page.evaluate(() => [...document.querySelectorAll('[data-box]:not([data-box="shipped"])')].map((e) => e.getBoundingClientRect()).reduce<number[][]>((all, r) => (all.at(-1)?.[0] === Math.round(r.top) ? all.at(-1)!.push(r.left) : all.push([Math.round(r.top), r.left]), all), []).map((r) => r.length - 1));
+  for (const [factory, wide] of [[word, [5, 5, 5]], [SHORTER, [5, 4]], [describedWith(), [5, 5]]] as const) {
+    const { all, spots } = placesFrom(factory);
+    send(runs, factory);
+    await expect(flat(page).locator('[data-box]')).toHaveCount(all.length + 1, { timeout: 30_000 });
+    await expect(flat(page).locator('.step-name > span:last-child')).toHaveText(spots.map((s) => s.name));
+    for (const [width, height] of (isMobile ? [[360, 640], [740, 340]] : [[1024, 640], [1280, 800]]) as [number, number][]) {
+      await page.setViewportSize({ width, height });
+      const where = `${all.length} places, ${width}`;
+      expect(await faults(page), where).toEqual([]);
+      expect((await arrows(page)).over, where).toBe(0);
+      if (width >= 1024) expect(await rows(), where).toEqual(wide);
+      if (width < 400) expect(await rows(), where).toEqual(all.map(() => 1));
+      const last = all.at(-1)!;
+      await box(page, last).getByRole('button').first().press('Enter');
+      if (width !== 740) await expect.poll(() => inSight(page, last), where).toBe(true);
+      await page.keyboard.press('Escape');
+    }
+    if (factory === word) {
+      await expect(box(page, 'safety')).toContainText('At the same time as The speed');
+      await expect(box(page, 'news')).toContainText('Goes back to Build');
     }
   }
 });
@@ -229,7 +261,7 @@ test('Back and Forward stay at one spot, and everything can be scrolled clear of
     await entry(page, 'a').press('Enter');
     await expect.poll(() => clear('aside:not([hidden])', 'aside:not([hidden]) > *'), `${width}, a ticket`).toEqual(good);
     await button(page, 'Forward one step').press('Enter');
-    await expect(page.locator('aside:visible').getByRole('heading')).toHaveText(PLACE_NAMES[PLACES[0]!]);
+    await expect(page.locator('aside:visible').getByRole('heading')).toHaveText(nameOf(PLACES[0]!));
     await expect.poll(() => clear('aside:not([hidden])', 'aside:not([hidden]) > *'), `${width}, a step`).toEqual(good);
     expect(await rects(), `${width}`).toEqual(at);
     await page.keyboard.press('Escape');

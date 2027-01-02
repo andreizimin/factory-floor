@@ -1,14 +1,40 @@
 // The floor laid flat: the places as boxes joined by arrows, with each ticket in the box where it is.
 import { drawingOf } from '../board/drawings';
-import { approvedAs, DECIDES, PLACE_NAMES, reviewedNow, stateOf, stoodAt } from '../board/words';
+import { approvedAs, besideAs, DECIDES, reviewedNow, stateOf, stoodAt } from '../board/words';
 import type { Run } from '../feed/format';
 import type { Crate, Floor } from '../playback/playback';
-import { PLACES, staysOf, type Place } from '../playback/stays';
+import { OWN_LINE } from '../feed/own-line';
+import { Places, sameWords, type Place, type Spot } from '../playback/places';
+import { placedOf } from '../playback/stays';
 import { stopsOf } from '../playback/walk';
 
 export type BoxName = Place | 'shipped';
-const BOXES: BoxName[] = [...PLACES, 'shipped'];
+const boxNames = (line: Places): BoxName[] => [...line.all, 'shipped'];
 const SHELF = 5;
+/** The most boxes in a row. */
+const MOST = 5;
+
+/** The step right before a gate, where the gate sends changes back to it: an arrow leads from the gate to there. */
+// @spec FLAT-001
+const sentBackTo = (spots: readonly Spot[], i: number): Place | null => (spots[i]?.gate && i > 0 && spots[i]!.backTo === spots[i - 1]!.place ? spots[i]!.backTo : null);
+/** How many boxes stand in each row: as few rows as possible, as even as possible, the longest first, and none that ends between two boxes an arrow back joins. */
+// @spec FLAT-010
+export function rowsOf(spots: readonly Spot[]): number[] {
+  const spread = (rows: number[]) => Math.max(...rows) - Math.min(...rows);
+  /** All ways to put the boxes from `at` on into so many rows, those with the longest first rows first. */
+  const ways = (at: number, rows: number): number[][] => {
+    const left = spots.length - at;
+    if (rows === 0) return left ? [] : [[]];
+    return Array.from({ length: Math.max(0, Math.min(MOST, left - rows + 1)) }, (_, i) => Math.min(MOST, left - rows + 1) - i)
+      .filter((n) => sentBackTo(spots, at + n) === null && left - n <= (rows - 1) * MOST)
+      .flatMap((n) => ways(at + n, rows - 1).map((more) => [n, ...more]));
+  };
+  for (let rows = Math.ceil(spots.length / MOST); rows <= spots.length; rows++) {
+    const found = ways(0, rows);
+    if (found.length) return found.reduce((best, next) => (spread(next) < spread(best) ? next : best));
+  }
+  return [spots.length];
+}
 
 export interface Ticket {
   run: Run;
@@ -27,7 +53,7 @@ export interface Box {
   stood: string[];
   /** The chosen run has gone from here to the next box. */
   wentOn: boolean;
-  /** The chosen run has gone back from here. Said of Gate, the only box with an arrow back. */
+  /** The chosen run has gone back from here. Said of a gate, the only kind of box with an arrow back. */
   wentBack: boolean;
 }
 
@@ -49,16 +75,17 @@ function toneOf({ where }: Crate): Ticket['tone'] {
 /** What every box holds at a moment, in the order of the line. */
 // @spec FLAT-001, FLAT-002, FLAT-003, FLAT-004, FLAT-005, FLAT-006, FLAT-007, FLAT-008, FLAT-014
 export function boxesOf(floor: Floor, runs: Run[], chosen: string | null): Box[] {
+  const { line } = floor;
   const ticketOf = new Map(runs.map((r) => [r.id, r.ticket]));
-  const held = new Map<BoxName, { crate: Crate; order: number }[]>(BOXES.map((b) => [b, []]));
+  const held = new Map<BoxName, { crate: Crate; order: number }[]>(boxNames(line).map((b) => [b, []]));
   for (const crate of floor.crates) {
     const [name, order] = boxOf(crate);
     held.get(name)!.push({ crate, order });
   }
   const run = runs.find((r) => r.id === chosen);
-  const went = run ? wayOf(run) : null;
-  const stood = run ? stoodAt(run) : null;
-  return BOXES.map((name, i) => {
+  const went = run ? wayOf(run, line) : null;
+  const stood = run ? stoodAt(run, line) : null;
+  return boxNames(line).map((name, i) => {
     const inside = held.get(name)!.sort((a, b) => a.order - b.order).map(({ crate }) => crate);
     const shelf = inside.filter((c) => c.where.kind === 'shelf').slice(0, SHELF);
     const thumb = floor.thumbs.find((t) => t.place === name);
@@ -71,25 +98,25 @@ export function boxesOf(floor: Floor, runs: Run[], chosen: string | null): Box[]
       }),
       decides: name !== 'shipped' && floor.people.includes(name),
       thumb: thumb ? `${ticketOf.get(thumb.run) ?? ''}: ${approvedAs(thumb.reviewed)}` : null,
-      stood: stood && name !== 'shipped' ? stood[name] : [],
+      stood: stood?.get(name) ?? [],
       wentOn: !!went && went.on.has(i),
-      wentBack: !!went && name === 'gate' && went.backFromGate,
+      wentBack: !!went?.back.has(name),
     };
   });
 }
 /** Over which arrows a run went, whether or not it stopped at both ends. */
-function wayOf(run: Run): { on: Set<number>; backFromGate: boolean } {
-  const way = staysOf(run).map((s) => PLACES.indexOf(s.place));
-  if (run.outcome === 'shipped') way.push(PLACES.length);
+function wayOf(run: Run, line: Places): { on: Set<number>; back: Set<Place> } {
+  const way = placedOf(run, line).map((s) => line.order(s.place));
+  if (run.outcome === 'shipped') way.push(line.all.length);
   const on = new Set<number>();
   way.forEach((to, k) => {
     for (let i = way[k - 1] ?? to; i < to; i++) on.add(i);
   });
-  return { on, backFromGate: stopsOf(run).find((s) => s.place === 'gate')!.sentBack > 0 };
+  return { on, back: new Set(stopsOf(run, line).filter((s) => s.sentBack > 0 && line.spot(s.place).gate).map((s) => s.place)) };
 }
-/** The box a chosen run is about: where it is now, or where it ended. */
-export function homeOf(run: Run): BoxName {
-  return run.outcome === 'shipped' ? 'shipped' : staysOf(run).at(-1)!.place;
+/** The box a chosen run is about: where it is now, or where it ended; null where the line has no place it was at. */
+export function homeOf(run: Run, line: Places): BoxName | null {
+  return run.outcome === 'shipped' ? 'shipped' : (placedOf(run, line).at(-1)?.place ?? null);
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, name: string, text = '', ...children: Node[]): HTMLElementTagNameMap[K] {
@@ -113,6 +140,8 @@ interface Hooks {
   /** What scrolls, and the part of the screen that nothing stands over. */
   scroller: HTMLElement;
   free: () => { top: number; bottom: number };
+  /** The box with the keyboard's focus is gone from the line. */
+  lostFocus: () => void;
 }
 interface Drawn { box: HTMLElement; thumb: HTMLElement; stood: HTMLElement; tickets: HTMLElement; arrows: HTMLElement[]; back: HTMLElement | null }
 
@@ -123,23 +152,52 @@ export class Flat {
   private readonly decides = new Map<BoxName, HTMLElement>();
   /** What was last brought into sight, so that it is done once for each choice. */
   private shown = '';
+  private line = new Places(OWN_LINE);
+  private readonly list = el('ol', 'boxes');
+  /** The arrows to the next row, by the box they lead from. */
+  private readonly turns = new Map<BoxName, HTMLElement>();
 
   constructor(private readonly o: Hooks) {
     this.element.setAttribute('aria-label', 'The line, laid flat');
     this.element.hidden = true;
-    const list = el('ol', 'boxes');
-    BOXES.forEach((name, i) => {
-      if (name === 'deploy-dev') list.append(this.turn('turn'));
-      if (name === 'shipped') list.append(this.turn('down'));
-      list.append(this.box(name, i));
-    });
-    this.element.append(list);
+    this.element.append(this.list);
+    this.lay();
   }
-  /** The arrow to the next row, where the boxes stand in rows. */
-  private turn(kind: string): HTMLElement {
-    const e = unseen(el('li', `arrow ${kind}`));
-    e.setAttribute('role', 'presentation');
-    return e;
+  /** Draws the boxes of the line and the arrows between them, in place of those there were. */
+  // @spec FLAT-001, FLAT-010
+  private lay(): void {
+    const { spots } = this.line;
+    const names = boxNames(this.line);
+    const rows = rowsOf(spots);
+    const columns = Math.max(...rows);
+    for (const all of [this.drawn, this.decides, this.turns]) all.clear();
+    this.list.replaceChildren();
+    this.list.style.setProperty('--columns', `${columns}`);
+    let at = 0;
+    for (const length of rows) {
+      for (const name of names.slice(at, at + length)) this.list.append(this.box(name, at++));
+      // From under the last box of this row to over the first of the next, or to "Shipped".
+      const turn = unseen(el('li', `arrow ${at === spots.length ? 'down' : 'turn'}`));
+      turn.setAttribute('role', 'presentation');
+      turn.style.setProperty('--right', `${((columns - length + 0.5) / columns) * 100}%`);
+      turn.style.setProperty('--left', `${(0.5 / columns) * 100}%`);
+      this.turns.set(names[at - 1]!, turn);
+      this.list.append(turn);
+    }
+    this.list.append(this.box('shipped', at));
+  }
+  // @spec BOARD-112
+  private follow(line: Places): void {
+    const alike = sameWords(line, this.line);
+    this.line = line;
+    if (alike) return;
+    const focused = this.element.contains(document.activeElement) ? document.activeElement : null;
+    const box = focused?.closest('.step-name') && focused.closest<HTMLElement>('[data-box]')!.dataset['box'];
+    this.lay();
+    if (!box) return;
+    const same = this.drawn.get(box)?.box.querySelector<HTMLElement>('.step-name');
+    if (same) same.focus({ preventScroll: true });
+    else this.o.lostFocus();
   }
   private box(name: BoxName, i: number): HTMLElement {
     const box = el('div', 'box');
@@ -150,18 +208,21 @@ export class Flat {
     let back: HTMLElement | null = null;
     if (name === 'shipped') box.append(el('h3', '', 'Shipped'));
     else {
-      const button = el('button', 'step-name', '', unseen(el('span', 'number', String(i + 1))), el('span', '', PLACE_NAMES[name]));
+      const spot = this.line.spot(name);
+      const button = el('button', 'step-name', '', unseen(el('span', 'number', String(i + 1))), el('span', '', spot.name));
       button.addEventListener('click', () => this.o.chooseStep(name));
       const decides = el('p', 'decides', DECIDES);
       this.decides.set(name, decides);
-      box.append(drawingOf(name), el('h3', '', '', button), decides);
-      if (name === 'gate') box.append(el('p', 'checks', 'Checks that must pass'));
-      if (name === 'intent-barrier' || name === 'behavior-barrier') box.classList.add('barrier');
+      box.append(drawingOf(spot), el('h3', '', '', button), decides);
+      if (spot.gate) box.append(el('p', 'checks', 'Checks that must pass'));
+      if (spot.gate && spot.backTo !== null && sentBackTo(this.line.spots, i) === null) box.append(el('p', 'checks', `Goes back to ${this.line.spot(spot.backTo).name}`));
+      if (spot.beside.length) box.append(el('p', 'checks', besideAs(spot.beside)));
+      box.classList.toggle('barrier', spot.barrier);
       const on = unseen(el('span', 'arrow on'));
       arrows.push(on);
       item.append(on);
-      if (name === 'build') {
-        // It leads here from Gate, and stands beside the one that leads there.
+      if (sentBackTo(this.line.spots, i + 1) !== null) {
+        // It leads here from the gate, and stands beside the one that leads there.
         back = unseen(el('span', 'arrow back'));
         item.append(back);
       }
@@ -173,11 +234,11 @@ export class Flat {
 
   // @spec FLAT-001, FLAT-004, FLAT-006, FLAT-007, FLAT-008, FLAT-009
   show(floor: Floor, runs: Run[], chosen: Choice): void {
+    this.follow(floor.line);
     const focused = document.activeElement;
     const here = new Set<string>();
     const boxes = boxesOf(floor, runs, chosen.run);
-    const back = boxes.find((b) => b.name === 'gate')!.wentBack;
-    for (const { name, tickets, decides, thumb, stood, wentOn } of boxes) {
+    for (const [i, { name, tickets, decides, thumb, stood, wentOn }] of boxes.entries()) {
       const d = this.drawn.get(name)!;
       const person = this.decides.get(name);
       if (person && person.hidden !== !decides) person.hidden = !decides;
@@ -189,7 +250,7 @@ export class Flat {
       }
       d.box.classList.toggle('chosen', name === chosen.step);
       for (const a of this.arrowsFrom(name)) a.classList.toggle('went', wentOn);
-      d.back?.classList.toggle('went', back);
+      d.back?.classList.toggle('went', !!boxes[i + 1]?.wentBack);
       tickets.forEach((t, i) => {
         here.add(t.run.id);
         const button = this.ticket(t, t.run.id === chosen.run);
@@ -203,8 +264,7 @@ export class Flat {
   }
   /** The arrow beside a box, and the one that leads from it to the next row. */
   private arrowsFrom(name: BoxName): HTMLElement[] {
-    const more = name === 'gate' ? '.turn' : name === 'check-and-record' ? '.down' : null;
-    return [...this.drawn.get(name)!.arrows, ...(more ? [this.element.querySelector<HTMLElement>(more)!] : [])];
+    return [...this.drawn.get(name)!.arrows, ...[this.turns.get(name) ?? []].flat()];
   }
   private ticket({ run, words, tone }: Ticket, chosen: boolean): HTMLButtonElement {
     let button = this.buttons.get(run.id);
@@ -230,7 +290,7 @@ export class Flat {
   // @spec FLAT-012
   private bringIntoSight(floor: Floor, runs: Run[], chosen: Choice): void {
     const run = runs.find((r) => r.id === chosen.run);
-    const name = floor.walk ? (floor.walk.stop?.place ?? 'shipped') : (chosen.step ?? (run && homeOf(run)));
+    const name = floor.walk ? (floor.walk.stop?.place ?? 'shipped') : (chosen.step ?? (run && homeOf(run, floor.line)));
     const about = !name ? '' : floor.walk ? `walk ${floor.walk.run.id} ${name}` : `choice ${chosen.choice}`;
     if (about === this.shown) return;
     this.shown = about;

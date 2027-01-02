@@ -15,9 +15,9 @@ The scene fills the page. Above it stand the title, "Factory floor", one sentenc
 
 While no run has ended there is nothing to replay. Replay then looks unavailable, in a softer color and without the pointer of a button, and "Nothing to replay yet" stands under it. The button can still be reached with a keyboard, so that a screen reader comes to it and gives these words as its description. Both end as soon as a run has ended. Before the feed's first answer the button is unavailable without the words, which would otherwise flash each time the page opens. When that answer never comes or cannot be understood, the words are there: the page has nothing to replay, and the line that says how things stand gives the cause.
 
-The sentence for visitors: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes the two barriers without his approval."
+The sentence for visitors: "Requests for Andrei's apps ride this line from an idea to a live release. Machines do the work, and nothing passes a barrier without his approval."
 
-A visitor who wants more opens "How it works", which has one sentence for each place on the line. Clicking a place's name, its machine or its barrier in the scene chooses that step, which shows its sentence alone. Where a person always decides, "A person decides here" stands with the sentence. The reviewers at Preview are called AI reviewers, so that nobody takes them for people. The sentences for the two approvals say that the plan or the change waits for Andrei, not that he has read or tried it, because he can approve without looking.
+A visitor who wants more opens "How it works", which has the name and the explanation of each place on the line. Both are the factory's own words, from its description (`feed` § The line). Clicking a place's name, its machine or its barrier in the scene chooses that step, which shows its explanation alone. Where a person always decides, "A person decides here" stands with it.
 
 The header and the footer cover the upper and the lower edge of the picture. A panel, of a chosen run, a chosen step or "How it works", stands at the right on a wide screen. On a screen at least as high as it is wide it stands on the footer, so that the picture is free above it.
 
@@ -49,7 +49,7 @@ Each entry has the project's color, the ticket's identifier, its title and where
 |---|---|
 | Being worked on | The name of the step, such as "Build" |
 | Travelling | "Moving to" and the place |
-| Before a barrier | "Waiting for Andrei to approve the plan", "Waiting for Andrei to approve the result" |
+| Before a barrier | "Waiting for Andrei to approve the plan" after `change-order`, "Waiting for Andrei to approve the result" after `preview`, and "Waiting for Andrei at" and the approval's name after any other step |
 | Asking | "Waiting for an answer from Andrei" |
 | Stopped | "Stopped at" and the step, "needs Andrei" |
 | Failed | The step and "did not pass" |
@@ -80,6 +80,8 @@ The numbers sum the run up, so that nobody has to add up its stays. Each is larg
 
 Of an open run a line above them says where it is, such as "Now: Approve the result, waiting for Andrei". A wait that is going on is in none of the numbers, because the public file does not say since when Andrei is waited for. In a replay the numbers are those of the whole record, like the lengths of the stays.
 
+A step that the line no longer has is still in the stays. It has the name it had on the page's own line, or else its identifier, because the description does not name it any more.
+
 Each stay says how it ended and how long it took, and the present one how long it has lasted so far. Where the record does not hold a time, none is given. An approval that was given before it was shown has no stay. It has a line of its own after the last stay of its attempt, without a length.
 
 | The stay | How it ended |
@@ -98,9 +100,13 @@ A must-stop change is explained in a sentence: "This change touches something se
 
 ## Choosing a step
 
-The list of steps has the ten places on the line in their order, Andrei's two approvals included, by the names they have in the scene. It is hidden when the page opens, and the button "Steps" shows and hides it.
+The list of steps has the places on the line in their order, Andrei's approvals included, by the names they have in the scene. It is hidden when the page opens, and the button "Steps" shows and hides it.
 
-Choosing a step in the list, or its name in the scene, takes the camera to it, marks it in the list and opens the step's panel, which has its name and its sentence from "How it works". A step and a run are never chosen together, because there is one camera. A step does not depend on the runs, so it stays chosen when the made-up day is switched on or off.
+Choosing a step in the list, or its name in the scene, takes the camera to it, marks it in the list and opens the step's panel, which has its name and its words from "How it works". Of a step that runs at the same time as others it says so. A step and a run are never chosen together, because there is one camera. A step does not depend on the runs, so it stays chosen when the made-up day is switched on or off, as long as the line has it.
+
+The factory's explanations can be long. On a small phone the panel takes no more of the height for it, so that the machine stays in view, and scrolls. A small arrow over its lower edge shows that more follows, as in the list of steps.
+
+When the line changes while the page is open, the lists, the panels and the flat floor follow. A chosen step that is gone is let go.
 
 Closing the panel or pressing Escape lets the step go. Choosing it again does not: it brings the camera back to it, for a viewer who has turned away.
 
@@ -120,7 +126,7 @@ Escape closes one thing at a time, from the top: "How it works", a list that lie
 
 The keyboard's focus never stays on something that is hidden. When the list makes way for a step, the focus goes to the step's panel; from a panel that closes, it goes back to the step in the list, or to the button "Steps" while the list is hidden.
 
-While the flat floor is shown there is no machine to look at, so the step's panel has a small flat drawing of it beside the sentence. When the step is chosen, the drawing goes once through the same action as the machine in the scene's table of shows, for between two and three seconds, and then stands as it did before. It keeps to the rules of the scene's shows: it moves only when the place is free, goes back to rest at once when the place no longer is, and does not move again until the step is chosen again. It shows no sign that says something about a run: no lowered barrier, no lit lamp, no raised hand, no crate, no launch or flame, no amber and no red, and it does not flash. While the viewer's system asks for less motion it stands still. When the flat floor appears while a step is chosen, the drawing appears at rest. Screen readers pass over it, because the sentence says the same.
+While the flat floor is shown there is no machine to look at, so the step's panel has a small flat drawing of it beside the explanation. When the step is chosen, the drawing goes once through the same action as the machine in the scene's table of shows, for between two and three seconds, and then stands as it did before. It keeps to the rules of the scene's shows: it moves only when the place is free, goes back to rest at once when the place no longer is, and does not move again until the step is chosen again. It shows no sign that says something about a run: no lowered barrier, no lit lamp, no raised hand, no crate, no launch or flame, no amber and no red, and it does not flash. While the viewer's system asks for less motion it stands still. When the flat floor appears while a step is chosen, the drawing appears at rest. Screen readers pass over it, because the explanation says the same.
 
 Otherwise the lists and the panels work beside the flat floor as they do beside the scene, and only the camera is missing. The page moves aside for the buttons and, on a wide screen, for the open list and the open panel. Every panel, a ticket's, a step's, the walk's and "How it works", stands at the lower edge of the screen.
 
@@ -128,20 +134,21 @@ Otherwise the lists and the panels work beside the flat floor as they do beside 
 
 The walk (`playback` § The guided walk) is offered to every visitor when the page opens, and can be started at any time from its button. The invitation goes away for good, until the page is loaded again, once a walk was started or the viewer said "Not now". On a narrow screen it takes the place of the sentence for visitors, so that the header hardly grows. A phone held sideways has no room for it and keeps only the button.
 
-At each stop the panel says one line, what happens there and why:
+At each stop the panel has the place's name and says one line, what happens there and why. For today's places these are lines of the page's own:
 
 | Stop | The line |
 |---|---|
-| Intake | A request for one of Andrei's projects comes in. It gets a copy to work on, so that nothing live can break. |
-| Change order | The factory writes down what will change, so that there is a plan to agree on before any work is done. |
-| Approve the plan | Andrei is asked to approve the plan. Without his yes, nothing is built. |
-| Build | AI makes the change and writes its tests first, so that the work can be checked. |
-| Gate | Every check must pass, so that faults stop here. A change that fails goes back to the build. |
-| Deploy to dev | The change is put where it can be tried, so that the live version stays untouched. |
-| Preview | AI reviewers who did not build the change look for faults, because fresh eyes see more. |
-| Approve the result | Andrei is asked to approve the result. Without his yes, nothing is released. |
-| Deploy to prod | Only now does the change go live, so that nobody gets anything untested. |
-| Check and record | The live version is checked, because a release can still go wrong. |
+| `intake` | A request for one of Andrei's projects comes in. It gets a copy to work on, so that nothing live can break. |
+| `change-order` | The factory writes down what will change, so that there is a plan to agree on before any work is done. |
+| The approval after `change-order` | Andrei is asked to approve the plan. Without his yes, nothing is built. |
+| `build` | AI makes the change and writes its tests first, so that the work can be checked. |
+| `gate` | Every check must pass, so that faults stop here. A change that fails goes back to the build. |
+| `deploy-dev` | The change is put where it can be tried, so that the live version stays untouched. |
+| `preview` | AI reviewers who did not build the change look for faults, because fresh eyes see more. |
+| The approval after `preview` | Andrei is asked to approve the result. Without his yes, nothing is released. |
+| `deploy-prod` | Only now does the change go live, so that nobody gets anything untested. |
+| `check-and-record` | The live version is checked, because a release can still go wrong. |
+| Any other | The first sentence of its explanation in the factory's description |
 
 Under it stands what happened to this ticket there. Every row that applies is shown, in this order, and where none applies nothing is added:
 
@@ -156,9 +163,9 @@ No approval is ever claimed that the record does not hold.
 
 The words about a recorded approval appear with its thumbs up, in the middle of the stop, so that they do not give away the answer while the visitor still sees a person being asked. Until then their room is kept free, and nothing in the panel moves when they appear. Everything else stands there from the beginning of the stop.
 
-The invitation says "New here? Follow one request for Andrei's projects through the factory, in about a minute." with the buttons "Start the walk" and "Not now". The panel's buttons are "Pause" or "Go on", and "Leave the walk"; at the end "Start again" and "Leave the walk". The line that says how things stand reads "Guided walk. This is how", the walk's ticket and "went through the factory", unless the factory cannot be reached or understood, which it then says instead.
+The invitation says "New here? Follow one request for Andrei's projects through the factory, in about a minute.", or "in about two minutes." and so on for a line that takes longer, with the buttons "Start the walk" and "Not now". The panel's buttons are "Pause" or "Go on", and "Leave the walk"; at the end "Start again" and "Leave the walk". The line that says how things stand reads "Guided walk. This is how", the walk's ticket and "went through the factory", unless the factory cannot be reached or understood, which it then says instead.
 
-These lines are not the sentences of "How it works": they also say why, and they hold for a tool as well as for an app, because the run that shipped last can be either. Both are kept side by side in the code, since a change to what a step does concerns both.
+These lines are not the explanations of "How it works": they also say why, are short enough to be read in a stop, and hold for a tool as well as for an app, because the run that shipped last can be either.
 
 While the walk is on, the panel is the only thing to read and to press. The sentence for visitors, the tickets, a replay's controls and all other buttons make way, Back and Forward among them, since the walk goes along the line by itself, and only the title, the line that says how things stand and, on the made-up day, the word that all is made up stay. The panel stands where a step's does and has the ticket's identifier, project and title, the number of the stop, the place's name, the words above and its buttons. All of it is in sight without scrolling on a common phone. To that end a long title is cut to two lines for the eye, and a phone held sideways shows the title only at the first stop. Where there is still too little room, as with enlarged text, the panel scrolls, its buttons stay in sight, and each stop begins at the top.
 
@@ -201,7 +208,8 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
-| Names of the approvals | "The plan" and "the result" | The factory's "intent" and "behavior" | A visitor understands the first pair without explanation, and Andrei still knows which is which. |
+| Names and explanations | The factory's, from its description | The page's own | One place for every name, so that the floor and the factory call the same thing the same. The approvals are "Intent approval" and "Behavior approval", which the words under them explain. A name that a visitor does not understand is changed in the factory, and is then right everywhere. |
+| An explanation that is too long for the panel | The panel scrolls, with a mark | Cut it; a higher panel | What is cut is missing. A higher panel covers the machine that it is about. |
 | Explaining the steps | On request | Always on the page | The picture explains most of it, and Andrei does not need it. |
 | The list of steps when the page opens | Hidden | Open | The first thing to see is the whole floor. An open list covers its left end, where the shelf stands. |
 | What a chosen step opens | A small panel for that step | "How it works" at that step | The long explanation covers more of the floor than the one sentence that was asked for. |
@@ -226,7 +234,7 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 | For how long a review has been under way | In the panel only | In the list too | In the list it would change every second beside tickets where nothing else does, and make every such entry longer. |
 | A reviewer who is done | Not told to a screen reader | Told each time | With several tickets under review it would interrupt again and again, for something nobody has to act on. |
 | Offering the walk | Each time the page opens | Only on the first visit | To know a first visit, the page would have to store something in the browser. |
-| The walk's words | Lines of their own | The sentences of "How it works" | Those say what happens but seldom why, and speak of an app where the ticket can be about a tool. |
+| The walk's words | Lines of their own for today's places | The factory's explanations | Those say what happens but seldom why, and some take longer to read than a stop lasts. A new step has no line of its own yet, so the first sentence of its explanation stands in. |
 | When a screen reader hears of an approval in the walk | When the thumbs up appears | With the rest of the stop's words, when the stop begins | It would give away the answer that the picture still holds back. |
 | The rest of the page during the walk | Left out | Kept | The list and the choice between Live and Replay speak of something other than what the picture then shows, and a phone has no room for them beside the panel. |
 | How old the information is | Always shown | A warning after some time without news | A run can wait a day for an approval without news. A warning would mostly be wrong. |
@@ -241,11 +249,11 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 - Whether Andrei reviewed a change he approved (`feed` § What it accepts, FEED-016). Pinned in `src/board/board.test.ts`.
 - The review under way, and that there is none where the file does not say (`feed` § What it accepts, FEED-017). Pinned in `src/board/board.test.ts`.
 - A run's tokens, and that they are unknown where the file does not say (`feed` § What it accepts, FEED-018). Pinned in `src/board/board.test.ts`.
-- The order of the factory's steps (`feed` § What it accepts, FEED-011). Pinned in `src/board/board.test.ts`.
 - How current the runs are (`feed` § What it says). Pinned in `src/board/board.test.ts`.
 - The name of the stage, and that production has none (`hosting` § Addresses, HOST-004). Pinned in `e2e/live.spec.ts`.
 - When a title is missing from the file (`andreizimin/software-factory-andrei`, `floor` § When a title is public, FLOOR-010, FLOOR-011). Pinned in `src/board/board.test.ts`.
-- The places of the line and their order (`playback` § Places, PLAY-001). Pinned in `src/board/board.test.ts`.
+- The places of the line, their order, names and explanations, and what runs alongside (`playback` § Places, PLAY-001, and through it `feed` § The line, FEED-015, FEED-040). Pinned in `src/board/board.test.ts`.
+- What happens to the runs when the line changes, and which stays have no place (`playback` § The past of a run, § Live, PLAY-070, PLAY-071). Pinned in `src/board/board.test.ts`.
 - That a click on a place's name, its machine or its barrier chooses the step, and that the camera goes to a chosen step (`scene` § The camera, SCENE-035, SCENE-037, SCENE-056). Pinned in `e2e/floor.spec.ts`.
 - When the viewer has moved the camera (`scene` § The camera, SCENE-058). Pinned in `e2e/floor.spec.ts`.
 - What the show of each step is and which signs it leaves out (`scene` § Shows, SCENE-050, SCENE-053), and the colors that are signals (`scene` § Crates, SCENE-013). The signal colors are pinned in `src/board/board.test.ts`; what the drawings show is unpinned.

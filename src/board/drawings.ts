@@ -1,6 +1,6 @@
 // The flat drawings of the machines, for a step's panel and the boxes of the flat floor. Each shows the machine and the action
 // of the scene's table of shows. How the parts move, by their class, is in the styles.
-import type { Place } from '../playback/stays';
+import type { Spot } from '../playback/places';
 
 const C = { bone: '#ecd9b8', coral: '#f2553a', dark: '#17363b', steel: '#8fb0b2', paper: '#ffffff', light: '#7df0ff', table: '#17636a' };
 type Part = SVGElement;
@@ -24,7 +24,7 @@ const barrier = () => [
   moving('d-mark', 0, part('ellipse', { cx: 76, cy: 73.5, rx: 10, ry: 4, fill: 'none', stroke: C.dark, 'stroke-width': 2.5 })), stampOn(76, 'd-stamp'),
 ];
 
-const DRAWINGS: Record<Place, () => Part[]> = {
+const DRAWINGS = new Map<string, () => Part[]>(Object.entries({
   intake: () => [
     box(24, 22, 72, 60, C.bone), box(18, 14, 84, 10, C.coral), box(38, 36, 44, 46, C.dark),
     moving('d-paper', 0, box(48, 60, 24, 18, C.paper), box(52, 65, 14, 2, C.dark), box(52, 70, 10, 2, C.dark)),
@@ -36,7 +36,6 @@ const DRAWINGS: Record<Place, () => Part[]> = {
     ...[56, 44, 60, 36].map((w, i) => moving('d-line', i * 0.45, box(28, 20 + i * 13, w, 5, i ? C.dark : C.coral))),
     moving('d-pen', 0, path('M28 22 l5 -14 l6 2 l-5 14 z', C.steel)),
   ],
-  'intent-barrier': barrier,
   build: () => [
     ...[-1, 1].map((side) => {
       const x = 60 + side * 34;
@@ -65,7 +64,6 @@ const DRAWINGS: Record<Place, () => Part[]> = {
       return moving('d-robot', i * 0.2, box(x - 1, 54, 2, 6, C.steel), moving('d-head', i * 0.2, box(x - 8, 59, 16, 9, C.steel), box(x - 5, 62, 10, 3, C.light)), box(x - 7, 69, 14, 9, i % 2 ? C.bone : C.coral), disc(x - 4, 80, 3, C.dark), disc(x + 4, 80, 3, C.dark));
     }),
   ],
-  'behavior-barrier': barrier,
   'deploy-prod': () => [
     box(86, 14, 6, 68, C.coral), box(70, 34, 18, 4, C.steel), box(34, 76, 48, 6, C.steel),
     moving('d-rocket', 0, path('M46 34 q12 -34 24 0 z', C.coral), box(46, 32, 24, 40, C.bone), disc(58, 44, 5, C.dark), path('M46 56 l-8 18 h8 z', C.coral), path('M70 56 l8 18 h-8 z', C.coral)),
@@ -75,10 +73,15 @@ const DRAWINGS: Record<Place, () => Part[]> = {
     box(20, 10, 10, 72, C.coral), box(20, 10, 64, 9, C.coral), box(44, 70, 56, 12, C.bone),
     stampOn(72, 'd-stamp-twice'),
   ],
-};
+}));
+/** The general machine, for any step the page does not know. */
+const general = () => [
+  box(26, 24, 68, 58, C.bone), box(20, 14, 80, 11, C.coral), disc(60, 53, 20, C.dark),
+  moving('d-wheel', 0, ...[0, 60, 120].map((turn) => box(57.5, 36, 5, 34, C.steel, { transform: `rotate(${turn} 60 53)` })), disc(60, 53, 5, C.coral)),
+];
 
-/** A step's drawing, at rest. It says nothing the panel's sentence does not say. */
+/** A step's drawing, at rest. It says nothing the panel's words do not say. */
 // @spec BOARD-068, BOARD-069
-export function drawingOf(place: Place): SVGElement {
-  return part('svg', { viewBox: '0 0 120 90', 'aria-hidden': 'true' }, box(0, 0, 120, 90, C.table, { rx: 8 }), ...DRAWINGS[place]());
+export function drawingOf({ step, barrier: approval }: Spot): SVGElement {
+  return part('svg', { viewBox: '0 0 120 90', 'aria-hidden': 'true' }, box(0, 0, 120, 90, C.table, { rx: 8 }), ...(approval ? barrier : (DRAWINGS.get(step) ?? general))());
 }

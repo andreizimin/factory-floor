@@ -1,23 +1,46 @@
 import { describe, expect, it } from 'vitest';
 import { accept, type Outcome, type Run, type Step } from '../feed/format';
+import type { FeedView } from '../feed/feed';
 import { fileAt, LENGTH } from '../feed/made-up-day';
+import { OWN_LINE } from '../feed/own-line';
 import sample from '../feed/sample.json';
-import { at, attempt, feed, looked, ms, reached, run, shipped, wait } from '../testing/runs';
-import { crateLook } from '../scene/look';
+import { at, attempt, describedAs, DESCRIBED, describedWith, feed, LINE, lineFrom, LONGER, looked, ms, PLACES, placesFrom, reached, run, shipped, SHORTER, wait } from '../testing/runs';
+import { crateLook, Layout } from '../scene/look';
 import { buildMachine } from '../scene/machines';
 import { Scene as Stage } from 'three';
 import { changedAt, isFree, Playback, type Crate, type Floor, type Where } from './playback';
-import { PLACES, staysOf, type Place } from './stays';
+import type { Place } from './places';
+import { staysOf as staysOn } from './stays';
 
 const S = 1000;
+const staysOf = (r: Run) => staysOn(r, LINE);
 const brief = (r: Run) => staysOf(r).map((s) => [s.place, s.state, s.start && (Date.parse(s.start) - ms(0)) / 60_000, s.end && (Date.parse(s.end) - ms(0)) / 60_000, ...(s.failed ? ['failed'] : []), ...(s.present ? ['now'] : [])]);
 const ended = (r: Run, outcome: Outcome, minute: number): Run => ({ ...r, status: 'ended', outcome, endedAt: at(minute) });
 
 describe('places', () => {
   // Pins the conductor's order of steps (RUN-001), with the two approvals where APP asks for them.
   // @spec PLAY-001
-  it('are ten, in order', () => {
+  it('are ten today, in order', () => {
     expect(PLACES).toEqual(['intake', 'change-order', 'intent-barrier', 'build', 'gate', 'deploy-dev', 'preview', 'behavior-barrier', 'deploy-prod', 'check-and-record']);
+  });
+  // @spec PLAY-001
+  it.each<[object, string[]]>([
+    [describedAs('intake'), ['intake']], [describedAs('build', 'news'), ['build', 'news']],
+    [SHORTER, ['intake', 'change-order', 'intent-barrier', 'build', 'gate', 'preview', 'behavior-barrier', 'deploy-prod', 'check-and-record']],
+    [LONGER, ['intake', 'change-order', 'intent-barrier', 'design', 'design-barrier', 'build', 'gate', 'safety', 'speed', 'deploy-dev', 'preview', 'behavior-barrier', 'deploy-prod', 'check-and-record', 'news']],
+    [describedWith('gate'), ['intake', 'change-order', 'build', 'gate', 'gate-barrier', 'deploy-dev', 'preview', 'deploy-prod', 'check-and-record']],
+  ])('follow from the steps and their approvals, whatever they are', (factory, places) => {
+    const line = placesFrom(factory);
+    expect(line.all).toEqual(places);
+    expect(places.map((p) => line.order(p))).toEqual(places.map((_, i) => i));
+  });
+  // @spec PLAY-001
+  it('have each a name of its own, also for a step that is called like something else', () => {
+    const steps = ['entrance', 'shipped', 'a', 'a-barrier', 'intent-barrier', 'change-order', 'constructor'].map((id) => ({ id, name: id, description: id, approval: { name: 'x', description: 'x' } }));
+    const line = placesFrom({ steps });
+    expect(new Set(line.all).size).toBe(14);
+    for (const taken of ['entrance', 'shipped']) expect(line.all).not.toContain(taken);
+    for (const { id } of steps) expect([id, line.spot(line.machineOf(id)!).step, line.spot(line.approvalOf(id)!).barrier]).toEqual([id, id, true]);
   });
   // @spec PLAY-002, PLAY-003, PLAY-004, PLAY-005, PLAY-007
   it.each<[Partial<Run>, string, string]>([
@@ -28,16 +51,181 @@ describe('places', () => {
   });
 });
 
+describe('another line', () => {
+  const now = ms(200);
+  const longer = { line: lineFrom(LONGER) };
+  const shorter = { line: lineFrom(SHORTER) };
+  /** Where the crates of a player are for the following minute, each place or way once. */
+  const wayOf = (p: Playback, from: number, seconds = 60) => {
+    const seen: string[] = [];
+    for (let x = 0; x < seconds * S; x += 50) {
+      const w = p.floor(from + x).crates.find((c) => c.where.kind !== 'shelf')?.where;
+      const is = !w ? 'none' : w.kind === 'at' ? w.place : w.kind === 'way' ? `${w.from}>${w.to}` : w.kind;
+      if (is !== seen.at(-1)) seen.push(is);
+    }
+    return seen;
+  };
+  // @spec PLAY-003, PLAY-011
+  it('has a new approval at its own barrier', () => {
+    const line = placesFrom(LONGER);
+    const waits = run({ step: 'design', stepStartedAt: at(20), status: 'waiting-approval', steps: [attempt('intake', 0, 10)] });
+    expect(staysOn(waits, line).at(-1)).toMatchObject({ place: 'design-barrier', state: 'waiting', present: true });
+    const given = run({ step: 'build', stepStartedAt: at(30), steps: [attempt('design', 10, 30)], waits: [wait('approval', 'design', 15, 30)] });
+    expect(staysOn(given, line).map((x) => [x.place, x.state])).toEqual([['design', 'working'], ['design-barrier', 'waiting'], ['build', 'working']]);
+  });
+  // @spec PLAY-070, PLAY-010
+  it('keeps a stay at a step that is gone, without a place', () => {
+    const stays = staysOn(reached('deploy-prod'), placesFrom(SHORTER));
+    expect(stays.map((x) => [x.step, x.place])).toEqual([['intake', 'intake'], ['change-order', 'change-order'], ['change-order', 'intent-barrier'], ['build', 'build'], ['gate', 'gate'], ['deploy-dev', null], ['preview', 'preview'], ['preview', 'behavior-barrier'], ['deploy-prod', 'deploy-prod']]);
+    const without = placesFrom(describedAs('intake', 'build'));
+    expect(staysOn(reached('build'), without).map((x) => [x.step, x.place, x.state])).toEqual([['intake', 'intake', 'working'], ['change-order', null, 'working'], ['change-order', null, 'waiting'], ['build', 'build', 'working']]);
+  });
+  // @spec PLAY-070, PLAY-021
+  it('leads a crate past a step that is gone, live and in a replay', () => {
+    const p = player();
+    p.update(feed([reached('gate')], now, shorter), now);
+    p.update(feed([reached('deploy-prod')], now, shorter), now);
+    expect(wayOf(p, now, 15)).toEqual(['gate>preview', 'preview', 'preview>behavior-barrier', 'behavior-barrier', 'behavior-barrier>deploy-prod', 'deploy-prod']);
+    const q = player();
+    q.update(feed([shipped('a', 80)], now, shorter), now);
+    const way = wayOf(q, now, 130);
+    expect(q.floor(now).mode).toBe('replay');
+    expect(way).toContain('gate>preview');
+    expect(way.join()).not.toContain('deploy-dev');
+  });
+  // @spec PLAY-070
+  it('gives no thumbs up for an approval at a step that is gone, and sends the crate off from the last place it has', () => {
+    const over = { line: lineFrom(describedAs('intake', 'build', 'gate')) };
+    const p = player();
+    p.update(feed([shipped('a', 80)], now, over), now);
+    const way = wayOf(p, now, 130);
+    for (const where of ['intake', 'build', 'gate', 'to-shelf']) expect(way).toContain(where);
+    for (let x = 130; x < 260; x += 0.1) expect(p.floor(now + x * S)).toMatchObject({ thumbs: [], rocket: null });
+  });
+  // @spec PLAY-070, PLAY-041, PLAY-048, PLAY-060
+  it('has nothing to replay or to walk along for a run that was at none of its places, which stands on the shelf', () => {
+    const over = { line: lineFrom(describedAs('news')) };
+    const old = shipped('a', 80);
+    const p = player();
+    p.update(feed([old], now, over), now);
+    p.choose('replay', now);
+    p.startWalk(now);
+    expect(p.floor(now)).toMatchObject({ mode: 'live', walk: null, crates: [{ where: { kind: 'shelf' } }] });
+    const q = player();
+    const fresh = { ...shipped('b', 100), steps: [attempt('news', 90, 100)], waits: [], step: 'news', startedAt: at(90), stepStartedAt: at(90) };
+    q.update(feed([fresh, old, { ...old, id: 'c', outcome: 'abandoned' }], now, over), now);
+    expect(q.floor(now).replay!.runs.map((r) => r.id)).toEqual(['b']);
+    q.startWalk(now);
+    expect(q.floor(now).walk!.run.id).toBe('b');
+  });
+  // @spec PLAY-025
+  it('lets a new run enter at its first place', () => {
+    const over = { line: lineFrom(describedAs('triage', 'build')) };
+    const p = player();
+    p.update(feed([], now, over), now);
+    p.update(feed([run({ step: 'build', startedAt: at(190), stepStartedAt: at(195), steps: [attempt('triage', 190, 195)] })], now, over), now);
+    expect(wayOf(p, now, 8).slice(0, 4)).toEqual(['entrance>triage', 'triage', 'triage>build', 'build']);
+  });
+  // @spec PLAY-061
+  it('has a stop for every place in the walk, longer at every approval', () => {
+    const p = player();
+    p.update(feed([shipped('a', 80)], now, longer), now);
+    p.startWalk(now);
+    const { all } = placesFrom(LONGER);
+    const lasts = new Map<string, number>();
+    for (let x = 0; x < 130; x += 0.5) {
+      const place = p.floor(now + x * S).walk?.stop?.place;
+      if (place) lasts.set(place, (lasts.get(place) ?? 0) + 0.5);
+    }
+    expect([...lasts.keys()]).toEqual(all);
+    // eight where there is an approval or the release, and where this run has no stay
+    expect([...lasts]).toEqual(all.map((place) => [place, /barrier|deploy-prod|design|safety|speed|news/.test(place) ? 8 : 7]));
+  });
+
+  describe('that comes while the page is open', () => {
+    const old = [shipped('a', 80), shipped('b', 90)];
+    // @spec PLAY-071
+    it('puts every crate in its place at once, without a journey', () => {
+      const p = player();
+      p.update(feed([reached('build')], now), now);
+      p.update(feed([reached('preview')], now), now);
+      expect(p.floor(now + 500).crates[0]!.where.kind).not.toBe('shelf');
+      p.update(feed([reached('preview')], now + 600, longer), now + 600);
+      expect(p.floor(now + 600)).toMatchObject({ line: { all: placesFrom(LONGER).all }, crates: [{ arrived: true, where: { kind: 'at', place: 'preview' } }], rocket: null });
+      expect(wayOf(p, now + 600, 10)).toEqual(['preview']);
+    });
+    // @spec PLAY-071, PLAY-036
+    it('shows what was approved in the same file', () => {
+      const p = player();
+      p.update(feed([reached('change-order', { status: 'waiting-approval' })], now), now);
+      p.update(feed([reached('build')], now, longer), now);
+      expect(p.floor(now + 1000).thumbs).toMatchObject([{ place: 'intent-barrier', seconds: 1 }]);
+    });
+    // @spec PLAY-071
+    it('moves nothing when only words, the gate or the way back are others', () => {
+      const p = player();
+      p.update(feed([reached('build')], now, { line: DESCRIBED }), now);
+      p.update(feed([reached('gate')], now, { line: DESCRIBED }), now);
+      const before = p.floor(now + 1000).crates;
+      const renamed = { own: false, steps: DESCRIBED.steps.map((x) => ({ ...x, name: `${x.name}!`, description: 'Other.', gate: false, backTo: null })) };
+      p.update(feed([reached('gate')], now + 1000, { line: renamed }), now + 1000);
+      expect(before[0]!.where.kind).toBe('way');
+      expect(p.floor(now + 1000).crates).toEqual(before);
+      expect(p.floor(now + 1000).line.spot('gate')).toMatchObject({ name: 'Gate!', gate: false });
+    });
+    // @spec PLAY-071
+    it('is the same object as long as it says the same', () => {
+      const p = player();
+      p.update(feed(old, now, { line: DESCRIBED }), now);
+      const { line } = p.floor(now);
+      p.update(feed(old, now, { line: lineFrom(describedWith()) }), now);
+      expect(p.floor(now).line).toBe(line);
+    });
+    // @spec PLAY-071, PLAY-052
+    it('begins a replay anew, paused or not and as fast as it was', () => {
+      const p = player();
+      p.update(feed(old, now), now);
+      p.speed(4, now);
+      p.seek(20, now);
+      p.pause(now);
+      p.update(feed([...old, shipped('c', 95)], now, longer), now);
+      expect(p.floor(now + 5000).replay).toMatchObject({ moment: 0, paused: true, speed: 4, runs: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] });
+      p.resume(now + 5000);
+      p.update(feed(old, now + 8000, shorter), now + 8000);
+      expect(p.floor(now + 9000).replay).toMatchObject({ moment: 4, paused: false, runs: [{ id: 'a' }, { id: 'b' }] });
+    });
+    // @spec PLAY-001, PLAY-071
+    it('waits for the end of a guided walk', () => {
+      const p = player();
+      const open = (step: Step) => reached(step, { id: 'open' });
+      p.update(feed([...old, open('build')], now), now);
+      p.startWalk(now);
+      p.update(feed([...old, open('preview')], now + S, shorter), now + S);
+      expect(p.floor(now + 2 * S)).toMatchObject({ mode: 'walk', line: { all: PLACES } });
+      p.update(feed([...old, open('deploy-prod')], now + 39 * S, shorter), now + 39 * S);
+      expect(p.floor(now + 40 * S).walk!.stop!.place).toBe('deploy-dev');
+      p.leaveWalk(now + 40 * S);
+      expect(p.floor(now + 40 * S)).toMatchObject({ mode: 'live', line: { all: placesFrom(SHORTER).all }, walk: null });
+      expect(p.floor(now + 40 * S).crates[0]).toMatchObject({ arrived: true, where: { kind: 'at', place: 'deploy-prod' } });
+      // a walk that is started anew goes along the new line
+      p.startWalk(now + 41 * S);
+      p.update(feed(old, now + 42 * S, longer), now + 42 * S);
+      p.startWalk(now + 43 * S);
+      expect(p.floor(now + 43 * S).line.all).toEqual(placesFrom(LONGER).all);
+    });
+  });
+});
+
 describe('people', () => {
   const now = ms(45);
   // Pins feed § What it says: the steps come as the feed passes them on.
   // @spec PLAY-008
-  it.each<[Step[], string[]]>([[['change-order', 'preview'], ['intent-barrier', 'behavior-barrier']], [['gate'], ['gate']], [[], []]])('always stand where the factory has an approval: %o', (approvals, places) => {
+  it.each<[string, FeedView['line'], string[]]>([['has an approval', DESCRIBED, ['intent-barrier', 'behavior-barrier']], ['has another one', lineFrom(describedWith('gate')), ['gate-barrier']], ['does not say', OWN_LINE, []]])('always stand where the factory %s', (_, line, places) => {
     const p = player();
-    p.update(feed([], now, { approvals }), now);
+    p.update(feed([], now, { line }), now);
     expect(p.floor(now)).toMatchObject({ people: places, needed: [] });
     // also in a replay
-    p.update(feed([shipped('a', 40)], ms(1000), { approvals }), ms(1000));
+    p.update(feed([shipped('a', 40)], ms(1000), { line }), ms(1000));
     expect(p.floor(ms(1000))).toMatchObject({ mode: 'replay', people: places });
   });
   // @spec PLAY-009
@@ -773,7 +961,7 @@ describe('the guided walk', () => {
   });
   // @spec PLAY-009, PLAY-062
   it('needs a person while the crate waits for an approval', () => {
-    const p = walking([plain], {}, { approvals: ['change-order', 'preview'] });
+    const p = walking([plain], {}, { line: DESCRIBED });
     expect(p.floor(s(17))).toMatchObject({ needed: ['intent-barrier'], people: ['intent-barrier', 'behavior-barrier'] });
     expect(p.floor(s(19)).needed).toEqual([]);
   });
@@ -903,7 +1091,7 @@ describe('truth', () => {
 
 describe('a place that is free for a show', () => {
   const crate = (where: Where): Crate => ({ run: run(), where, arrived: true });
-  const floor = (wheres: Where[], over: Partial<Floor> = {}): Floor => ({ mode: 'live', chosenByViewer: false, current: true, until: 0, openRuns: 0, crates: wheres.map(crate), rocket: null, people: [], needed: [], thumbs: [], replay: null, walk: null, ...over });
+  const floor = (wheres: Where[], over: Partial<Floor> = {}): Floor => ({ line: LINE, mode: 'live', chosenByViewer: false, current: true, until: 0, openRuns: 0, crates: wheres.map(crate), rocket: null, people: [], needed: [], thumbs: [], replay: null, walk: null, ...over });
   const at = (place: Place, queue = 0, state: 'working' | 'waiting' | 'asking' | 'stopped' | 'failed' = 'working'): Where => ({ kind: 'at', place, state, queue });
   const way = (from: Place | 'entrance', to: Place, back = false): Where => ({ kind: 'way', from, to, progress: 0.5, back, afterFailure: false });
   const taken = (wheres: Where[], over?: Partial<Floor>) => PLACES.filter((p) => !isFree(p, floor(wheres, over)));
@@ -956,10 +1144,10 @@ describe('a place that is free for a show', () => {
     const half = 1.12 / 2;
     PLACES.slice(1).forEach((next, i) => {
       const before = PLACES[i]!;
-      const { room } = buildMachine(new Stage(), before);
+      const { room } = buildMachine(new Stage(), new Layout(LINE), before);
       const where = at(next, 1);
       expect(isFree(before, floor([where]))).toBe(true);
-      const { x, z } = crateLook(crate(where), { color: '', reducedMotion: false }).at;
+      const { x, z } = crateLook(crate(where), { layout: new Layout(LINE), color: '', reducedMotion: false }).at;
       // the next place is on the other row only after the gate, where the belt's bend lies in between
       const clear = x - half > room.max.x || x + half < room.min.x || Math.abs(z - room.getCenter(room.min.clone()).z) > 3;
       expect([before, clear]).toEqual([before, true]);

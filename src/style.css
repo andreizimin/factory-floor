@@ -103,6 +103,9 @@ footer > * { flex: none; }
 .steps button:focus-visible { outline-offset: -3px; }
 .steps button[aria-current]:focus-visible { outline-color: var(--deep); }
 .step p { margin-top: 0.35rem; }
+/* The shadow covers the last pixel or two of the edge, which Chrome leaves out. */
+.step .goes-on { bottom: -1rem; height: 2.6rem; margin: -2.6rem -1.1rem -1rem; background: linear-gradient(#fff6e600, var(--ink) 60%); box-shadow: 0 4px var(--ink); }
+.step .goes-on::after { border-color: var(--deep); }
 
 /* The guided walk's panel: all of it is in sight where there is room, and its buttons always are. */
 .walk.sheet { max-height: calc(100% - var(--top, 6rem) - var(--bottom, 10rem) - 1.5rem); padding-bottom: 0; }
@@ -147,7 +150,8 @@ footer > * { flex: none; }
 .box.barrier { border: 3px dashed var(--soft); border-radius: 1.4rem; }
 .box.chosen { border: 3px solid var(--ink); }
 .box h3 { font-size: 1.1rem; line-height: 1.2; }
-.step-name { display: inline-flex; align-items: center; gap: 0.45rem; max-width: 100%; padding: 0 0.3rem; margin-left: -0.3rem; font-weight: 700; text-align: left; overflow-wrap: normal; }
+.step-name { display: inline-flex; align-items: center; gap: 0.45rem; max-width: 100%; padding: 0 0.3rem; margin-left: -0.3rem; font-weight: 700; text-align: left; overflow-wrap: break-word; }
+.step-name > span { min-width: 0; max-width: 100%; }
 .step-name:hover { text-decoration: underline; }
 .number { flex: none; min-width: 1.5em; padding: 0 0.3em; border-radius: 1em; background: var(--deep); color: var(--soft); text-align: center; font-size: 0.9rem; }
 .box p { font-size: 0.95rem; line-height: 1.25; color: var(--soft); }
@@ -172,7 +176,7 @@ span.arrow::after { content: ''; position: absolute; left: 50%; bottom: 0; trans
 span.arrow.back { left: auto; right: 2.2rem; transform: rotate(180deg); }
 .turn, .down { display: none; }
 @container (min-width: 40rem) {
-  .boxes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 1.7rem; }
+  .boxes { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); column-gap: 1.7rem; }
   .boxes > li:not(.arrow, .last) { padding-bottom: 0; }
   .box svg { float: none; display: block; width: min(100%, 6.5rem); margin: 0; }
   .box h3 { margin-top: 0.2rem; }
@@ -184,9 +188,9 @@ span.arrow.back { left: auto; right: 2.2rem; transform: rotate(180deg); }
   li:has(+ .arrow) > span.arrow { display: none; }
   .boxes > .arrow { display: block; grid-column: 1 / -1; position: relative; height: 1.9rem; }
   /* From under the last box of a row: back to the first of the next, or straight down. */
-  .turn, .down { --out: calc(10% - 0.7rem); }
-  .turn::before { content: ''; position: absolute; inset: 0 var(--out) 0.5rem var(--out); background: linear-gradient(var(--line) 0 0) right top / var(--thick) 0.65rem no-repeat, linear-gradient(var(--line) 0 0) left 0.55rem / 100% var(--thick) no-repeat, linear-gradient(var(--line) 0 0) left bottom / var(--thick) calc(100% - 0.55rem) no-repeat; }
-  .turn::after { content: ''; position: absolute; left: var(--out); bottom: 0; transform: translateX(calc(-50% + var(--thick) / 2)); border: solid transparent; border-width: 0.6rem 0.5rem 0; border-top-color: var(--line); }
+  .turn, .down { --out: calc(var(--right) - 0.7rem); --in: calc(var(--left) - 0.7rem); }
+  .turn::before { content: ''; position: absolute; inset: 0 var(--out) 0.5rem var(--in); background: linear-gradient(var(--line) 0 0) right top / var(--thick) 0.65rem no-repeat, linear-gradient(var(--line) 0 0) left 0.55rem / 100% var(--thick) no-repeat, linear-gradient(var(--line) 0 0) left bottom / var(--thick) calc(100% - 0.55rem) no-repeat; }
+  .turn::after { content: ''; position: absolute; left: var(--in); bottom: 0; transform: translateX(calc(-50% + var(--thick) / 2)); border: solid transparent; border-width: 0.6rem 0.5rem 0; border-top-color: var(--line); }
   .down::before { content: ''; position: absolute; right: var(--out); top: 0; width: var(--thick); height: calc(100% - 0.5rem); background: var(--line); }
   .down::after { content: ''; position: absolute; right: var(--out); bottom: 0; transform: translateX(calc(50% - var(--thick) / 2)); border: solid transparent; border-width: 0.6rem 0.5rem 0; border-top-color: var(--line); }
   .boxes > .last { grid-column: 1 / -1; }
@@ -218,6 +222,8 @@ span.arrow.back { left: auto; right: 2.2rem; transform: rotate(180deg); }
   footer { max-height: min(60%, calc(100% - var(--top, 6rem) - 3.75rem)); }
   .how { top: auto; max-height: 45%; }
   aside.sheet { top: auto; max-height: 36%; }
+  /* Three tenths of the height stay free above a step, also when the header or the footer takes another line. */
+  aside.step.sheet { max-height: max(min(36%, calc(70% - var(--top, 6rem) - var(--bottom, 10rem) - 0.75rem)), 7rem); }
   /* Three tenths of the screen stay with the picture. */
   aside.walk.sheet { max-height: max(36%, calc(70% - var(--top, 6rem) - var(--bottom, 10rem) - 0.75rem)); padding: 0.6rem 0.9rem 0; }
   .walk .keys { margin: 0 -0.9rem; padding: 0.4rem 0.9rem 0.6rem; }
@@ -230,10 +236,13 @@ span.arrow.back { left: auto; right: 2.2rem; transform: rotate(180deg); }
 @media (max-aspect-ratio: 1) {
   .flat aside.sheet:not(.walk) { max-height: max(calc((100% - var(--top, 6rem)) / 2 - 0.75rem), min(45%, 14rem)); }
 }
-/* The step's drawing stands beside its sentence. */
+/* The step's drawing stands beside its words. */
 .flat .step.sheet { display: grid; grid-template-columns: min(7.5rem, 36%) minmax(0, 1fr); column-gap: 0.9rem; align-content: start; }
 .flat .step h2 { grid-column: 1 / -1; }
-.flat .step p { grid-column: 2; }
+.flat .step .words { grid-column: 2; }
+/* Over Back and Forward, which stand at the lower end of the panel there. */
+.flat .step .goes-on { grid-column: 1 / -1; align-items: start; bottom: -4rem; height: 5.6rem; margin-bottom: -4rem; margin-top: -5.6rem; background: linear-gradient(#fff6e600, var(--ink) 30%); }
+.flat .step .goes-on::after { margin-top: 0.9rem; }
 .step svg { grid-column: 1; grid-row: 2; width: 100%; aspect-ratio: 4 / 3; margin-top: 0.5rem; overflow: hidden; display: block; }
 .step svg g { transform-box: fill-box; transform-origin: center; }
 :is(.step, .box) svg :is(.d-mark, .d-scan, .d-ring, .d-steam, .d-steam-right, .d-spark-0, .d-spark-1, .d-spark-2) { opacity: 0; }
@@ -264,6 +273,7 @@ span.arrow.back { left: auto; right: 2.2rem; transform: rotate(180deg); }
   .acts .d-rocket { animation: d-rocket 2.4s linear; }
   .acts .d-steam { animation: d-steam 1.6s ease-out; }
   .acts .d-steam-right { animation: d-steam-right 1.6s ease-out; }
+  .acts .d-wheel { animation: d-wheel 2.4s ease-in-out; }
 }
 @keyframes d-door { 25%, 70% { transform: scaleY(0.02); } }
 @keyframes d-paper { 0%, 20%, 72%, 100% { transform: none; } 42%, 55% { transform: translateY(12px); } }
@@ -286,6 +296,7 @@ span.arrow.back { left: auto; right: 2.2rem; transform: rotate(180deg); }
 @keyframes d-rocket { 0%, 100% { transform: none; } 6%, 18%, 30%, 42%, 54%, 66%, 78%, 90% { transform: translateX(-1px); } 12%, 24%, 36%, 48%, 60%, 72%, 84%, 95% { transform: translateX(1px); } }
 @keyframes d-steam { 0% { opacity: 0; } 15% { opacity: 0.8; } 100% { opacity: 0; transform: translate(-20px, -8px) scale(1.5); } }
 @keyframes d-steam-right { 0% { opacity: 0; } 15% { opacity: 0.8; } 100% { opacity: 0; transform: translate(20px, -8px) scale(1.5); } }
+@keyframes d-wheel { 5% { transform: none; } 85%, 100% { transform: rotate(360deg); } }
 /* A phone has room for the step or for the tickets, not for both. */
 @media (max-height: 29.99rem), (max-width: 43.99rem) {
   .steps-first:not(.flat) :is(.title p, .list, .controls) { display: none; }

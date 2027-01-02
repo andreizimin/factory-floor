@@ -4,14 +4,15 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 
 ## The line
 
-- [x] **SCENE-001**: The scene shall draw the ten places of PLAY-001 along one belt, with those from `intake` to `gate` in a row at the back from left to right and the others in a row at the front from right to left, joined by a bend, and the shelf where the belt ends.
-- [x] **SCENE-002**: Each machine and barrier shall be drawn as the design's table of the line describes it.
+- [x] **SCENE-001**: The scene shall draw the places of PLAY-001 along one belt, the first of them in a row at the back from left to right and the others in a row at the front from right to left, joined by a bend, with the shelf where the belt ends. The row at the back shall have half of the places, and one more than the other where their number is odd; but where a gate would then stand in another row than the step it goes back to, it shall have one place more than that, or else one fewer, if this brings the two into one row.
+- [x] **SCENE-002**: Each machine and barrier shall be drawn as the design's table of the line describes it, every barrier in the same way, and the machine of a step the table does not name as its general machine.
 - [x] **SCENE-003**: While a crate in the state `working` is at a machine and the floor is known to be current (PLAY-032), that machine shall move unless the guided walk is paused (SCENE-039), and no other machine shall, except in a show (SCENE-050).
 - [x] **SCENE-004**: While a crate in the state `waiting` is at a barrier, the barrier shall be down with its lamp lit; otherwise it shall be up with its lamp dark.
 - [x] **SCENE-005**: While a crate in the state `failed` is at `gate`, the scanner's light shall be red.
-- [x] **SCENE-006**: When a crate goes back from `gate` to `build`, it shall ride the return rail, and when it goes back between any other places, it shall be carried in an arc above the line.
+- [x] **SCENE-006**: When a crate goes back from the first gate on the line to the step that gate goes back to (FEED-015), and both stand in one row, it shall ride the return rail, and when it goes back between any other places, it shall be carried in an arc above the line. Where there are no two such places, there shall be no rail.
 - [x] **SCENE-007**: When playback launches the rocket (PLAY-027), the scene shall show it leaving the pad, and a rocket shall stand there again ten seconds later at the latest.
 - [x] **SCENE-008**: When playback marks a crate as leaving the line (PLAY-030), the scene shall lift it off the line until it is out of sight.
+- [x] **SCENE-060**: When the places, their order, a name, the gate or its way back changes (PLAY-071), the next picture the scene draws shall be of the new line, with no machine, barrier, name, person or rail of the old one, and the memory of the graphics chip that these took shall be given back. A chosen step that is still on the line shall stay in view as SCENE-037 says, and a camera the viewer has moved shall stay as SCENE-034 says.
 
 ## People
 
@@ -42,7 +43,7 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 
 ## The camera
 
-- [x] **SCENE-030**: While no run and no step is chosen, the viewer has not moved the camera and the guided walk is not at a stop (SCENE-039), the camera shall show the whole line on a screen at least as wide as it is high, and on any other screen the part of the line around the crate whose run changed last by the times in its record, or in a replay the run being replayed. Where there is no such crate, it shall show on such a screen the part where the line begins: the beginning of the belt, and the machine and the name of `intake`; on such a screen at least 375 CSS pixels wide and 660 high, with text at its usual size, also the name of `check-and-record`, where the line ends.
+- [x] **SCENE-030**: While no run and no step is chosen, the viewer has not moved the camera and the guided walk is not at a stop (SCENE-039), the camera shall show the whole line on a screen at least as wide as it is high, and on any other screen the part of the line around the crate whose run changed last by the times in its record, or in a replay the run being replayed. Where there is no such crate, it shall show on such a screen the part where the line begins: the beginning of the belt, and the machine and the name of the first place; on such a screen at least 375 CSS pixels wide and 660 high, with text at its usual size, also the name of the last place, where the line ends, where neither name is longer than 16 characters.
 - [x] **SCENE-031**: The viewer shall be able to turn the camera, move it closer and move it away, by mouse and by touch, and shall not be able to move it below the floor or so far that the floor is out of view.
 - [x] **SCENE-032**: While a run is chosen and its crate is on the line or the shelf, the camera shall follow that crate, and shall keep the angle and the distance the viewer gives it.
 - [x] **SCENE-033**: When a chosen run or step is let go and nothing else is chosen, or a chosen run's crate is not shown, the camera shall go back to what SCENE-030 describes.

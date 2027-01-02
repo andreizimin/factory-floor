@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { at, describedWith, looked, reached, run } from '../testing/runs';
+import { at, describedAs, describedWith, LONGER, looked, PLACES, reached, run, SHORTER } from '../testing/runs';
 import { Feed, type Answer, type FeedView } from './feed';
-import { accept, approvalsOf, KINDS, OUTCOMES, STATUSES, STEPS, type PublicFile, type Run } from './format';
-import { askMadeUpDay, fileAt, LENGTH, moments } from './made-up-day';
-import { PLACES, staysOf } from '../playback/stays';
+import { accept, KINDS, lineOf, OUTCOMES, STATUSES, type PublicFile, type Run } from './format';
+import { askMadeUpDay, dayLineOf, fileAt, LENGTH, moments, type DayLine } from './made-up-day';
+import { OWN_LINE } from './own-line';
+import { Places } from '../playback/places';
+import { staysOf } from '../playback/stays';
 import sample from './sample.json';
 import sampleReview from './sample-review.json';
 
@@ -21,7 +23,7 @@ describe('what the feed accepts', () => {
 
   // @spec FEED-011
   it('takes every name the factory defines', () => {
-    for (const step of STEPS) expect(accept(with_({ step }))).not.toBeNull();
+    for (const { id: step } of OWN_LINE.steps) expect(accept(with_({ step }))).not.toBeNull();
     for (const status of STATUSES) expect(accept(with_({ status }))).not.toBeNull();
     for (const outcome of OUTCOMES) expect(accept(with_({ outcome }))).not.toBeNull();
     for (const kind of KINDS) expect(accept(with_({ waits: [{ kind, step: 'gate', shownAt: at(1), dealtAt: at(2) }] }))).not.toBeNull();
@@ -36,9 +38,9 @@ describe('what the feed accepts', () => {
   const wait = reached('gate').waits[0]!;
   // @spec FEED-011, FEED-012
   it.each<[string, object]>([
-    ['an unknown step', { step: 'dance' }], ['an unknown status', { status: 'x' }], ['an unknown outcome', { outcome: 'x' }], ['an unknown size', { size: 'huge' }],
+    ['a step that is not on the line', { step: 'dance' }], ['a step that is no text', { step: 3 }], ['an unknown status', { status: 'x' }], ['an unknown outcome', { outcome: 'x' }], ['an unknown size', { size: 'huge' }],
     ['a time that is none', { startedAt: 'x' }], ['an end that is none', { endedAt: 'x' }], ['a title that is no text', { title: 3 }], ['a missing identifier', { id: undefined }], ['a must-stop that is no yes or no', { mustStop: 'no' }],
-    ['an attempt at an unknown step', { steps: [{ ...attempt, step: 'x' }] }], ['an attempt without a result', { steps: [{ ...attempt, passed: undefined }] }], ['an attempt without an end', { steps: [{ ...attempt, endedAt: null }] }],
+    ['an attempt at a step without a name', { steps: [{ ...attempt, step: ' ' }] }], ['a wait at a step without a name', { waits: [{ ...wait, step: '' }] }], ['an attempt without a result', { steps: [{ ...attempt, passed: undefined }] }], ['an attempt without an end', { steps: [{ ...attempt, endedAt: null }] }],
     ['a wait of an unknown kind', { waits: [{ ...wait, kind: 'x' }] }], ['a wait without a time', { waits: [{ ...wait, shownAt: 'x' }] }], ['no waits', { waits: undefined }],
   ])('refuses the whole file for one run with %s', (_, over) => {
     expect(accept({ ...file(), runs: [run(), { ...reached('gate'), ...over }] })).toBeNull();
@@ -110,7 +112,7 @@ describe('asking', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: Date.parse(at(0)) });
     asked = [];
-    last = { state: 'waiting', runs: [], sentAt: null, knownUntil: null, approvals: [] };
+    last = { state: 'waiting', runs: [], sentAt: null, knownUntil: null, line: OWN_LINE };
     feed = new Feed((signal) => new Promise((resolve, reject) => asked.push({ signal, answer: resolve, fail: () => reject(new Error('no network')) })), (v) => (last = v));
   });
   afterEach(() => {
@@ -160,7 +162,7 @@ describe('asking', () => {
     feed.open(true);
     expect(last.state).toBe('waiting');
     await answer(file(3));
-    expect(last).toEqual({ state: 'current', runs: file(3).runs, sentAt: at(3), knownUntil: Date.now(), approvals: [] });
+    expect(last).toEqual({ state: 'current', runs: file(3).runs, sentAt: at(3), knownUntil: Date.now(), line: OWN_LINE });
     await next();
     await pass(1);
     await answer(file(3));
@@ -232,27 +234,80 @@ describe('asking', () => {
   });
 });
 
-describe('the steps with an approval', () => {
-  const read = async (factory: unknown) => {
+describe('the line', () => {
+  const read = async (factory: unknown, runs: Run[] = [run()]) => {
     vi.useFakeTimers();
     let view: FeedView | undefined;
-    const f = new Feed(async () => ({ status: 200, body: JSON.stringify({ ...file(), factory }) }), (v) => (view = v));
+    const f = new Feed(async () => ({ status: 200, body: JSON.stringify({ ...file(0, runs), factory }) }), (v) => (view = v));
     f.open(true);
     await vi.advanceTimersByTimeAsync(0);
     f.close();
     vi.useRealTimers();
-    return view;
+    return view!;
   };
-  // @spec FEED-015
-  it('are those the description of the factory names', async () => {
-    expect(await read(describedWith('change-order', 'preview'))).toMatchObject({ state: 'current', approvals: ['change-order', 'preview'] });
-    expect(await read(describedWith('gate'))).toMatchObject({ approvals: ['gate'] });
-    expect(await read(describedWith())).toMatchObject({ approvals: [] });
-    expect(await read({ steps: [{ id: 'dance', approval: {} }, { id: 'build', approval: {} }, { id: 'gate' }, { id: 'preview', approval: [] }, { id: 'intake', approval: true }] })).toMatchObject({ approvals: ['build'] });
+  const step = (id: string, over: object = {}) => ({ id, name: `The ${id}`, description: `Does ${id}.`, approval: null, ...over });
+  const plain = { approval: null, gate: false, backTo: null, beside: [] };
+
+  // Pins the factory's shape § Steps (SHAPE-002) and floor § The public file (FLOOR-014): the sample is a file the factory sent.
+  // @spec FEED-015, FEED-040
+  it("is the factory's own, whose words the page has a copy of", async () => {
+    const { line } = await read(sampleReview.factory);
+    expect(line.own).toBe(false);
+    expect(line.steps.map((s) => [s.id, s.name, s.description, s.approval?.name, s.approval?.description, s.gate, s.backTo])).toEqual(
+      sampleReview.factory.steps.map((s) => [s.id, s.name, s.description, s.approval?.name, s.approval?.description, s.gate, s.backTo]),
+    );
+    expect(OWN_LINE).toEqual({ steps: line.steps, own: true });
+    expect(line.steps.flatMap((s) => (s.approval ? [s.id] : []))).toEqual(['change-order', 'preview']);
   });
   // @spec FEED-015
-  it.each<[string, unknown]>([['no description', undefined], ['null', null], ['a text', 'x'], ['no steps', {}], ['steps that are no list', { steps: {} }], ['a step that is no object', { steps: [{ id: 'build', approval: {} }, null] }], ['a step that is a text', { steps: ['build'] }]])('are none with %s, and the runs are still used', async (_, factory) => {
-    expect(await read(factory)).toMatchObject({ state: 'current', approvals: [], runs: [run()] });
+  it('has the steps in the order of the description, whatever they are', async () => {
+    const asked = { name: 'The yes', description: 'Somebody says yes.' };
+    const { line, state } = await read({ steps: [step('b', { after: 'z' }), step('a', { approval: { kind: 'k', ...asked }, gate: true, backTo: 'b' }), step('c', { after: 'z', backTo: 'a' })] }, [run({ step: 'a' })]);
+    expect(state).toBe('current');
+    expect(line).toEqual({
+      own: false,
+      steps: [
+        { ...plain, id: 'b', name: 'The b', description: 'Does b.', beside: ['c'] },
+        { ...plain, id: 'a', name: 'The a', description: 'Does a.', approval: asked, gate: true, backTo: 'b' },
+        { ...plain, id: 'c', name: 'The c', description: 'Does c.', backTo: 'a', beside: ['b'] },
+      ],
+    });
+  });
+  // @spec FEED-015
+  it.each<[string, object, object]>([
+    ['a gate that is not true', { gate: 'yes' }, {}], ['a way back to a later step', { backTo: 'c' }, {}], ['a way back to itself', { backTo: 'b' }, {}], ['a way back to no step', { backTo: 'x' }, {}], ['a way back that is no text', { backTo: 1 }, {}],
+    ['an `after` that is no text', { after: null }, {}], ['an `after` of its own', { after: 'x' }, {}], ['an approval that is a list', { approval: [] }, {}], ['an approval that is `true`', { approval: true }, {}],
+  ])('leaves out %s and uses the rest', async (_, over, rest) => {
+    const { line } = await read({ steps: [step('intake', { after: null }), step('b', over), step('c', { after: 1 })] });
+    expect(line).toMatchObject({ own: false, steps: [{ id: 'intake' }, { ...plain, ...rest, id: 'b' }, { id: 'c', beside: [] }] });
+  });
+  // @spec FEED-015
+  it.each<[string, unknown]>([
+    ['no description', undefined], ['null', null], ['a text', 'x'], ['a list', [step('intake')]], ['no steps', {}], ['steps that are no list', { steps: {} }], ['an empty list', { steps: [] }],
+    ['a step that is no object', { steps: [step('intake'), null] }], ['a step that is a text', { steps: [step('intake'), 'build'] }], ['a step without an identifier', { steps: [step('intake'), step('b', { id: undefined })] }],
+    ['a step without a name', { steps: [step('intake'), step('b', { name: undefined })] }], ['a blank name', { steps: [step('intake'), step('b', { name: '  ' })] }], ['a step without an explanation', { steps: [step('intake'), step('b', { description: 3 })] }],
+    ['two steps of one identifier', { steps: [step('intake'), step('b'), step('b')] }], ['an approval without a name', { steps: [step('intake', { approval: { description: 'x' } })] }], ['an approval with a blank explanation', { steps: [step('intake', { approval: { name: 'x', description: '' } })] }],
+  ])("is the page's own with %s, and the runs are still used", async (_, factory) => {
+    expect(await read(factory)).toMatchObject({ state: 'current', line: OWN_LINE, runs: [run()] });
+  });
+  // @spec FEED-011
+  it('has the step at which an open run is, or the file is refused', () => {
+    const factory = SHORTER;
+    const at_ = (over: Partial<Run>) => accept({ ...file(0, [{ ...reached('preview'), ...over }]), factory });
+    expect(at_({})).not.toBeNull();
+    for (const status of STATUSES.filter((s) => s !== 'ended')) expect([status, at_({ step: 'deploy-dev', status })]).toEqual([status, null]);
+    expect(at_({ step: 'deploy-dev', status: 'ended', outcome: 'abandoned', endedAt: at(99) })).not.toBeNull();
+    // the page's own line stands in for a description that cannot be used, here too
+    expect(accept({ ...file(0, [run({ step: 'design' })]), factory: { steps: [{ id: 'design' }] } })).toBeNull();
+    expect(accept({ ...file(0, [run({ step: 'design' })]), factory: LONGER })).not.toBeNull();
+  });
+  // @spec FEED-011, FEED-015
+  it('changes with the file, and an older page refuses a run at a step it does not have', async () => {
+    const names = async (factory: object) => (await read(factory)).line.steps.map((s) => s.id);
+    expect(await names(LONGER)).toHaveLength(12);
+    expect(await names(SHORTER)).not.toContain('deploy-dev');
+    expect(await names(describedAs('intake'))).toEqual(['intake']);
+    expect((await read(describedWith(), [run({ step: 'design' })])).state).toBe('not-understood');
   });
 });
 
@@ -273,9 +328,10 @@ describe('the made-up day', () => {
 
   // @spec FEED-032
   it('contains every situation', () => {
+    const line = new Places(lineOf(files()[0]!));
     const all = files().flatMap((f) => f.runs);
-    const present = files().map((f) => f.runs.filter((r) => r.status !== 'ended').map((r) => staysOf(r).at(-1)!));
-    expect(new Set(all.flatMap((r) => staysOf(r).map((s) => s.place)))).toEqual(new Set(PLACES));
+    const present = files().map((f) => f.runs.filter((r) => r.status !== 'ended').map((r) => staysOf(r, line).at(-1)!));
+    expect(new Set(all.flatMap((r) => staysOf(r, line).map((s) => s.place)))).toEqual(new Set(PLACES));
     expect(all.some((r) => r.steps.some((s, i) => s.step === 'gate' && !s.passed && r.steps.slice(i).some((x) => x.step === 'gate' && x.passed)))).toBe(true);
     for (const status of STATUSES) expect(all.some((r) => r.status === status)).toBe(true);
     for (const outcome of OUTCOMES) expect(all.some((r) => r.outcome === outcome)).toBe(true);
@@ -286,7 +342,7 @@ describe('the made-up day', () => {
     for (const done of ['none', 'some', 'all']) expect(reviews.some((r) => (r.done === 0 ? 'none' : r.done < r.of ? 'some' : 'all') === done)).toBe(true);
     const counted = (r: Run) => typeof r.tokens === 'number';
     expect([all.some(counted), all.some((r) => r.status === 'ended' && !counted(r)), all.some((r) => r.status !== 'ended' && counted(r))]).toEqual([true, true, false]);
-    for (const f of files()) expect(approvalsOf(f)).toEqual(['change-order', 'preview']);
+    for (const f of files()) expect(lineOf(f)).toEqual({ ...OWN_LINE, own: false });
     expect(present.some((stays) => new Set(stays.map((s) => s.place)).size < stays.length)).toBe(true);
   });
 
@@ -304,5 +360,33 @@ describe('the made-up day', () => {
     expect(Date.parse(after.sentAt)).toBeGreaterThan(Date.parse(before.sentAt));
     // a crate of the new day is not mistaken for one of the old
     expect(after.runs.map((r) => r.id).filter((id) => before.runs.some((r) => r.id === id))).toEqual([]);
+  });
+
+  const other = (line: DayLine) => moments(line).map((m) => fileAt(Date.parse(at(0)), m, line));
+  // @spec FEED-041, FEED-032
+  it.each<[DayLine, number, number]>([['longer', 12, 3], ['shorter', 7, 2]])('can have a %s line, with runs at every place on it', async (kind, steps, approvals) => {
+    const all = other(kind);
+    for (const f of all) expect(accept(JSON.parse(JSON.stringify(f)))).toEqual(f);
+    const line = lineOf(all[0]!);
+    expect([line.own, line.steps.length, line.steps.filter((s) => s.approval).length]).toEqual([false, steps, approvals]);
+    const places = new Places(line);
+    const been = (runs: Run[]) => new Set(runs.flatMap((r) => staysOf(r, places).map((s) => s.place)));
+    expect(new Set(all.flatMap((f) => [...been(f.runs.filter((r) => r.status !== 'ended'))]))).toEqual(new Set(places.all));
+    let now = Date.parse(at(0));
+    const ask = askMadeUpDay(() => now, kind);
+    now += moments(kind)[3]!;
+    expect(accept(JSON.parse((await ask(new AbortController().signal)).body))).toEqual(all[3]);
+  });
+  // @spec FEED-041
+  it('has two steps at the same time on the longer line, and a run from before on the shorter one', () => {
+    expect(lineOf(other('longer')[0]!).steps.filter((s) => s.beside.length).map((s) => [s.id, s.beside])).toEqual([['security-check', ['speed-check']], ['speed-check', ['security-check']]]);
+    const today = OWN_LINE.steps.map((s) => s.id);
+    expect(lineOf(other('longer')[0]!).steps.filter((s) => today.includes(s.id)).map((s) => s.id)).toEqual(today);
+    expect(lineOf(other('shorter')[0]!).steps.map((s) => s.id)).toEqual(today.filter((s) => s !== 'deploy-dev'));
+    for (const f of other('shorter')) expect(f.runs.filter((r) => r.steps.some((s) => s.step === 'deploy-dev')).map((r) => [r.ticket, r.status])).toEqual([['DAY-3', 'ended']]);
+  });
+  // @spec FEED-041
+  it('takes the line from the address', () => {
+    expect(['', '?line=longer', '?a=1&line=shorter', '?line=', '?line=dance', '?longer'].map(dayLineOf)).toEqual(['today', 'longer', 'shorter', 'today', 'today', 'today']);
   });
 });

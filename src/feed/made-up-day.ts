@@ -1,12 +1,15 @@
 // A made-up busy day with every situation in it, for previews. Never part of the production build.
 import type { Ask } from './feed';
-import { STEPS, type Attempt, type Outcome, type PublicFile, type Review, type Run, type Status, type Step, type Wait } from './format';
+import { type Attempt, type LineStep, type Outcome, type PublicFile, type Review, type Run, type Status, type Step, type Wait } from './format';
+import { OWN_LINE } from './own-line';
 
 type Doing = 'work' | 'review' | 'approve' | 'ask';
 /** How many look at a change in the made-up day. */
 const REVIEWERS = 3;
 /** A step's attempt as what happens in it, in seconds; or a stop that Andrei has to deal with. */
 type Turn = { step: Step; does: [Doing, number][]; passed: boolean } | { stop: number };
+/** Which line the day has: the factory's, or one with more or with fewer steps. */
+export type DayLine = 'today' | 'longer' | 'shorter';
 interface Story { project: string; ticket: string; title: string; size: Run['size']; mustStop?: boolean; /** Whether Andrei looked before he approved; left out where the record does not say. */ reviewed?: boolean; /** What the factory counted when the run ended; left out where it has no count. */ tokens?: number; starts: number; outcome?: Outcome; turns: Turn[] }
 
 const turn = (step: Step, ...does: [Doing, number][]): Turn => ({ step, does, passed: true });
@@ -35,6 +38,47 @@ const STORIES: Story[] = [
   { project: 'folding-app', ticket: 'DAY-15', title: '[folding-app] Undo more than one step', size: 'medium', reviewed: false, starts: 58, turns: [...plan(9, 8), work('build', 13), work('gate', 9), ...release(9)] },
   { project: 'slingshot', ticket: 'DAY-16', title: '[slingshot] Stars that fall when a level is won', size: 'medium', reviewed: true, starts: -48, turns: [...plan(9, 7), work('build', 18), work('gate', 9), work('deploy-dev', 5), turn('preview', ['work', 2], ['review', 32], ['approve', 8]), work('deploy-prod', 9), work('check-and-record', 5)] },
 ];
+/** The one that was at a step the shorter line no longer has. */
+const BEFORE = 'DAY-3';
+type More = Pick<LineStep, 'name' | 'description' | 'approval'> & { id: Step; behind: Step; turn: Turn };
+/** What the longer line has more, each right behind the step named. */
+const MORE: More[] = [
+  { id: 'design', behind: 'change-order', name: 'Design', description: 'The change is drawn before it is built, so that it can be seen early. This step is made up.', approval: { name: 'Design approval', description: 'The owner agrees to how the change will look. This approval is made up.' }, turn: turn('design', ['work', 4], ['approve', 5]) },
+  { id: 'security-check', behind: 'gate', name: 'Security check', description: 'The change is searched for ways to misuse it. This step is made up.', approval: null, turn: work('security-check', 5) },
+  { id: 'speed-check', behind: 'security-check', name: 'Speed check', description: 'The change is measured on a slow phone. This step is made up.', approval: null, turn: work('speed-check', 4) },
+  { id: 'announcement', behind: 'check-and-record', name: 'Announcement', description: 'Everyone who asked for the change is told that it is live. This step is made up.', approval: null, turn: work('announcement', 3) },
+];
+const GONE = 'deploy-dev';
+
+/** The way of a run on the day's line. */
+// @spec FEED-041
+function turnsOn(line: DayLine, { ticket, turns }: Story): Turn[] {
+  if (line === 'longer') {
+    const withMore = (t: Turn): Turn[] => [t, ...('step' in t && t.passed ? MORE.filter((m) => m.behind === t.step).flatMap((m) => withMore(m.turn)) : [])];
+    return turns.flatMap(withMore);
+  }
+  if (line === 'shorter' && ticket !== BEFORE) return turns.flatMap((t) => (!('step' in t) || t.step !== GONE ? [t] : t.passed ? [] : [{ ...t, step: 'preview' }]));
+  return turns;
+}
+/** The factory's description of itself, as far as the page reads it. */
+// @spec FEED-032, FEED-041
+function described(line: DayLine): object {
+  type Told = Pick<LineStep, 'id' | 'name' | 'description' | 'approval'> & Partial<LineStep>;
+  const withMore = (s: Told): Told[] => [s, ...MORE.filter((m) => m.behind === s.id).flatMap(withMore)];
+  const steps = line === 'longer' ? OWN_LINE.steps.flatMap(withMore) : OWN_LINE.steps.filter((s) => line === 'today' || s.id !== GONE);
+  const after = (i: number): Step | null => (steps[i]!.id === 'speed-check' ? 'gate' : (steps[i - 1]?.id ?? null));
+  return { steps: steps.map(({ id, name, description, approval, gate = false, backTo = null }, i) => ({ id, after: after(i), name, description, gate, backTo, approval })) };
+}
+const LINES: Record<DayLine, { factory: object; stories: Story[] }> = (() => {
+  const on = (line: DayLine) => ({ factory: described(line), stories: STORIES.map((s) => ({ ...s, turns: turnsOn(line, s) })) });
+  return { today: on('today'), longer: on('longer'), shorter: on('shorter') };
+})();
+/** The line that the page's address asks for. */
+// @spec FEED-041
+export function dayLineOf(search: string): DayLine {
+  const line = new URLSearchParams(search).get('line');
+  return line === 'longer' || line === 'shorter' ? line : 'today';
+}
 /** How long after something was asked Andrei sees it, in seconds. */
 const UNSEEN = 1;
 
@@ -95,29 +139,29 @@ function tell(story: Story, start: number, until: number, changes?: (second: num
 }
 
 /** The moments, in milliseconds, at which the day's files change. */
-export function moments(): number[] {
+export function moments(line: DayLine = 'today'): number[] {
   const all = new Set([0]);
-  for (const s of STORIES) tell(s, 0, Infinity, (second) => second > 0 && all.add(second * 1000));
+  for (const s of LINES[line].stories) tell(s, 0, Infinity, (second) => second > 0 && all.add(second * 1000));
   return [...all].sort((a, b) => a - b);
 }
-/** The factory's description of itself, as far as the page reads it. */
-const FACTORY = { steps: STEPS.map((id) => ({ id, approval: id === 'change-order' ? { kind: 'intent' } : id === 'preview' ? { kind: 'behavior' } : null })) };
 /** What the factory would have sent `at` milliseconds into a day that began at `start`. */
-// @spec FEED-032
-export function fileAt(start: number, at: number): PublicFile {
-  return { format: 1, sentAt: new Date(start + at).toISOString(), runs: STORIES.flatMap((s) => tell(s, start, at / 1000) ?? []), factory: FACTORY };
+// @spec FEED-032, FEED-041
+export function fileAt(start: number, at: number, line: DayLine = 'today'): PublicFile {
+  const { factory, stories } = LINES[line];
+  return { format: 1, sentAt: new Date(start + at).toISOString(), runs: stories.flatMap((s) => tell(s, start, at / 1000) ?? []), factory };
 }
-const MOMENTS = moments();
 /** How long the day lasts, in milliseconds, with the last file's ten seconds. */
-export const LENGTH = MOMENTS.at(-1)! + 10_000;
+export const lengthOf = (line: DayLine): number => moments(line).at(-1)! + 10_000;
+export const LENGTH = lengthOf('today');
 
 // @spec FEED-030, FEED-031, FEED-034
-export function askMadeUpDay(now: () => number): Ask {
+export function askMadeUpDay(now: () => number, line: DayLine = 'today'): Ask {
   const first = now();
+  const [all, length] = [moments(line), lengthOf(line)];
   return async () => {
     const since = now() - first;
-    const start = first + Math.floor(since / LENGTH) * LENGTH;
-    const moment = MOMENTS.findLast((m) => start + m <= now()) ?? 0;
-    return { status: 200, body: JSON.stringify(fileAt(start, moment)) };
+    const start = first + Math.floor(since / length) * length;
+    const moment = all.findLast((m) => start + m <= now()) ?? 0;
+    return { status: 200, body: JSON.stringify(fileAt(start, moment, line)) };
   };
 }
