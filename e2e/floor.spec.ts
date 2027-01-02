@@ -1182,6 +1182,118 @@ test('the list of steps shows that it goes on', async ({ page, isMobile }) => {
   await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES[beneath as Place]);
 });
 
+const way = (page: Page, name: 'Back' | 'Forward') => page.getByRole('button', { name: `${name} one step` });
+/** Where the buttons Back and Forward lie, whether each is whole in sight and on top all over, and which words or controls lie under them. */
+const ways = (page: Page) => page.evaluate(() => {
+  const buttons = [...document.querySelectorAll<HTMLElement>('.stepper button')];
+  const rects = buttons.map((b) => b.getBoundingClientRect());
+  const range = document.createRange();
+  const under = new Set<string>();
+  const words = document.createTreeWalker(document.querySelector('#page')!, NodeFilter.SHOW_TEXT);
+  const add = (r: DOMRect, e: Element, what: string) => {
+    // what its own container has scrolled away is not there
+    let [top, bottom] = [r.top, r.bottom];
+    for (let p: Element | null = e; p && p.id !== 'page'; p = p.parentElement) if (getComputedStyle(p).overflowY !== 'visible') {
+      const c = p.getBoundingClientRect();
+      [top, bottom] = [Math.max(top, c.top), Math.min(bottom, c.bottom)];
+    }
+    if (r.width > 0 && bottom - top > 1 && rects.some((b) => r.left < b.right - 1 && r.right > b.left + 1 && top < b.bottom - 1 && bottom > b.top + 1)) under.add(what);
+  };
+  while (words.nextNode()) {
+    const e = words.currentNode.parentElement!;
+    if (!words.currentNode.textContent!.trim() || e.closest('.stepper, [hidden], .spoken') || getComputedStyle(e).visibility !== 'visible') continue;
+    range.selectNodeContents(words.currentNode);
+    for (const r of range.getClientRects()) add(r, e, words.currentNode.textContent!);
+  }
+  for (const e of document.querySelectorAll('#page :is(button, input, a)')) if (!e.closest('.stepper, [hidden]')) add(e.getBoundingClientRect(), e, e.getAttribute('aria-label') ?? e.textContent!);
+  return {
+    at: rects.map((r) => [r.left, r.top, r.width, r.height].map(Math.round)),
+    whole: rects.every((r) => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight),
+    onTop: buttons.every((b, i) => [0.1, 0.5, 0.9].every((x) => [0.15, 0.5, 0.85].every((y) => b.contains(document.elementFromPoint(rects[i]!.left + rects[i]!.width * x, rects[i]!.top + rects[i]!.height * y))))),
+    under: [...under],
+  };
+});
+// @spec BOARD-096
+test('Back and Forward stay at one spot, whole and clear of everything', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the sizes are the same on both');
+  test.setTimeout(240_000);
+  await jump(page);
+  await open(page);
+  await page.getByRole('button', { name: 'Busy day' }).click();
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  /** Each with the way back from it. */
+  const states: [string, () => Promise<unknown>, () => Promise<unknown>][] = [
+    ['nothing', async () => {}, async () => {}],
+    ['a step', () => pick(page, 'build'), () => page.keyboard.press('Escape')],
+    ['the last step', () => pick(page, 'check-and-record'), () => page.keyboard.press('Escape')],
+    ['a ticket', () => page.locator('button[data-run]').first().press('Enter'), () => page.keyboard.press('Escape')],
+    ['the list of steps', () => stepsButton(page).press('Enter'), () => stepsButton(page).press('Enter')],
+    ['How it works', () => button('How it works').press('Enter'), () => page.keyboard.press('Escape')],
+  ];
+  /** The longest line of BOARD-030. A footer that holds more than it can show is scrolled to its end. */
+  const long = () => page.locator('.standing span').evaluate((e) => void (e.textContent = 'The factory sent something this page does not understand. This is how things stood at 28 December, 10:45 PM.'));
+  const toEnd = () => page.locator('footer').evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  for (const text of ['usual', 'twice as large']) {
+    if (text !== 'usual') await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+    for (const [width, height] of [[360, 550], [390, 664], [390, 844], [640, 340], [740, 360], [932, 430], [768, 1024], [1280, 600], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      let first: number[][] | null = null;
+      for (const mode of ['Live', 'Replay']) {
+        await button(mode).press('Enter');
+        for (const [state, there, back] of states) {
+          await there();
+          const where = `${text}, ${width} × ${height}, ${mode}, ${state}`;
+          const good = async () => {
+            const now = await ways(page);
+            first ??= now.at;
+            expect(now, where).toMatchObject({ whole: true, onTop: true, ...(text === 'usual' ? { at: first, under: [] } : {}) });
+            if (text === 'usual') expect(now.at.every(([, , w, h]) => w! >= 44 && h! >= 44), where).toBe(true);
+          };
+          await expect(good).toPass({ timeout: 10_000 });
+          await expect(async () => {
+            await long();
+            await toEnd();
+            await good();
+          }, 'the longest line').toPass({ timeout: 10_000 });
+          await back();
+        }
+      }
+    }
+  }
+});
+// Pins scene § The camera: a chosen step is shown by the camera (SCENE-037).
+// @spec BOARD-094, BOARD-095
+test('Forward and Back take the camera along the line', async ({ page, isMobile }) => {
+  await jump(page);
+  await open(page);
+  for (const place of PLACES) {
+    if (isMobile) await way(page, 'Forward').tap();
+    else if (place === 'gate') await page.keyboard.press('ArrowRight');
+    else await way(page, 'Forward').click();
+    await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES[place]);
+    await settled(page);
+    await expectShown(page, place);
+  }
+  await expect(way(page, 'Forward')).toBeDisabled();
+  await way(page, 'Back').press('Enter');
+  await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES[PLACES.at(-2)!]);
+  await expect(way(page, 'Back')).toBeFocused();
+});
+// @spec BOARD-095
+test('the arrow keys move the slider of a replay while it has the focus', async ({ page, factory }) => {
+  await jump(page);
+  factory.send(several);
+  await open(page);
+  // with less motion it does not play by itself
+  await page.getByRole('button', { name: 'Replay', exact: true }).press('Enter');
+  const slider = page.getByRole('slider');
+  await slider.focus();
+  const before = Number(await slider.inputValue());
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(before);
+  await expect(stepPanel(page)).toBeHidden();
+});
+
 // @spec BOARD-083
 test('the button for the steps stays in reach with text at twice its size', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the sizes are the same on both');

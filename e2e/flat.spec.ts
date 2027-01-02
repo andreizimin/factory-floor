@@ -203,6 +203,41 @@ test('no text is cut off or lies over another, at any size', async ({ page, isMo
   }
 });
 
+// @spec BOARD-093, BOARD-096
+test('Back and Forward stay at one spot, and everything can be scrolled clear of them', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the sizes are the same on both');
+  await open(page);
+  const rects = () => page.evaluate(() => [...document.querySelectorAll('.stepper button')].map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top, r.width, r.height].map(Math.round)));
+  /** Scrolls it to its end, and says how far its last words end above the buttons, and whether the buttons can be pressed. */
+  const clear = (scroller: string, last: string) => page.evaluate(([s, l]) => {
+    const e = document.querySelector(s!)!;
+    e.scrollTo(0, e.scrollHeight);
+    const buttons = [...document.querySelectorAll('.stepper button')];
+    const b = buttons.map((x) => x.getBoundingClientRect());
+    const end = [...document.querySelectorAll(l!)].filter((x) => x.getBoundingClientRect().height > 0).at(-1)!.getBoundingClientRect();
+    return {
+      clear: end.bottom <= b[0]!.top || end.right <= b[0]!.left,
+      pressed: buttons.every((x, i) => x.contains(document.elementFromPoint(b[i]!.left + b[i]!.width / 2, b[i]!.top + b[i]!.height / 2))),
+      whole: b.every((r) => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.width >= 44 && r.height >= 44),
+    };
+  }, [scroller, last]);
+  const good = { clear: true, pressed: true, whole: true };
+  for (const [width, height] of [[360, 550], [390, 844], [640, 340], [932, 430], [768, 1024], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    const at = await rects();
+    await expect.poll(() => clear('#page', '.list button'), `${width}, the page`).toEqual(good);
+    await entry(page, 'a').press('Enter');
+    await expect.poll(() => clear('aside:not([hidden])', 'aside:not([hidden]) > *'), `${width}, a ticket`).toEqual(good);
+    await button(page, 'Forward one step').press('Enter');
+    await expect(page.locator('aside:visible').getByRole('heading')).toHaveText(PLACE_NAMES[PLACES[0]!]);
+    await expect.poll(() => clear('aside:not([hidden])', 'aside:not([hidden]) > *'), `${width}, a step`).toEqual(good);
+    expect(await rects(), `${width}`).toEqual(at);
+    await page.keyboard.press('Escape');
+    await button(page, 'Steps').press('Enter');
+    await expect.poll(() => clear('.steps', '.steps button'), `${width}, the list`).toEqual(good);
+    await button(page, 'Steps').press('Enter');
+  }
+});
 // @spec FLAT-013
 test('nothing in it moves by itself', async ({ page }) => {
   await page.goto('/');
