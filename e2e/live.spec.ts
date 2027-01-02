@@ -45,11 +45,19 @@ test('another site may read what the address gives, by the rule of the address i
 });
 
 // Pins feed § The made-up day and board § The page.
-// @spec FEED-033, BOARD-006, HOST-043
-test('the made-up day and the name of the stage are everywhere but on production', async ({ page }) => {
+// @spec FEED-030, BOARD-006, HOST-043
+test('the demo is marked and can be switched off, and every stage but production names itself', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Factory floor' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /busy day/i })).toHaveCount(production ? 0 : 1);
+  const demo = page.getByRole('button', { name: 'Demo', exact: true });
+  const ticket = page.locator('button[data-run]').filter({ hasText: 'DEMO-' });
+  await expect(ticket).toHaveCount(0);
+  await demo.click();
+  await expect(page.locator('header .demo')).toBeVisible();
+  await expect(ticket.first()).toBeVisible();
+  await demo.click();
+  await expect(page.locator('header .demo')).toBeHidden();
+  await expect(ticket).toHaveCount(0);
   if (production) await expect(page.locator('[data-stage]')).toHaveCount(0);
   else await expect(page.locator('[data-stage]')).toHaveText(stageName(process.env['LIVE_STAGE'])!);
 });

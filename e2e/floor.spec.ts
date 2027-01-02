@@ -317,7 +317,7 @@ test('a drag takes the hint away for good; a tap, a choice and a wide screen do 
   await expect(hint(page)).toBeHidden();
   await pick(page, 'gate');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Busy day' }).click();
+  await page.getByRole('button', { name: 'Demo' }).click();
   await settled(page);
   await expect(hint(page)).toBeHidden();
   await page.reload();
@@ -704,7 +704,7 @@ test('on a phone held sideways a step has room', async ({ page, factory, isMobil
     e.textContent = 'The factory sent something this page does not understand. This is how things stood at 28 December, 10:45 PM.';
     return (document.querySelector('footer')!.getBoundingClientRect().top - document.querySelector('header')!.getBoundingClientRect().bottom) / innerHeight;
   })).toBeGreaterThanOrEqual(0.4);
-  await page.getByRole('button', { name: 'Busy day' }).click();
+  await page.getByRole('button', { name: 'Demo' }).click();
   await room('the made-up day');
   await page.getByRole('button', { name: 'Replay', exact: true }).click();
   await room('a replay of the made-up day');
@@ -750,7 +750,7 @@ test('on a phone held upright a step has room', async ({ page, factory, isMobile
     const [header, panel] = ['header', 'aside.step'].map((s) => document.querySelector(s)!.getBoundingClientRect());
     return (panel!.top - header!.bottom) / innerHeight;
   })).toBeGreaterThanOrEqual(0.3);
-  await page.getByRole('button', { name: 'Busy day' }).click();
+  await page.getByRole('button', { name: 'Demo' }).click();
   await room('the made-up day');
   await page.getByRole('button', { name: 'Replay', exact: true }).click();
   await room('a replay of the made-up day');
@@ -921,14 +921,15 @@ test('with less motion the camera changes place at once', async ({ page }) => {
   expect(apart((await view(page)).camera, there.camera)).toBeLessThan(0.05);
 });
 
+const hidePage = (page: Page, hidden: boolean) => page.evaluate((h) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, hidden);
 // @spec SCENE-042, FEED-003, FEED-004
 test('a hidden page neither draws nor asks', async ({ page, factory }) => {
   await open(page);
-  const hide = (hidden: boolean) => page.evaluate((h) => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, hidden);
+  const hide = (hidden: boolean) => hidePage(page, hidden);
   await hide(true);
   await page.waitForTimeout(300);
   const [frames, asked] = [(await view(page)).frames, factory.asked];
@@ -962,7 +963,7 @@ test('without 3D a ticket and "How it works" open within the screen', async ({ p
   await no3d(page);
   await page.goto('/');
   await expect(page.getByText(cannotDraw)).toBeVisible();
-  await page.getByRole('button', { name: 'Busy day' }).click();
+  await page.getByRole('button', { name: 'Demo' }).click();
   const lies = (name: string) => page.evaluate((label) => {
     const panel = document.querySelector<HTMLElement>(`.sheet[aria-label="${label}"]`)!;
     const close = panel.querySelector<HTMLElement>('.close')!;
@@ -1078,11 +1079,18 @@ test('losing 3D just before a frame is drawn raises no error', { tag: '@painted'
 // @spec FEED-030, FEED-035, BOARD-005
 test('the made-up day replaces the real runs and gives them back', { tag: '@painted-on-phone' }, async ({ page }) => {
   await open(page);
-  const day = page.getByRole('button', { name: /busy day/i });
+  const day = page.getByRole('button', { name: 'Demo', exact: true });
   await day.click();
-  await expect(page.getByText(/everything shown is made up/i)).toBeVisible();
+  await expect(page.locator('header .demo')).toBeVisible();
+  await expect(page.locator('.standing')).toContainText('Every ticket shown is made up.');
+  for (const t of await page.locator('button[data-run]').allTextContents()) expect(t).toContain('DEMO-');
   await expect(entry(page, 'a')).toHaveCount(0);
   await expect(page.locator('button[data-run]').first()).toBeVisible();
+  await page.reload();
+  await expect(entry(page, 'a')).toBeVisible();
+  await expect(page.locator('header .demo')).toBeHidden();
+  await day.click();
+  await expect(entry(page, 'a')).toHaveCount(0);
   await day.click();
   await expect(entry(page, 'a')).toBeVisible();
   await expect(page.locator('button[data-run]')).toHaveCount(several.length);
@@ -1169,7 +1177,7 @@ test('the list of steps shows that it goes on', async ({ page, isMobile }) => {
     await page.keyboard.press('Tab');
   }
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole('button', { name: 'Busy day' }).click();
+  await page.getByRole('button', { name: 'Demo' }).click();
   await page.getByRole('button', { name: 'Replay', exact: true }).click();
   await list.evaluate((e) => e.scrollTo(0, 0));
   await goesOn();
@@ -1219,7 +1227,7 @@ test('Back and Forward stay at one spot, whole and clear of everything', async (
   test.setTimeout(240_000);
   await jump(page);
   await open(page);
-  await page.getByRole('button', { name: 'Busy day' }).click();
+  await page.getByRole('button', { name: 'Demo' }).click();
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   /** Each with the way back from it. */
   const states: [string, () => Promise<unknown>, () => Promise<unknown>][] = [
@@ -1299,7 +1307,7 @@ test('the button for the steps stays in reach with text at twice its size', asyn
   test.skip(isMobile, 'the sizes are the same on both');
   await jump(page);
   await open(page);
-  await page.getByRole('button', { name: 'Busy day' }).click();
+  await page.getByRole('button', { name: 'Demo' }).click();
   const sizes = [[360, 550], [390, 664], [390, 844]] as const;
   const scrolls = () => page.evaluate(() => ['header', 'footer'].filter((s) => ((e) => e.scrollHeight > e.clientHeight + 1)(document.querySelector(s)!)));
   const inReach = () => page.evaluate(() => {
@@ -1485,4 +1493,112 @@ test('a long name of a stage fits beside the title', async ({ page }) => {
   }
   await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
   await fits();
+});
+
+// @spec BOARD-098
+test('the button for the demo is in reach and its marker in sight at every size', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the sizes are the same on both');
+  await jump(page);
+  await open(page);
+  await page.locator('[data-stage]').evaluate((e) => (e.textContent = 'ZZF-1100'));
+  const demo = page.getByRole('button', { name: 'Demo', exact: true });
+  const marker = page.locator('header .demo');
+  for (const text of ['usual', 'twice as large']) {
+    if (text !== 'usual') await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+    for (const [width, height] of [[360, 550], [390, 844], [640, 340], [740, 360], [768, 1024], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      await demo.click();
+      await expect(demo).toBeInViewport({ ratio: 1 });
+      await page.locator('header').evaluate((e) => e.scrollTo(0, 0));
+      await expect(marker).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('[data-stage]')).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      for (const mode of ['Live', 'Replay']) {
+        await page.getByRole('button', { name: mode, exact: true }).press('Enter');
+        // the places under the header follow its height a frame later
+        await expect(async () => {
+          expect([text, width, height, mode, await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('header button')].filter((b) => b.offsetParent).filter((b) => {
+            b.scrollIntoView({ block: 'nearest' });
+            const r = b.getBoundingClientRect();
+            return ![0.05, 0.5, 0.95].every((y) => b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height * y)));
+          }).map((b) => b.textContent))]).toEqual([text, width, height, mode, []]);
+        }).toPass({ timeout: 5000 });
+      }
+      await page.getByRole('button', { name: 'Live', exact: true }).press('Enter');
+      await demo.click();
+      await expect(marker).toBeHidden();
+    }
+  }
+});
+
+// @spec FEED-035, PLAY-046
+test('a replay paused before the demo is paused at the same moment after it', async ({ page, factory }) => {
+  await open(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const moment = page.getByLabel('Moment of the replay');
+  await button('Replay').click();
+  await moment.fill('7000');
+  await button('Pause').click();
+  const before = await moment.inputValue();
+  await button('Demo').click();
+  await expect(entry(page, 'a')).toHaveCount(0);
+  // the replay was the viewer's choice for the real tickets, not for the demo
+  await expect(button('Live')).toHaveAttribute('aria-pressed', 'true');
+  await button('Replay').click();
+  const asked = factory.asked;
+  await page.waitForTimeout(6000);
+  expect(factory.asked).toBe(asked);
+  await button('Demo').click();
+  await expect(button('Replay')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('Play')).toBeVisible();
+  expect(await moment.inputValue()).toBe(before);
+  await expect.poll(() => factory.asked).toBe(asked + 1);
+});
+
+// @spec FEED-035, FEED-025
+test('switched off without a connection, the demo leaves the last known tickets, and the real ones go on', async ({ page, factory }) => {
+  await open(page);
+  const demo = page.getByRole('button', { name: 'Demo', exact: true });
+  await demo.click();
+  await expect(entry(page, 'a')).toHaveCount(0);
+  await page.route('**/data/runs.json', (r) => r.abort());
+  await demo.click();
+  await expect(entry(page, 'a')).toBeVisible();
+  await expect(page.locator('button[data-run]')).toHaveCount(several.length);
+  await expect(page.locator('.standing')).toContainText('Cannot reach the factory. This is how things stood at', { timeout: 20_000 });
+  // what was known before the demo is known at once after it
+  await demo.click();
+  await demo.click();
+  await expect(page.locator('.standing')).toContainText('Cannot reach the factory.', { timeout: 1000 });
+  await page.unroute('**/data/runs.json');
+  factory.send([reached('deploy-dev', { id: 'a', ticket: 'APP-1' }), ...several.slice(1)]);
+  await expect(entry(page, 'a')).toContainText('Deploy to dev', { timeout: 20_000 });
+});
+
+// @spec FEED-035, PLAY-024
+test('after more than a minute of the demo the real crates are put in place without travelling', async ({ page, factory }) => {
+  await page.clock.install({ time: new Date(Date.now()) });
+  await open(page);
+  const demo = page.getByRole('button', { name: 'Demo', exact: true });
+  await demo.click();
+  factory.send([reached('preview', { id: 'a', ticket: 'APP-1' }), ...several.slice(1)]);
+  await page.clock.runFor(30_000);
+  // Hiding the page during the demo neither asks for the real runs nor begins their time anew.
+  const asked = factory.asked;
+  await hidePage(page, true);
+  await page.clock.runFor(5_000);
+  await hidePage(page, false);
+  await expect(page.locator('.standing')).toContainText('Every ticket shown is made up.');
+  await page.clock.runFor(30_000);
+  expect(factory.asked).toBe(asked);
+  await page.evaluate(() => {
+    const said = ((window as unknown as { said: string[] }).said = []) as string[];
+    new MutationObserver(() => said.push(document.querySelector('.list')!.textContent!)).observe(document.querySelector('.list')!, { subtree: true, childList: true, characterData: true });
+  });
+  await demo.click();
+  await expect(async () => {
+    await page.clock.runFor(200);
+    await expect(entry(page, 'a')).toContainText('Preview', { timeout: 100 });
+  }).toPass();
+  expect((await page.evaluate(() => (window as unknown as { said: string[] }).said)).filter((t) => /APP-1[^A]*Moving to/.test(t))).toEqual([]);
 });

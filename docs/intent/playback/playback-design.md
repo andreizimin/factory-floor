@@ -70,7 +70,7 @@ When the feed has lost the factory, nobody knows whether work goes on. The crate
 
 A run that is new to the file enters at `intake`, even when it is already further on, and travels to its place. One that ended a minute ago or longer does not travel. It began and ended while the page had lost the factory, and only the thumbs up for its approvals are shown.
 
-Of a run that is new to the file and is not travelling, only what was approved after the file before was sent counts as missed. What is older was not missed: a file can bring back an old run, as the made-up day does when it starts over.
+Of a run that is new to the file and is not travelling, only what was approved after the file before was sent counts as missed. What is older was not missed: a file can bring back an old run.
 
 ## Replay
 
@@ -112,7 +112,7 @@ The walk has a time of its own, which stands still while the viewer has paused i
 | Time in a replay | Shortened within limits | True proportions | A deploy to dev takes four seconds and an approval can take a day. In true proportion one of them cannot be seen. |
 | When the thumbs up is shown | When the crate goes on | At the time of the approval in the record | The page hears of an approval seconds after it was given, and often only with the next step under way. |
 | What was missed while the page was hidden or had lost the factory | A thumbs up is always shown, a rocket only when its crate still travels | Neither; both | Andrei approves outside this page and comes back to it afterwards, so without this he would seldom see the answer to his own approval. That a change has shipped is still to be seen: its crate is on the shelf. |
-| Which run the walk follows | The one that shipped last | A made-up example | The production page shows nothing that did not happen. A made-up run would always be tidy, but a visitor could not trust the rest of the page. |
+| Which run the walk follows | The one that shipped last | A made-up example | A visitor should see what really happened unless they asked for something else. A made-up run would always be tidy, but without the demo switched on a visitor could not trust the rest of the page. In the demo the walk follows a run of the demo. |
 | Returns in the walk | Told in words | Shown, as in a replay | A run that was sent back five times would take several minutes, and the visitor would lose the order of the steps. |
 | How long a stay at a barrier is | From when Andrei was shown the request | Guess when it was asked for | A guess would be shown as if it were known. |
 

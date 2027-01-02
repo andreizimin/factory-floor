@@ -297,6 +297,19 @@ describe('how things stand', () => {
     expect(told('unreachable')).toEqual({ text: 'Cannot reach the factory. This is how things stood at 13:35.', toLive: false });
     expect(told('not-understood').text).toMatch(/^The factory sent something this page does not understand/);
   });
+  // @spec BOARD-097, BOARD-030, BOARD-032, BOARD-033, BOARD-036
+  it('says in the demo that all is made up, and offers no way to go to live', () => {
+    const now = ms(95);
+    const runs = [shipped('DEMO-1', 80), reached('build', { id: 'open' })];
+    const { p, f } = live(runs, now);
+    const told = (view = f) => standing(view, p.floor(now), now, { ...zone, madeUp: true });
+    expect(told()).toEqual({ text: 'Demo. Every ticket shown is made up.', toLive: false });
+    expect(told({ ...f, state: 'waiting', runs: [], sentAt: null, knownUntil: null })).toEqual({ text: 'Demo. Every ticket shown is made up.', toLive: false });
+    p.choose('replay', now);
+    expect(told()).toEqual({ text: 'Replay of the demo. Every ticket shown is made up.', toLive: false });
+    p.startWalk(now);
+    expect(told()).toEqual({ text: 'Guided walk of a made-up ticket, DEMO-1.', toLive: false });
+  });
   // @spec BOARD-035
   it("gives times in the viewer's zone, with the date when it is not today", () => {
     const { f, floor } = live([reached('gate')], ms(45));
@@ -315,14 +328,14 @@ describe('the board', () => {
   let laidFlat: ReturnType<typeof vi.fn<(on: boolean) => void>>;
   /** Whether the screen has no room for the list of steps beside a panel. */
   let small = false;
-  const make = (madeUpDay = false, stage: string | null = null) => {
+  const make = (stage: string | null = null) => {
     document.body.innerHTML = '<div id="page"></div>';
     root = document.querySelector('#page')!;
     actions = { choose: vi.fn(), pause: vi.fn(), resume: vi.fn(), seek: vi.fn(), speed: vi.fn(), seekRun: vi.fn(), madeUpDay: vi.fn(), startWalk: vi.fn(), pauseWalk: vi.fn(), resumeWalk: vi.fn(), leaveWalk: vi.fn() };
     laidFlat = vi.fn();
     flat = new Flat({ color: () => 'red', chooseRun: (id) => board.chooseRun(id), chooseStep: (p) => board.chooseStep(p), scroller: root, free: () => board.free });
     root.scrollBy = vi.fn();
-    board = new Board(root, { actions: actions as unknown as Actions, madeUpDay, stage, small: () => small, color: () => 'rgb(1, 2, 3)', flat: flat.element, laidFlat });
+    board = new Board(root, { actions: actions as unknown as Actions, stage, small: () => small, color: () => 'rgb(1, 2, 3)', flat: flat.element, laidFlat });
   };
   beforeEach(() => {
     small = false;
@@ -413,7 +426,7 @@ describe('the board', () => {
   it('says how the picture is moved until the viewer has done it, and makes way for whatever is open', () => {
     const hint = () => [...root.querySelectorAll<HTMLElement>('p')].filter((e) => visible(e) && e.textContent === 'Drag to look around');
     const there = (runs = several) => (show(runs), hint().length === 1);
-    make(true);
+    make();
     expect(there([])).toBe(true);
     expect(there()).toBe(true);
     expect(hint()[0]!.getAttribute('aria-hidden')).toBe('true');
@@ -431,7 +444,7 @@ describe('the board', () => {
     }
     board.cameraMoved();
     expect(there()).toBe(false);
-    button(/^Busy day$/)!.click();
+    button(/^Demo$/)!.click();
     expect(there()).toBe(false);
   });
   // @spec BOARD-086
@@ -526,11 +539,11 @@ describe('the board', () => {
   });
   // @spec BOARD-061
   it('keeps a chosen step through the made-up day', () => {
-    make(true);
+    make();
     show(several);
     board.chooseStep('build');
-    button(/busy day/i)!.click();
-    button(/busy day/i)!.click();
+    button(/^Demo$/)!.click();
+    button(/^Demo$/)!.click();
     expect([board.step, !!stepPanel()]).toEqual(['build', true]);
   });
   // @spec BOARD-063
@@ -778,23 +791,26 @@ describe('the board', () => {
     told(['gate']);
     expect(marked()).toEqual(['gate']);
   });
-  // @spec BOARD-005
-  it('offers the made-up day only where it exists', () => {
+  // @spec BOARD-005, BOARD-097
+  it('offers the demo and marks it while it is on', () => {
     show(several);
-    expect(button(/busy day/i)).toBeUndefined();
-    make(true);
-    show(several);
-    expect(root.textContent).not.toMatch(/everything shown is made up/i);
-    button(/busy day/i)!.click();
+    const badge = () => visible(root.querySelector('header .name .demo'));
+    const line = () => root.querySelector('.standing')!.textContent;
+    expect([badge(), line()!.includes('made up')]).toEqual([false, false]);
+    button(/^Demo$/)!.click();
     expect(actions.madeUpDay).toHaveBeenLastCalledWith(true);
-    expect(root.textContent).toMatch(/everything shown is made up/i);
-    button(/busy day/i)!.click();
+    expect([badge(), button(/^Demo$/)!.getAttribute('aria-pressed')]).toEqual([true, 'true']);
+    show(several);
+    expect(line()).toContain('Every ticket shown is made up.');
+    button(/^Demo$/)!.click();
     expect(actions.madeUpDay).toHaveBeenLastCalledWith(false);
+    show(several);
+    expect([badge(), line()!.includes('made up')]).toEqual([false, false]);
   });
   // @spec BOARD-006
   it('names the stage beside the title, where there is a name', () => {
     expect(root.querySelector('[data-stage]')).toBeNull();
-    make(false, 'ZZF-110');
+    make('ZZF-110');
     expect(root.querySelector('header [data-stage]')!.textContent).toBe('ZZF-110');
     expect(root.querySelector('h1')!.textContent).toBe('Factory floor');
   });
@@ -1077,8 +1093,8 @@ describe('the board', () => {
     let time = 0;
     const draw = () => board.show(f, p.floor(time), time);
     /** The page as `main.ts` wires it, on a clock of the test's own. */
-    const page = (runs: Run[], over: Partial<FeedView> = {}, madeUpDay = false) => {
-      make(madeUpDay);
+    const page = (runs: Run[], over: Partial<FeedView> = {}) => {
+      make();
       time = start;
       ({ p, f } = live(runs, time, over));
       const act = (what: () => void) => () => (what(), draw());
@@ -1117,12 +1133,12 @@ describe('the board', () => {
     });
     // @spec BOARD-070, BOARD-076
     it('has an invitation that goes away for good', () => {
-      page([one], {}, true);
+      page([one]);
       button(/^Not now$/)!.focus();
       button(/^Not now$/)!.click();
       expect(visible(invitation())).toBe(false);
       expect(document.activeElement).toBe(button(/^Guided walk$/));
-      button(/^Busy day$/)!.click();
+      button(/^Demo$/)!.click();
       draw();
       expect(visible(invitation())).toBe(false);
 
@@ -1144,8 +1160,8 @@ describe('the board', () => {
     });
     // @spec BOARD-072, BOARD-001, BOARD-002, BOARD-003, BOARD-005, BOARD-007, BOARD-034, BOARD-060
     it('has the page to itself', () => {
-      page([one], {}, true);
-      button(/^Busy day$/)!.click();
+      page([one]);
+      button(/^Demo$/)!.click();
       board.cannotDraw();
       p.choose('replay', time);
       draw();
@@ -1155,9 +1171,9 @@ describe('the board', () => {
       expect([...root.querySelectorAll('button')].filter(besides).map((b) => b.textContent)).toEqual(['Pause', 'Leave the walk']);
       expect([...root.querySelectorAll('header p, input, .list')].filter(visible)).toEqual([]);
       expect(visible(root.querySelector('h1'))).toBe(true);
-      expect([...root.querySelectorAll('footer p:not(.standing), .standing > *')].filter(besides).map((e) => e.textContent)).toEqual(['Guided walk. This is how ZZF-1 went through the factory.', 'This browser cannot draw the floor. Here it is flat, with the same information.', 'Everything shown is made up.']);
+      expect([...root.querySelectorAll('footer p:not(.standing), .standing > *')].filter(besides).map((e) => e.textContent)).toEqual(['Guided walk of a made-up ticket, ZZF-1.', 'This browser cannot draw the floor. Here it is flat, with the same information.']);
       button(/^Leave the walk$/)!.click();
-      for (const name of [/^How it works$/, /^Busy day$/, /^Steps$/, /^Guided walk$/, /^Live$/, /^Replay$/, /^Pause$/]) expect(button(name)).toBeDefined();
+      for (const name of [/^How it works$/, /^Demo$/, /^Steps$/, /^Guided walk$/, /^Live$/, /^Replay$/, /^Pause$/]) expect(button(name)).toBeDefined();
       expect([...root.querySelectorAll('header .title p, input, .list')].every(visible)).toBe(true);
     });
     // @spec BOARD-073

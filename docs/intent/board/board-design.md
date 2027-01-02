@@ -35,7 +35,11 @@ A screen that is at least as high as it is wide shows only a part of the line, a
 
 A phone, held upright or sideways, has little room between what stands above the scene and what stands below it. The page takes a screen for one when it is less than 30 rem high or less than 44 rem wide; a tablet, where the list of steps also makes way for a panel, has room for both the step and the tickets. While the list of steps is open or a step is chosen there, the sentence for visitors, the tickets and a replay's controls make way, and they come back afterwards. While the flat floor is shown they stay, because the page scrolls.
 
-On every address other than production, a marker beside the title names the stage, such as "ZZF-110", so that several tickets open side by side can be told apart. There is also a switch to the made-up day there. While it is on, the page says that everything shown is made up.
+On every address other than production, a marker beside the title names the stage, such as "ZZF-110", so that several tickets open side by side can be told apart. Production has none.
+
+On every address, the button "Demo" switches the made-up day on and off (`feed` § The made-up day). The page opens with it off. While it is on, the button is yellow, a marker "Demo" stands beside the title, before the stage's name, and the line that says how things stand says that every ticket shown is made up. The title stays on the screen in a replay, in the flat floor and on the guided walk, and the marker with it. "Live" stays lit and then means the demo as it runs.
+
+With text at twice its usual size the header is higher than a phone has room for. It scrolls then, held upright or sideways, so that each of its buttons can be reached. The marker can be scrolled out of sight there, while the yellow button and the tickets' names still say that this is the demo.
 
 ## The list of tickets
 
@@ -160,7 +164,7 @@ The invitation says "New here? Follow one request for Andrei's projects through 
 
 These lines are not the sentences of "How it works": they also say why, and they hold for a tool as well as for an app, because the run that shipped last can be either. Both are kept side by side in the code, since a change to what a step does concerns both.
 
-While the walk is on, the panel is the only thing to read and to press. The sentence for visitors, the tickets, a replay's controls and all other buttons make way, Back and Forward among them, since the walk goes along the line by itself, and only the title, the line that says how things stand and, on the made-up day, the word that all is made up stay. The panel stands where a step's does and has the ticket's identifier, project and title, the number of the stop, the place's name, the words above and its buttons. All of it is in sight without scrolling on a common phone. To that end a long title is cut to two lines for the eye, and a phone held sideways shows the title only at the first stop. Where there is still too little room, as with enlarged text, the panel scrolls, its buttons stay in sight, and each stop begins at the top.
+While the walk is on, the panel is the only thing to read and to press. The sentence for visitors, the tickets, a replay's controls and all other buttons make way, Back and Forward among them, since the walk goes along the line by itself, and only the title, the line that says how things stand and, in the demo, its marker stay. The words above are the same in the demo: they speak of Andrei's projects and approvals, because they say how the factory works. That the ticket is made up is said by the line, the marker and its DEMO number. The panel stands where a step's does and has the ticket's identifier, project and title, the number of the stop, the place's name, the words above and its buttons. All of it is in sight without scrolling on a common phone. To that end a long title is cut to two lines for the eye, and a phone held sideways shows the title only at the first stop. Where there is still too little room, as with enlarged text, the panel scrolls, its buttons stay in sight, and each stop begins at the top.
 
 At the end the panel says "That is the whole line. This ticket went live." and how long the run took. It does not say that the ticket is live, because a release can be taken back later.
 
@@ -176,6 +180,9 @@ One line always says how current the page is:
 |---|---|
 | Live, with open runs | "Live. Last word from the factory at" and the time |
 | Live, just after the last run ended | The same |
+| The demo, live | "Demo. Every ticket shown is made up." |
+| The demo, in a replay | "Replay of the demo. Every ticket shown is made up." |
+| The demo, on the guided walk | "Guided walk of a made-up ticket," and the ticket |
 | Replay | "Nothing is running. Replaying recent runs." |
 | The guided walk | "Guided walk. This is how", the ticket and "went through the factory." |
 | A replay the viewer chose while a run is open | "Replay. A run is in progress now", with a way to go to it |
@@ -185,7 +192,7 @@ One line always says how current the page is:
 | No file has ever been sent, or it has no runs | "No runs yet." |
 | 3D is not available | "This browser cannot draw the floor. Here it is flat, with the same information." |
 
-Times are in the viewer's own time zone. A time that is not today comes with its date.
+While the demo is on, the line says nothing else, and offers no way to go to live; the button "Live" does that. Times are in the viewer's own time zone. A time that is not today comes with its date.
 
 ## For everyone
 
@@ -229,6 +236,7 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 | The walk's words | Lines of their own | The sentences of "How it works" | Those say what happens but seldom why, and speak of an app where the ticket can be about a tool. |
 | When a screen reader hears of an approval in the walk | When the thumbs up appears | With the rest of the stop's words, when the stop begins | It would give away the answer that the picture still holds back. |
 | The rest of the page during the walk | Left out | Kept | The list and the choice between Live and Replay speak of something other than what the picture then shows, and a phone has no room for them beside the panel. |
+| Where the page says that the demo is made up | In the line that says how things stand, in place of its other words | In a line of its own below that | A phone has no room for one more line, and "Last word from the factory" would be false. |
 | How old the information is | Always shown | A warning after some time without news | A run can wait a day for an approval without news. A warning would mostly be wrong. |
 
 ## Relies on

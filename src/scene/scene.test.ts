@@ -223,6 +223,18 @@ describe('colors', () => {
     expect(projects.map((p) => colors.of(p))).toEqual(given);
     for (const c of given) for (const signal of [AMBER, RED]) expect(c !== signal && apart(hue(c), hue(signal)) > 10).toBe(true);
   });
+  // @spec SCENE-012
+  it('are not used up by the projects of the demo', () => {
+    const colors = new Colors();
+    const [real, demo] = [new Map<string, string>(), new Map<string, string>()];
+    colors.use(real);
+    const given = [1, 2, 3, 4].map((i) => colors.of(`real-${i}`));
+    colors.use(demo);
+    expect(new Set([1, 2, 3, 4, 5].map((i) => colors.of(`demo-${i}`))).size).toBe(5);
+    colors.use(real);
+    expect(new Set([...given, ...[5, 6, 7, 8].map((i) => colors.of(`real-${i}`))]).size).toBe(8);
+    expect(colors.of('real-1')).toBe(given[0]);
+  });
 });
 
 describe('the distance of the camera', () => {

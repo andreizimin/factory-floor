@@ -21,8 +21,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 header { position: fixed; inset: 0 0 auto; padding: 0.75rem var(--edge); display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; justify-content: space-between; background: #0a3237f0; }
 h1 { font-size: 1.75rem; line-height: 1.05; font-weight: 700; }
 .title { flex: 1 1 22rem; }
-[data-stage] { background: var(--sun); color: var(--deep); font-weight: 700; border-radius: 0.3rem; padding: 0 0.45rem; white-space: nowrap; flex: none; }
-.name { display: flex; align-items: center; gap: 0.6rem; }
+[data-stage], .demo { background: var(--sun); color: var(--deep); font-weight: 700; border-radius: 0.3rem; padding: 0 0.45rem; white-space: nowrap; flex: none; }
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.6rem; }
 .title p { color: var(--soft); max-width: 46rem; }
 .invitation { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin-top: 0.35rem; font-weight: 600; }
 .invitation span { flex: 1 1 14rem; max-width: max-content; }
@@ -43,6 +43,8 @@ footer { display: flex; flex-direction: column; position: fixed; inset: auto 0 0
 /* The line of how things stand is the lowest, and leaves the room beside it to Back and Forward, which never move. */
 footer > * { flex: none; }
 .standing { order: 1; padding-right: 13.5rem; }
+/* Where the line takes one row, a replay's controls would reach down to Back and Forward. */
+@media (min-height: 30rem) { .controls { margin-bottom: 0.4rem; } }
 .stepper { position: fixed; z-index: 4; right: var(--edge); bottom: 0.3rem; display: flex; gap: 0.5rem; background: var(--deep); }
 .stepper button { height: 44px; min-height: 0; min-width: 44px; line-height: 1; display: flex; align-items: center; justify-content: center; gap: 0.45rem; }
 .stepper .sign { font-size: 1.6rem; line-height: 1; margin-top: -0.2rem; }
@@ -292,6 +294,7 @@ span.arrow.back { left: auto; right: 2.2rem; transform: rotate(180deg); }
   .steps-first:not(.flat) .title { flex-basis: auto; }
 }
 @media (max-height: 29.99rem) {
+  header { max-height: 36%; overflow-y: auto; }
   /* Otherwise a replay's controls would reach down to Back and Forward. */
   footer { padding-block: 0.2rem; max-height: 64%; }
   .standing { min-height: 2.7rem; }

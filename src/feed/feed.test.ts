@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { at, describedWith, looked, reached, run } from '../testing/runs';
 import { Feed, type Answer, type FeedView } from './feed';
 import { accept, approvalsOf, KINDS, OUTCOMES, STATUSES, STEPS, type PublicFile, type Run } from './format';
-import { askMadeUpDay, fileAt, LENGTH, moments } from './made-up-day';
+import { askMadeUpDay, fileAt, moments } from './made-up-day';
 import { PLACES, staysOf } from '../playback/stays';
 import sample from './sample.json';
 import sampleReview from './sample-review.json';
@@ -290,19 +290,31 @@ describe('the made-up day', () => {
     expect(present.some((stays) => new Set(stays.map((s) => s.place)).size < stays.length)).toBe(true);
   });
 
-  // @spec FEED-034
-  it('starts again ten seconds after its last file', async () => {
-    expect(LENGTH).toBe(moments().at(-1)! + 10_000);
-    let now = Date.parse(at(0));
+  // @spec FEED-036
+  it('is invented', () => {
+    for (const r of files().flatMap((f) => f.runs)) expect([r.ticket.startsWith('DEMO-'), ['paper-boats', 'frog-race', 'night-sky', 'pancake-timer', 'word-garden'].includes(r.project)]).toEqual([true, true]);
+  });
+  // @spec FEED-001, FEED-034, FEED-037
+  it.each([0, 1, 2, 3, 4])('goes on without end when asked every five seconds, %i seconds after it began', async (phase) => {
+    const start = Date.parse(at(0));
+    let now = start;
     const ask = askMadeUpDay(() => now);
-    const get = async () => accept(JSON.parse((await ask(new AbortController().signal)).body))!;
-    now += LENGTH - 1;
-    const before = await get();
-    now += 1;
-    const after = await get();
-    expect(after.runs.length).toBe(files()[0]!.runs.length);
-    expect(Date.parse(after.sentAt)).toBeGreaterThan(Date.parse(before.sentAt));
-    // a crate of the new day is not mistaken for one of the old
-    expect(after.runs.map((r) => r.id).filter((id) => before.runs.some((r) => r.id === id))).toEqual([]);
+    const overAt = new Map<string, number | null>();
+    const tickets = new Map<string, string>();
+    for (now += phase * 1000; now < start + 25 * 60_000; now += 5000) {
+      const { runs } = accept(JSON.parse((await ask(new AbortController().signal)).body))!;
+      const open = runs.filter((r) => r.status !== 'ended').length;
+      expect(open).toBeGreaterThanOrEqual(3);
+      expect(open).toBeLessThanOrEqual(7);
+      for (const [id, over] of overAt) if (!runs.some((r) => r.id === id)) expect([id, over !== null && now - over >= 600_000]).toEqual([id, true]);
+      for (const r of runs) {
+        overAt.set(r.id, r.endedAt ? Date.parse(r.endedAt) : null);
+        // a number is never given twice, and a run never changes its number
+        expect(tickets.get(r.ticket) ?? r.id).toBe(r.id);
+        tickets.set(r.ticket, r.id);
+      }
+    }
+    expect(tickets.size).toBe(overAt.size);
+    expect(tickets.size).toBeGreaterThan(100);
   });
 });

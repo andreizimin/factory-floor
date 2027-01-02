@@ -206,11 +206,15 @@ function clock(time: string, now: number, zone?: string): string {
 
 export interface Standing { text: string; toLive: boolean }
 // @spec BOARD-030, BOARD-031, BOARD-032, BOARD-033, BOARD-036
-export function standing(feed: FeedView, floor: Floor, now: number, locale: { zone?: string } = {}): Standing {
-  const time = feed.sentAt && clock(feed.sentAt, now, locale.zone);
+export function standing(feed: FeedView, floor: Floor, now: number, o: { zone?: string; madeUp?: boolean } = {}): Standing {
+  const time = feed.sentAt && clock(feed.sentAt, now, o.zone);
   const stood = time ? ` This is how things stood at ${time}.` : '';
-  const toLive = floor.mode === 'replay' && floor.openRuns > 0;
+  const toLive = !o.madeUp && floor.mode === 'replay' && floor.openRuns > 0;
   const text = () => {
+    if (o.madeUp) {
+      if (floor.walk) return `Guided walk of a made-up ticket, ${floor.walk.run.ticket}.`;
+      return `${floor.mode === 'replay' ? 'Replay of the demo' : 'Demo'}. Every ticket shown is made up.`;
+    }
     if (feed.state === 'waiting') return 'Asking the factory';
     if (feed.state === 'unreachable') return `Cannot reach the factory.${stood}`;
     if (feed.state === 'not-understood') return `The factory sent something this page does not understand.${stood}`;
