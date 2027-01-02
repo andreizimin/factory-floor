@@ -11,7 +11,7 @@ import { changedAt, type Floor } from '../playback/playback';
 import { PLACES, type Place } from '../playback/stays';
 import { CrateModel } from './crate';
 import { buildLine } from './line';
-import { crateLook, distanceFor, paceOf, personAt, personLook, placeLook, positionOf, Shows, thumbHeight, thumbLook, type Colors, type CrateLook } from './look';
+import { along, crateLook, distanceFor, paceOf, personAt, personLook, placeLook, positionOf, Shows, thumbHeight, thumbLook, type Colors, type CrateLook } from './look';
 import { buildMachine, type Machine } from './machines';
 import { placeNames, type Name } from './names';
 import { EYE, PersonModel, THUMB, ThumbModel } from './people';
@@ -27,6 +27,8 @@ const CLICK = 6;
 const MARGIN = 10;
 /** Above a chosen step's machine, where another place's name would still seem to be the machine's, in pixels. */
 const ABOVE = 48;
+/** What the camera looks at to show the whole line; and, where that does not fit, the part where it begins. */
+const [LINE, BEGINNING] = [new T.Vector3(-1.5, 0.3, 0.6), new T.Vector3(-13, 0.3, -0.6)];
 /** How near and how far the camera itself goes. */
 const [NEAR, FAR] = [9, 92];
 
@@ -38,8 +40,10 @@ export interface Hooks {
   cannotDraw(): void;
   /** Pixels at the edges that the board covers. */
   covered(): { top: number; bottom: number; left: number; right: number };
-  /** Where the board's buttons lie over the picture, in pixels of the screen. */
-  buttons(): { top: number; bottom: number; left: number; right: number };
+  /** Where the board's buttons and its hint lie over the picture, in pixels of the screen. */
+  over(): { top: number; bottom: number; left: number; right: number }[];
+  /** The viewer has turned the camera or moved it closer or away. Said again with each frame until the camera goes back. */
+  cameraMoved(): void;
 }
 /** What the viewer has chosen: a run, a step or nothing. `choice` changes with each choice, also when it is the same again. */
 export interface Chosen { run: string | null; step: Place | null; choice: number }
@@ -181,6 +185,15 @@ export class Scene {
   // @spec SCENE-042
   paused(): void {
     this.last = null;
+  }
+
+  /** Out of sight while the flat floor is shown in its place. Its room stays, so that nothing has to be made anew. */
+  // @spec SCENE-042
+  rest(on: boolean): void {
+    if (this.lost) return;
+    this.root.style.visibility = on ? 'hidden' : '';
+    this.names.hidden = on;
+    this.paused();
   }
 
   draw(floor: Floor, chosen: Chosen, now: number): void {
@@ -325,8 +338,9 @@ export class Scene {
     return looks;
   }
 
-  // @spec SCENE-030, SCENE-032, SCENE-033, SCENE-034, SCENE-036, SCENE-037, SCENE-038
+  // @spec SCENE-030, SCENE-032, SCENE-033, SCENE-034, SCENE-036, SCENE-037, SCENE-038, SCENE-058
   private moveCamera(floor: Floor, chosen: Shown, soft: number, seconds: number): void {
+    if (this.turned || this.ownDistance) this.hooks.cameraMoved();
     if (chosen.choice !== this.chosen.choice) this.turned = this.ownDistance = false;
     this.chosen = chosen;
     const { width, height } = this.size;
@@ -360,7 +374,7 @@ export class Scene {
     } else if (chosen.run || !(this.turned || this.ownDistance)) {
       const half = Math.tan((this.camera.fov * Math.PI) / 360);
       const latest = tall ? this.latest(floor) : undefined;
-      const to = latest ? new T.Vector3(latest.x, 0.3, latest.z) : new T.Vector3(-1.5, 0.3, 0.6);
+      const to = latest ? new T.Vector3(latest.x, 0.3, latest.z) : tall ? BEGINNING : LINE;
       const far = tall ? 40 : Math.min(FAR, (height / half) * Math.max(22.5 / free.width, 9.5 / free.height));
       close(target, to, step);
       close(this.camera.position, FROM.clone().multiplyScalar(far).add(to), step);
@@ -459,10 +473,10 @@ export class Scene {
     // @spec SCENE-024
     const thumbs = [...this.thumbs.values()].filter((t) => t.thumb);
     const [hands, eyes] = [thumbs.map((t) => this.roomOf(t)), thumbs.map((t) => this.roomOf(t, EYE))];
-    // Nor does any name but the chosen step's stand under a button.
+    // Nor does any name but the chosen step's stand under a button or the hint.
     // @spec SCENE-022
-    const buttons = this.hooks.buttons();
-    const free = names.filter((n) => [...(n.id === step ? [] : [buttons]), ...(this.crates.has(n.id) ? eyes : hands)].every((t) => n.x >= t.right || n.x + n.width <= t.left || n.y + top >= t.bottom || n.y + top + n.height <= t.top));
+    const over = this.hooks.over();
+    const free = names.filter((n) => [...(n.id === step ? [] : over), ...(this.crates.has(n.id) ? eyes : hands)].every((t) => n.x >= t.right || n.x + n.width <= t.left || n.y + top >= t.bottom || n.y + top + n.height <= t.top));
     const placed = placeNames(free, { width: this.size.width, height: this.size.height - top - bottom });
     const at = new Map(names.map((n) => [n.id, n]));
     for (const [id, { element }] of this.labels) {
@@ -524,6 +538,7 @@ export class Scene {
       thumbs: Object.fromEntries(thumbs),
       places: Object.fromEntries([...this.machines.keys()].map((p) => [p, screen(new T.Vector3().copy(positionOf(p)))])),
       crates: Object.fromEntries([...this.crates].map(([id, c]) => [id, { ...screen(c.group.position), texts: c.texts }])),
+      start: { belt: screen(new T.Vector3().copy(along(0))), machine: this.boxOf('intake') },
       camera: round(this.camera.position), target: round(this.orbit.target), frames: this.frames,
     };
   }

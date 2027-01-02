@@ -38,3 +38,8 @@ Every change to the page, whether feature, bug or minor fix, starts as a change 
 | [CO-016](CO-016-steps-list-leftovers.md) | The Steps list shows that it goes on, stays in reach and is heard | Minor fix | Done | +3 | +3 |
 | [CO-012](CO-012-browser-tests-under-the-limit.md) | The browser tests stay under the 7-minute limit | Minor fix | Done | none | none |
 | [CO-023](CO-023-line-from-the-factorys-description.md) | The floor draws the line from the factory's own description | Feature | Proposed | +9 ~29 | |
+| [CO-019](CO-019-flat-view.md) | The floor can be seen flat, as boxes with arrows | Feature | Done | +16 ~8 | +16 ~8 |
+| [CO-017](CO-017-panels-without-3d.md) | Without 3D, a ticket and "How it works" open within the screen | Bug | Done | +1 | +1 |
+| [CO-018](CO-018-phone-first-view.md) | On a phone, the first view shows where the line starts and how to move it | Feature | Done | +2 ~2 | +2 ~2 |
+| [CO-020](CO-020-headline-numbers.md) | A chosen ticket shows its headline numbers | Feature | Done | +5 ~2 | +5 ~2 |
+| [CO-021](CO-021-back-and-forward.md) | Back and Forward go from step to step | Feature | Done | +4 ~1 | +4 ~1 |

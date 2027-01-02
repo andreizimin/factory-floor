@@ -73,6 +73,18 @@ describe('what the feed accepts', () => {
     for (const review of bad) expect(read({ review })).toBeNull();
   });
 
+  // @spec FEED-011, FEED-018
+  it('takes tokens that are a whole number, and none in place of anything else', () => {
+    const read = (over: object) => {
+      const taken = accept({ ...file(), runs: [{ ...run(), ...over }] });
+      expect(taken).not.toBeNull();
+      return taken!.runs[0]!.tokens ?? null;
+    };
+    for (const tokens of [0, 1, 21_300_000]) expect(read({ tokens })).toBe(tokens);
+    expect(read({})).toBeNull();
+    for (const tokens of [null, undefined, -1, 1.5, '640000', '', true, [], {}, [3]]) expect(read({ tokens })).toBeNull();
+  });
+
   // @spec FEED-014
   it('ignores parts it does not know', () => {
     const more = { ...file(), extra: 1, runs: [{ ...run(), extra: { a: 1 } }] };
@@ -272,6 +284,8 @@ describe('the made-up day', () => {
     expect(new Set(all.flatMap((r) => r.waits.filter((w) => w.kind === 'approval').map((w) => w.reviewed)))).toEqual(new Set([true, false, undefined]));
     const reviews = all.flatMap((r) => r.review ?? []);
     for (const done of ['none', 'some', 'all']) expect(reviews.some((r) => (r.done === 0 ? 'none' : r.done < r.of ? 'some' : 'all') === done)).toBe(true);
+    const counted = (r: Run) => typeof r.tokens === 'number';
+    expect([all.some(counted), all.some((r) => r.status === 'ended' && !counted(r)), all.some((r) => r.status !== 'ended' && counted(r))]).toEqual([true, true, false]);
     for (const f of files()) expect(approvalsOf(f)).toEqual(['change-order', 'preview']);
     expect(present.some((stays) => new Set(stays.map((s) => s.place)).size < stays.length)).toBe(true);
   });

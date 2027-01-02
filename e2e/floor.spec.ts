@@ -250,6 +250,82 @@ test('the camera starts with the whole line, or on a tall screen with the crate 
   else expect(inside(v.crates['b']!)).toBe(true);
 });
 
+const hint = (page: Page) => page.getByText('Drag to look around');
+const upright = [[360, 550], [390, 664], [768, 1024]] as const;
+/** The names shown on the picture, with where they are. */
+const shownNames = (page: Page): Promise<Record<string, Box>> => page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('[data-name]')].filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => [e.dataset['name'], e.getBoundingClientRect().toJSON() as DOMRect])));
+const apartFrom = (a: Box, b: Box) => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
+
+// Pins board § The page and scene § The camera against each other.
+// @spec SCENE-030, SCENE-022, BOARD-086
+test('without a crate a tall screen opens where the line begins, and says how to move it', async ({ page, factory }) => {
+  await jump(page);
+  for (const [width, height] of upright) {
+    await page.setViewportSize({ width, height });
+    factory.send([]);
+    await page.goto('/');
+    await expect(hint(page)).toBeVisible();
+    await expect(page.getByText('No runs yet.')).toBeVisible();
+    await settled(page);
+    const free = await freePart(page);
+    const { start } = await view(page);
+    expectInside(`the belt's beginning at ${width}`, { left: start.belt.x, right: start.belt.x, top: start.belt.y, bottom: start.belt.y }, free);
+    const names = await shownNames(page);
+    expect(Object.keys(names)).toEqual(expect.arrayContaining(['intake', ...(width >= 375 ? ['check-and-record'] : [])]));
+    const [told, steps] = await Promise.all([hint(page), stepsButton(page)].map((e) => e.evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect)));
+    expect([width, apartFrom(start.machine, steps!)]).toEqual([width, true]);
+    expectInside('the hint', told!, free);
+    expect([width, ...Object.entries({ ...names, steps: steps! }).filter(([, b]) => !apartFrom(told!, b)).map(([name]) => name)]).toEqual([width]);
+  }
+  // the first crate to come takes the camera along
+  factory.send([reached('preview', { id: 'first' })]);
+  await expect.poll(async () => 'first' in (await view(page)).crates, { timeout: 30_000 }).toBe(true);
+  await settled(page);
+  const { x, y } = (await view(page)).crates['first']!;
+  expectInside('the first crate', { left: x, right: x, top: y, bottom: y }, await freePart(page));
+  await expect(hint(page)).toBeVisible();
+});
+
+// @spec BOARD-086, SCENE-058
+test('a drag takes the hint away for good; a tap, a choice and a wide screen do not bring it back', async ({ page, isMobile }) => {
+  await jump(page);
+  if (!isMobile) {
+    await open(page);
+    await expect(hint(page)).toBeHidden();
+  }
+  await page.setViewportSize({ width: 390, height: 664 });
+  await open(page);
+  await expect(hint(page)).toBeVisible();
+  await settled(page);
+  // a tap on the hint is a tap on the picture beneath it
+  const told = (await hint(page).boundingBox())!;
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.tagName, [told.x + told.width / 2, told.y + told.height / 2])).toBe('CANVAS');
+  const { x, y } = (await view(page)).crates['b']!;
+  await page.mouse.click(x, y);
+  await expect(page.locator('aside:visible')).toBeVisible();
+  await expect(hint(page)).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(hint(page)).toBeVisible();
+  await pick(page, 'gate');
+  await expect(hint(page)).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(hint(page)).toBeVisible();
+  await page.mouse.move(told.x + 20, told.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(told.x + 120, told.y + 5, { steps: 5 });
+  await page.mouse.up();
+  await expect(hint(page)).toBeHidden();
+  await pick(page, 'gate');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Busy day' }).click();
+  await settled(page);
+  await expect(hint(page)).toBeHidden();
+  await page.reload();
+  await expect(hint(page)).toBeVisible();
+  await page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+  await expect(hint(page)).toBeHidden();
+});
+
 // Pins board § Choosing a run and scene § The camera against each other.
 // @spec SCENE-032, SCENE-033, SCENE-034, SCENE-035, BOARD-020
 test('a click chooses, a drag does not, and the camera follows and returns', async ({ page }) => {
@@ -395,7 +471,8 @@ test('a tap on a machine chooses its step, one on a crate its ticket, and a seco
   await open(page);
   await settled(page);
   const gate = await onMachine(page, 'gate');
-  await page.touchscreen.tap(gate.x, gate.y);
+  // A phone gives a tap close to a button to that button, and the row of buttons is right above this machine.
+  await page.touchscreen.tap(gate.x, gate.y + 16);
   await expect(stepPanel(page)).toContainText(HOW.gate);
   await page.keyboard.press('Escape');
   await expect(stepPanel(page)).toBeHidden();
@@ -862,22 +939,119 @@ test('a hidden page neither draws nor asks', async ({ page, factory }) => {
   await expect.poll(async () => (await view(page)).frames).toBeGreaterThan(frames);
 });
 
-const cannotDraw = 'This browser cannot draw the floor. The list has the same information.';
+const cannotDraw = 'This browser cannot draw the floor. Here it is flat, with the same information.';
+/** The flat floor stands where the picture would, above the tickets, and the button that would bring the picture back is not there. */
+const expectFlat = async (page: Page) => {
+  const flat = page.getByRole('region', { name: 'The line, laid flat' });
+  await expect(flat).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Flat view' })).toHaveCount(0);
+  const [boxes, list] = [(await flat.boundingBox())!, (await entry(page, 'a').boundingBox())!];
+  expect(boxes.y + boxes.height).toBeLessThanOrEqual(list.y);
+};
 // @spec SCENE-043, BOARD-034
-test('without 3D the list stands in', async ({ page }) => {
+test('without 3D the flat floor stands in, with the list below it', async ({ page }) => {
   await no3d(page);
   await page.goto('/');
   await expect(page.getByText(cannotDraw)).toBeVisible();
+  await expectFlat(page);
   await entry(page, 'a').click();
   await expect(page.locator('aside:visible')).toHaveCount(1);
 });
+// @spec BOARD-085
+test('without 3D a ticket and "How it works" open within the screen', async ({ page }) => {
+  await no3d(page);
+  await page.goto('/');
+  await expect(page.getByText(cannotDraw)).toBeVisible();
+  await page.getByRole('button', { name: 'Busy day' }).click();
+  const lies = (name: string) => page.evaluate((label) => {
+    const panel = document.querySelector<HTMLElement>(`.sheet[aria-label="${label}"]`)!;
+    const close = panel.querySelector<HTMLElement>('.close')!;
+    const [header, button, p, c] = ['header', '.steps-button'].map((s) => document.querySelector(s)!).concat(panel, close).map((e) => e.getBoundingClientRect());
+    const whole = (r: DOMRect) => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+    return {
+      whole: whole(p!) && whole(c!),
+      closable: close.contains(document.elementFromPoint(c!.left + c!.width / 2, c!.top + c!.height / 2)),
+      offHeader: p!.top >= header!.bottom,
+      offButton: p!.top >= button!.bottom || p!.left >= button!.right,
+      roomy: p!.height + 1 >= Math.min(0.3 * innerHeight, panel.scrollHeight),
+    };
+  }, name);
+  const panels = [
+    ['The chosen ticket', () => page.locator('button[data-run]').first(), 'Close the ticket'],
+    ['How it works', () => page.getByRole('button', { name: 'How it works' }), 'Close the explanation'],
+  ] as const;
+  for (const text of ['usual', 'twice as large']) {
+    if (text !== 'usual') await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+    for (const [width, height] of [[360, 550], [390, 664], [390, 844], [640, 340], [740, 340], [768, 1024], [1280, 600], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      for (const [name, opener, close] of panels) {
+        const where = `${name}, ${width} × ${height}, ${text}`;
+        // very large text makes the header cover what a phone held sideways could tap; the keyboard gets there
+        if (text === 'usual') await opener().click();
+        else await opener().press('Enter');
+        await expect.poll(async () => {
+          const l = await lies(name);
+          return text === 'usual' ? l : { ...l, offHeader: true, offButton: true };
+        }, where).toEqual({ whole: true, closable: true, offHeader: true, offButton: true, roomy: true });
+        const panel = page.locator(`.sheet[aria-label="${name}"]`);
+        await panel.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+        await expect(panel.locator(':scope > :last-child'), where).toBeInViewport();
+        await panel.evaluate((e) => e.scrollTo(0, 0));
+        if (width === 390) await page.keyboard.press('Escape');
+        else await page.getByRole('button', { name: close }).click();
+        await expect(panel, where).toBeHidden();
+      }
+    }
+  }
+});
+// @spec BOARD-089, BOARD-092
+test('the headline numbers of a ticket can be read at every size', async ({ page, factory }) => {
+  await jump(page);
+  // the longest forms: days, two digits, every number there is
+  const waits = Array.from({ length: 12 }, (_, i) => looked('change-order', 11 + i / 4, 11 + i / 4 + 220, true));
+  factory.send([shipped('a', 80, { startedAt: at(-40_000), tokens: 1_234_500_000, waits })]);
+  await open(page);
+  for (const text of ['usual', 'twice as large']) {
+    if (text !== 'usual') await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+    for (const [width, height] of [[360, 640], [640, 340], [1280, 800]] as const) {
+      const where = `${width} × ${height}, ${text}`;
+      await page.setViewportSize({ width, height });
+      await entry(page, 'a').press('Enter');
+      const numbers = page.locator('.numbers');
+      await expect(numbers, where).toBeVisible();
+      const { said, cut, over } = await numbers.evaluate((e) => {
+        const all = [...e.querySelectorAll('p')];
+        const panel = e.closest('aside')!.getBoundingClientRect();
+        const range = document.createRange();
+        const texts = all.flatMap((p) => [...p.querySelectorAll('strong, span')].map((t) => (range.selectNodeContents(t), range.getBoundingClientRect())));
+        const meet = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 3 && b.top < a.bottom - 3;
+        return {
+          said: all.map((p) => p.textContent),
+          cut: texts.some((t) => t.left < panel.left || t.right > panel.right) || all.some((p) => p.scrollWidth > p.clientWidth),
+          over: texts.some((a, i) => texts.slice(i + 1).some((b) => meet(a, b))),
+        };
+      });
+      expect({ said, cut, over }, where).toEqual({ said: ['27 d 20 h Took', '1 Iteration', '12 Times a person stepped in', '1 d 20 h For approvals', '1234.5M Tokens'], cut: false, over: false });
+      await page.keyboard.press('Escape');
+      await expect(numbers, where).toBeHidden();
+    }
+  }
+  await entry(page, 'a').press('Enter');
+  await expect(page.locator('.numbers')).toMatchAriaSnapshot(`
+    - paragraph:
+      - strong: 27 d 20 h
+      - text: Took
+  `);
+});
 // @spec SCENE-043, BOARD-034
-test('when 3D is lost the list stands in', { tag: '@painted-on-phone' }, async ({ page }) => {
+test('when 3D is lost the flat floor stands in', { tag: '@painted-on-phone' }, async ({ page }) => {
   await open(page);
   await page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
   await expect(page.getByText(cannotDraw)).toBeVisible();
+  await expectFlat(page);
   await entry(page, 'a').click();
   await expect(page.locator('aside:visible')).toHaveCount(1);
+  await expect(page.locator('aside:visible')).toBeInViewport({ ratio: 1 });
 });
 
 // The browser says that 3D is lost only after a frame may have been drawn without it.
@@ -1008,6 +1182,118 @@ test('the list of steps shows that it goes on', async ({ page, isMobile }) => {
   await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES[beneath as Place]);
 });
 
+const way = (page: Page, name: 'Back' | 'Forward') => page.getByRole('button', { name: `${name} one step` });
+/** Where the buttons Back and Forward lie, whether each is whole in sight and on top all over, and which words or controls lie under them. */
+const ways = (page: Page) => page.evaluate(() => {
+  const buttons = [...document.querySelectorAll<HTMLElement>('.stepper button')];
+  const rects = buttons.map((b) => b.getBoundingClientRect());
+  const range = document.createRange();
+  const under = new Set<string>();
+  const words = document.createTreeWalker(document.querySelector('#page')!, NodeFilter.SHOW_TEXT);
+  const add = (r: DOMRect, e: Element, what: string) => {
+    // what its own container has scrolled away is not there
+    let [top, bottom] = [r.top, r.bottom];
+    for (let p: Element | null = e; p && p.id !== 'page'; p = p.parentElement) if (getComputedStyle(p).overflowY !== 'visible') {
+      const c = p.getBoundingClientRect();
+      [top, bottom] = [Math.max(top, c.top), Math.min(bottom, c.bottom)];
+    }
+    if (r.width > 0 && bottom - top > 1 && rects.some((b) => r.left < b.right - 1 && r.right > b.left + 1 && top < b.bottom - 1 && bottom > b.top + 1)) under.add(what);
+  };
+  while (words.nextNode()) {
+    const e = words.currentNode.parentElement!;
+    if (!words.currentNode.textContent!.trim() || e.closest('.stepper, [hidden], .spoken') || getComputedStyle(e).visibility !== 'visible') continue;
+    range.selectNodeContents(words.currentNode);
+    for (const r of range.getClientRects()) add(r, e, words.currentNode.textContent!);
+  }
+  for (const e of document.querySelectorAll('#page :is(button, input, a)')) if (!e.closest('.stepper, [hidden]')) add(e.getBoundingClientRect(), e, e.getAttribute('aria-label') ?? e.textContent!);
+  return {
+    at: rects.map((r) => [r.left, r.top, r.width, r.height].map(Math.round)),
+    whole: rects.every((r) => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight),
+    onTop: buttons.every((b, i) => [0.1, 0.5, 0.9].every((x) => [0.15, 0.5, 0.85].every((y) => b.contains(document.elementFromPoint(rects[i]!.left + rects[i]!.width * x, rects[i]!.top + rects[i]!.height * y))))),
+    under: [...under],
+  };
+});
+// @spec BOARD-096
+test('Back and Forward stay at one spot, whole and clear of everything', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the sizes are the same on both');
+  test.setTimeout(240_000);
+  await jump(page);
+  await open(page);
+  await page.getByRole('button', { name: 'Busy day' }).click();
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  /** Each with the way back from it. */
+  const states: [string, () => Promise<unknown>, () => Promise<unknown>][] = [
+    ['nothing', async () => {}, async () => {}],
+    ['a step', () => pick(page, 'build'), () => page.keyboard.press('Escape')],
+    ['the last step', () => pick(page, 'check-and-record'), () => page.keyboard.press('Escape')],
+    ['a ticket', () => page.locator('button[data-run]').first().press('Enter'), () => page.keyboard.press('Escape')],
+    ['the list of steps', () => stepsButton(page).press('Enter'), () => stepsButton(page).press('Enter')],
+    ['How it works', () => button('How it works').press('Enter'), () => page.keyboard.press('Escape')],
+  ];
+  /** The longest line of BOARD-030. A footer that holds more than it can show is scrolled to its end. */
+  const long = () => page.locator('.standing span').evaluate((e) => void (e.textContent = 'The factory sent something this page does not understand. This is how things stood at 28 December, 10:45 PM.'));
+  const toEnd = () => page.locator('footer').evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  for (const text of ['usual', 'twice as large']) {
+    if (text !== 'usual') await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+    for (const [width, height] of [[360, 550], [390, 664], [390, 844], [640, 340], [740, 360], [932, 430], [768, 1024], [1280, 600], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      let first: number[][] | null = null;
+      for (const mode of ['Live', 'Replay']) {
+        await button(mode).press('Enter');
+        for (const [state, there, back] of states) {
+          await there();
+          const where = `${text}, ${width} × ${height}, ${mode}, ${state}`;
+          const good = async () => {
+            const now = await ways(page);
+            first ??= now.at;
+            expect(now, where).toMatchObject({ whole: true, onTop: true, ...(text === 'usual' ? { at: first, under: [] } : {}) });
+            if (text === 'usual') expect(now.at.every(([, , w, h]) => w! >= 44 && h! >= 44), where).toBe(true);
+          };
+          await expect(good).toPass({ timeout: 10_000 });
+          await expect(async () => {
+            await long();
+            await toEnd();
+            await good();
+          }, 'the longest line').toPass({ timeout: 10_000 });
+          await back();
+        }
+      }
+    }
+  }
+});
+// Pins scene § The camera: a chosen step is shown by the camera (SCENE-037).
+// @spec BOARD-094, BOARD-095
+test('Forward and Back take the camera along the line', async ({ page, isMobile }) => {
+  await jump(page);
+  await open(page);
+  for (const place of PLACES) {
+    if (isMobile) await way(page, 'Forward').tap();
+    else if (place === 'gate') await page.keyboard.press('ArrowRight');
+    else await way(page, 'Forward').click();
+    await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES[place]);
+    await settled(page);
+    await expectShown(page, place);
+  }
+  await expect(way(page, 'Forward')).toBeDisabled();
+  await way(page, 'Back').press('Enter');
+  await expect(stepPanel(page).getByRole('heading')).toHaveText(PLACE_NAMES[PLACES.at(-2)!]);
+  await expect(way(page, 'Back')).toBeFocused();
+});
+// @spec BOARD-095
+test('the arrow keys move the slider of a replay while it has the focus', async ({ page, factory }) => {
+  await jump(page);
+  factory.send(several);
+  await open(page);
+  // with less motion it does not play by itself
+  await page.getByRole('button', { name: 'Replay', exact: true }).press('Enter');
+  const slider = page.getByRole('slider');
+  await slider.focus();
+  const before = Number(await slider.inputValue());
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(before);
+  await expect(stepPanel(page)).toBeHidden();
+});
+
 // @spec BOARD-083
 test('the button for the steps stays in reach with text at twice its size', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the sizes are the same on both');
@@ -1047,6 +1333,24 @@ test('the button for the steps stays in reach with text at twice its size', asyn
         await last.scrollIntoViewIfNeeded();
         await expect(last).toBeInViewport();
       }
+    }
+  }
+});
+
+// Setting the room between header and footer while the browser still tells their sizes is an error in Safari, which fails any test here.
+// @spec BOARD-083
+test('the page follows the size of its text and of the screen without an error', async ({ page }) => {
+  await open(page);
+  const room = () => page.evaluate(() => {
+    const set = (name: string) => document.documentElement.style.getPropertyValue(name);
+    return set('--top') === `${document.querySelector<HTMLElement>('header')!.offsetHeight}px` && set('--bottom') !== '';
+  });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  for (const round of [1, 2]) {
+    for (const [width, height] of [[360, 550], [390, 664], [390, 844], [640, 340], [740, 340], [768, 1024], [1280, 600], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(room, `${width} × ${height}, round ${round}`).toBe(true);
+      await page.waitForTimeout(100);
     }
   }
 });

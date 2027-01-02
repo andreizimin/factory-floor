@@ -38,8 +38,15 @@ h1 { font-size: 1.75rem; line-height: 1.05; font-weight: 700; }
 .no-replay { color: var(--soft); font-size: 0.95rem; line-height: 1.25; text-align: center; padding-top: 0.15rem; }
 .choice [aria-pressed='true'] { background: var(--ink); color: var(--deep); }
 
-footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5rem var(--edge) 0.7rem; max-height: 60%; overflow-y: auto; }
+footer { display: flex; flex-direction: column; position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5rem var(--edge) 0.7rem; max-height: 60%; overflow-y: auto; }
 .standing { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.9rem; min-height: 2rem; color: var(--soft); }
+/* The line of how things stand is the lowest, and leaves the room beside it to Back and Forward, which never move. */
+footer > * { flex: none; }
+.standing { order: 1; padding-right: 13.5rem; }
+.stepper { position: fixed; z-index: 4; right: var(--edge); bottom: 0.3rem; display: flex; gap: 0.5rem; background: var(--deep); }
+.stepper button { height: 44px; min-height: 0; min-width: 44px; line-height: 1; display: flex; align-items: center; justify-content: center; gap: 0.45rem; }
+.stepper .sign { font-size: 1.6rem; line-height: 1; margin-top: -0.2rem; }
+.stepper [aria-disabled='true'] { color: #8fb3b1; background: var(--card); cursor: default; }
 .link { text-decoration: underline; color: var(--sun); padding: 0 0.3rem; }
 .made-up { color: var(--sun); font-weight: 600; }
 .no-picture { font-size: 1.15rem; padding: 0.3rem 0 0.6rem; }
@@ -69,7 +76,15 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
 .sheet li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: 0.2rem 0; border-top: 1px solid #0a323722; }
 .sheet li span:last-child { text-align: right; }
 .sheet .now { font-weight: 700; }
+.sheet .at { color: var(--deep); font-weight: 700; margin-top: 0.4rem; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr)); gap: 0.5rem 0.9rem; margin-top: 0.6rem; }
+.sheet .numbers p { font-size: 0.85rem; line-height: 1.2; }
+.numbers strong { display: block; font-size: 1.3rem; line-height: 1.15; color: var(--deep); }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* How the picture is moved, where only a part of the line fits. It takes no tap. */
+.hint { display: none; position: fixed; z-index: 1; left: 50%; bottom: calc(var(--bottom, 10rem) + 0.25rem); transform: translateX(-50%); width: max-content; max-width: calc(100% - 2 * var(--edge)); padding: 0 0.8rem; border-radius: 1rem; background: var(--deep); color: var(--ink); font-size: 0.95rem; font-weight: 600; line-height: 1.5; text-align: center; pointer-events: none; }
+@media (max-aspect-ratio: 1) { .hint:not([hidden]) { display: block; } }
 
 /* The list of steps: under its button, on a wide screen down to the footer, on a small one over whatever is there. */
 .corner { position: fixed; z-index: 2; left: var(--edge); top: calc(var(--top, 6rem) + 0.75rem); display: flex; gap: 0.5rem; }
@@ -101,11 +116,85 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
 .walk .keys { position: sticky; bottom: 0; display: flex; gap: 0.5rem; margin: 0 -1.1rem; padding: 0.6rem 1.1rem 0.8rem; background: var(--ink); }
 .walk .keys button { flex: 1 1 auto; color: var(--ink); }
 
-/* Without the picture the board has the whole page. */
-.no-3d footer { position: static; max-height: none; min-height: 100%; padding-top: calc(var(--top, 6rem) + 4rem); }
-.no-3d .list { flex-wrap: wrap; }
-.no-3d .steps { max-height: calc(100% - var(--top, 6rem) - 4.75rem); }
-.no-3d.steps-open:not(.small) footer { padding-left: calc(15rem + 2 * var(--edge)); }
+/* While the flat floor is shown the page scrolls, under the header and the row of buttons. */
+.flat { position: fixed; inset: 0; z-index: 1; overflow-y: auto; background: var(--deep); scroll-padding: calc(var(--top, 6rem) + 4.25rem) 0 1rem; }
+.walking .standing { min-height: 2rem; padding-right: 0; }
+.flat .standing { order: 0; min-height: 2rem; padding-right: 0; }
+.flat .stepper { border-radius: 0.6rem; padding: 5px; right: calc(var(--edge) + 5px); bottom: 16px; }
+.flat footer { display: block; position: static; max-height: none; min-height: 100%; overflow: visible; padding-top: calc(var(--top, 6rem) + 4.25rem); }
+.flat.walking footer { padding-top: calc(var(--top, 6rem) + 0.5rem); }
+.flat :is(header, .corner) { z-index: 2; }
+.flat header { background: var(--deep); }
+.flat .corner { left: 0; right: 0; top: var(--top, 6rem); padding: 0.75rem var(--edge) 0.5rem; background: var(--deep); }
+/* A panel lies over the lower part of the screen here: there is room to scroll everything clear of it. */
+.flat.beside.small footer { padding-bottom: 50vh; }
+.flat .list { flex-wrap: wrap; }
+.flat .steps { max-height: calc(100% - var(--top, 6rem) - 4.75rem); }
+/* On a phone held upright it ends above Back and Forward, unless large text leaves too little for that. */
+@media (max-aspect-ratio: 1) and (max-width: 43.99rem) {
+  :is(.small, .flat) .steps { --room: calc(100% - var(--top, 6rem) - 4.75rem); max-height: max(var(--room) - 52px, min(var(--room), 7rem)); }
+}
+.flat.steps-open:not(.small) footer { padding-left: calc(15rem + 2 * var(--edge)); }
+.flat.beside:not(.small) footer { padding-right: calc(21rem + 2 * var(--edge)); }
+
+.flat-floor { container-type: inline-size; padding: 0.6rem 0; }
+.boxes { list-style: none; margin: 0; padding: 0; }
+.boxes > li { position: relative; }
+.boxes > li:not(.arrow, .last) { padding-bottom: 1.9rem; }
+.box { position: relative; height: 100%; border-radius: 0.6rem; background: var(--card); border: 2px solid transparent; padding: 0.5rem 0.6rem 0.6rem; overflow-wrap: anywhere; }
+.box::after { content: ''; display: block; clear: both; }
+.box svg { float: left; width: 4rem; aspect-ratio: 4 / 3; margin-right: 0.6rem; border-radius: 0.35rem; }
+.box.barrier { border: 3px dashed var(--soft); border-radius: 1.4rem; }
+.box.chosen { border: 3px solid var(--ink); }
+.box h3 { font-size: 1.1rem; line-height: 1.2; }
+.step-name { display: inline-flex; align-items: center; gap: 0.45rem; max-width: 100%; padding: 0 0.3rem; margin-left: -0.3rem; font-weight: 700; text-align: left; overflow-wrap: normal; }
+.step-name:hover { text-decoration: underline; }
+.number { flex: none; min-width: 1.5em; padding: 0 0.3em; border-radius: 1em; background: var(--deep); color: var(--soft); text-align: center; font-size: 0.9rem; }
+.box p { font-size: 0.95rem; line-height: 1.25; color: var(--soft); }
+.box .decides { color: #b8ccff; font-weight: 600; }
+.stood:not(:empty) { padding-top: 0.2rem; }
+.stood p { color: var(--ink); font-weight: 700; }
+.box .thumb { color: var(--ink); font-weight: 700; }
+.box .thumb::before { content: '👍 '; }
+.tickets { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.tickets:not(:empty) { padding-top: 0.45rem; clear: both; }
+.ticket { padding: 0.25rem 0.6rem; background: var(--ink); color: var(--deep); text-align: left; line-height: 1.2; }
+.ticket i { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.35rem; border-radius: 0.2rem; vertical-align: -0.05rem; box-shadow: 0 0 0 1px #0a323766; }
+.ticket.needs { background: var(--sun); }
+.ticket.failed { background: #c42410; color: #fff; }
+.ticket[aria-pressed='true'] { outline: 3px solid var(--coral); outline-offset: 2px; }
+.ticket[aria-pressed='true']:focus-visible { outline-color: var(--sun); }
+/* An arrow is a shaft and a head; the one a chosen ticket went over is bright and thicker. */
+.arrow { --line: #6f9c9a; --thick: 3px; pointer-events: none; }
+.arrow.went { --line: var(--sun); --thick: 6px; }
+span.arrow { position: absolute; left: 2.2rem; bottom: 0.3rem; width: 1.1rem; height: 1.3rem; background: linear-gradient(var(--line) 0 0) center top / var(--thick) calc(100% - 0.5rem) no-repeat; }
+span.arrow::after { content: ''; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); border: solid transparent; border-width: 0.6rem 0.5rem 0; border-top-color: var(--line); }
+span.arrow.back { left: auto; right: 2.2rem; transform: rotate(180deg); }
+.turn, .down { display: none; }
+@container (min-width: 40rem) {
+  .boxes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 1.7rem; }
+  .boxes > li:not(.arrow, .last) { padding-bottom: 0; }
+  .box svg { float: none; display: block; width: min(100%, 6.5rem); margin: 0; }
+  .box h3 { margin-top: 0.2rem; }
+  .step-name { align-items: baseline; padding-block: 0.5rem; }
+  span.arrow { left: calc(100% + 0.2rem); top: calc(50% - 0.55rem); bottom: auto; width: 1.3rem; height: 1.1rem; background: linear-gradient(var(--line) 0 0) left center / calc(100% - 0.5rem) var(--thick) no-repeat; }
+  span.arrow::after { left: auto; right: 0; bottom: 50%; transform: translateY(50%); border-width: 0.5rem 0 0.5rem 0.6rem; border-color: transparent; border-left-color: var(--line); }
+  li:has(> .back) > .on { top: calc(50% - 1.4rem); }
+  span.arrow.back { left: calc(100% + 0.2rem); right: auto; top: calc(50% + 0.3rem); }
+  li:has(+ .arrow) > span.arrow { display: none; }
+  .boxes > .arrow { display: block; grid-column: 1 / -1; position: relative; height: 1.9rem; }
+  /* From under the last box of a row: back to the first of the next, or straight down. */
+  .turn, .down { --out: calc(10% - 0.7rem); }
+  .turn::before { content: ''; position: absolute; inset: 0 var(--out) 0.5rem var(--out); background: linear-gradient(var(--line) 0 0) right top / var(--thick) 0.65rem no-repeat, linear-gradient(var(--line) 0 0) left 0.55rem / 100% var(--thick) no-repeat, linear-gradient(var(--line) 0 0) left bottom / var(--thick) calc(100% - 0.55rem) no-repeat; }
+  .turn::after { content: ''; position: absolute; left: var(--out); bottom: 0; transform: translateX(calc(-50% + var(--thick) / 2)); border: solid transparent; border-width: 0.6rem 0.5rem 0; border-top-color: var(--line); }
+  .down::before { content: ''; position: absolute; right: var(--out); top: 0; width: var(--thick); height: calc(100% - 0.5rem); background: var(--line); }
+  .down::after { content: ''; position: absolute; right: var(--out); bottom: 0; transform: translateX(calc(50% - var(--thick) / 2)); border: solid transparent; border-width: 0.6rem 0.5rem 0; border-top-color: var(--line); }
+  .boxes > .last { grid-column: 1 / -1; }
+}
+/* In the narrowest boxes of a row the number stands above the name, so that no word is wider than its box. */
+@container (min-width: 40rem) and (max-width: 50rem) {
+  .step-name { flex-direction: column; align-items: flex-start; gap: 0.15rem; }
+}
 
 @media (max-width: 44rem) {
   h1 { font-size: 1.5rem; }
@@ -114,6 +203,10 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
   .sheet { top: auto; height: auto; max-height: 45%; }
   .has-panel .title p { display: none; }
   .invitation { margin-top: 0.1rem; row-gap: 0; font-size: 0.95rem; line-height: 1.25; }
+}
+@media (max-width: 43.99rem) {
+  .stepper .word { display: none; }
+  .standing { padding-right: 7rem; }
 }
 /* There the invitation stands in place of the sentence, and makes way for what the viewer looks at. */
 @media (max-width: 43.99rem) {
@@ -129,15 +222,21 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
   aside.walk.sheet { max-height: max(36%, calc(70% - var(--top, 6rem) - var(--bottom, 10rem) - 0.75rem)); padding: 0.6rem 0.9rem 0; }
   .walk .keys { margin: 0 -0.9rem; padding: 0.4rem 0.9rem 0.6rem; }
 }
-/* There the footer is the page itself, so the panel stands at the lower edge of the screen. */
-.no-3d :is(.step, .walk).sheet { top: auto; bottom: 0.75rem; max-height: calc(100% - var(--top, 6rem) - 4.75rem); }
+/* Beside the flat floor every panel stands at the lower edge of the screen. Very large text can leave nothing below the header; the panel then covers a part of it. */
+.flat .sheet:is(aside, .how) { top: auto; bottom: 0.75rem; max-height: max(calc(100% - var(--top, 6rem) - 4.75rem), 45%); }
+.flat:not(.walking) .sheet:is(aside, .how) { padding-bottom: 4rem; }
+.flat:not(.walking) footer { padding-bottom: 4.5rem; }
+/* There the box the panel is about is above it. */
+@media (max-aspect-ratio: 1) {
+  .flat aside.sheet:not(.walk) { max-height: max(calc((100% - var(--top, 6rem)) / 2 - 0.75rem), min(45%, 14rem)); }
+}
 /* The step's drawing stands beside its sentence. */
-.no-3d .step.sheet { display: grid; grid-template-columns: min(7.5rem, 36%) minmax(0, 1fr); column-gap: 0.9rem; align-content: start; }
-.no-3d .step h2 { grid-column: 1 / -1; }
-.no-3d .step p { grid-column: 2; }
+.flat .step.sheet { display: grid; grid-template-columns: min(7.5rem, 36%) minmax(0, 1fr); column-gap: 0.9rem; align-content: start; }
+.flat .step h2 { grid-column: 1 / -1; }
+.flat .step p { grid-column: 2; }
 .step svg { grid-column: 1; grid-row: 2; width: 100%; aspect-ratio: 4 / 3; margin-top: 0.5rem; overflow: hidden; display: block; }
 .step svg g { transform-box: fill-box; transform-origin: center; }
-.step svg :is(.d-mark, .d-scan, .d-ring, .d-steam, .d-steam-right, .d-spark-0, .d-spark-1, .d-spark-2) { opacity: 0; }
+:is(.step, .box) svg :is(.d-mark, .d-scan, .d-ring, .d-steam, .d-steam-right, .d-spark-0, .d-spark-1, .d-spark-2) { opacity: 0; }
 .step svg .d-line { transform-origin: left; }
 .step svg .d-door { transform-origin: top; }
 .step svg .d-arm { transform-origin: 15% 15%; }
@@ -189,10 +288,15 @@ footer { position: fixed; inset: auto 0 0; background: var(--deep); padding: 0.5
 @keyframes d-steam-right { 0% { opacity: 0; } 15% { opacity: 0.8; } 100% { opacity: 0; transform: translate(20px, -8px) scale(1.5); } }
 /* A phone has room for the step or for the tickets, not for both. */
 @media (max-height: 29.99rem), (max-width: 43.99rem) {
-  .steps-first:not(.no-3d) :is(.title p, .list, .controls) { display: none; }
-  .steps-first:not(.no-3d) .title { flex-basis: auto; }
+  .steps-first:not(.flat) :is(.title p, .list, .controls) { display: none; }
+  .steps-first:not(.flat) .title { flex-basis: auto; }
 }
 @media (max-height: 29.99rem) {
+  /* Otherwise a replay's controls would reach down to Back and Forward. */
+  footer { padding-block: 0.2rem; max-height: 64%; }
+  .standing { min-height: 2.7rem; }
+  .standing .link { min-height: 2rem; }
+  .list { padding-block: 0.15rem 0.3rem; }
   .step.sheet { max-height: calc(100% - var(--top, 6rem) - var(--bottom, 10rem) - 1.5rem); }
   .invitation { display: none; }
   .walk.sheet { width: min(26rem, calc(100% - 2 * var(--edge))); margin-top: 0.3rem; bottom: calc(var(--bottom, 10rem) + 0.3rem); max-height: calc(100% - var(--top, 6rem) - var(--bottom, 10rem) - 0.6rem); padding-top: 0.45rem; }
