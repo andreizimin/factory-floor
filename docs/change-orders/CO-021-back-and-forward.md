@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Type | Feature |
-| Status | Proposed |
+| Status | Done |
 | Requested | 2026-12-28 |
-| Approved | |
-| Completed | |
+| Approved | 2027-01-01 |
+| Completed | 2027-01-01 |
 | Ticket | ZZF-147 |
 
 ## Request
@@ -113,27 +113,29 @@ Filled in after the change is complete. This section is the record of how intent
 
 | Level | Predicted | Actual | Notes |
 |---|---|---|---|
-| HLD | n changes | n changes | |
-| LLDs | n sections | n sections | |
-| Specs | +a ~r −d | +a ~r −d | |
-| Tests | n files | n files | |
-| Code | n files | n files | |
+| HLD | None | None | |
+| LLDs | 4 sections of `board` | 4 sections of `board` | |
+| Specs | +4 ~1 −0 | +4 ~1 −0 | |
+| Tests | 3 files | 3 files | |
+| Code | 2 files | 2 files | |
 
 ### Surprises
 
-Anything the prediction missed or got wrong, and why: a hidden dependency, a spec that turned out ambiguous, a test that exposed a wrong assumption.
+- On a phone held upright the open list of steps reached down to the edge, so its last steps lay under the two buttons. It now ends above them, unless large text leaves too little room; then it scrolls.
+- On a phone held sideways the controls of a replay reached down to the two buttons. The footer there has less space above and below its lines, and may take 64% of the height instead of 60% before it scrolls.
+- The browser test "in the flat view each stop has its box in sight, clear of the panel" (`e2e/walk.spec.ts`) sometimes fails on a phone: 4 times in 16 without this change, 5 times in 12 with it. It is not caused by this change and is left as it is.
 
 ### Commits
 
 | Hash | Message |
 |---|---|
-| `abc1234` | ... |
+| `e76217c` | CO-021: Back and Forward go from step to step: the change |
 
 ### Measurements
 
 | | |
 |---|---|
-| Tests before → after | unit n → n, browser n → n |
-| Lines changed | +n −n (code), +n −n (tests), +n −n (docs) |
-| Agent time | approximate active time |
-| Deployed | YYYY-MM-DD, or not deployed |
+| Tests before → after | unit 401 → 409, browser 170 → 178 |
+| Lines changed | +49 −6 (code), +252 −0 (tests), +20 −2 (docs, without this change order) |
+| Agent time | not measured |
+| Deployed | not deployed |
