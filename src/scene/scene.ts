@@ -187,6 +187,15 @@ export class Scene {
     this.last = null;
   }
 
+  /** Out of sight while the flat floor is shown in its place. Its room stays, so that nothing has to be made anew. */
+  // @spec SCENE-042
+  rest(on: boolean): void {
+    if (this.lost) return;
+    this.root.style.visibility = on ? 'hidden' : '';
+    this.names.hidden = on;
+    this.paused();
+  }
+
   draw(floor: Floor, chosen: Chosen, now: number): void {
     // The browser reports the loss only after it has happened.
     if (this.gl.getContext().isContextLost()) this.stop();

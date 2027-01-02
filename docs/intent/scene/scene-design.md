@@ -93,9 +93,9 @@ What the viewer sees at a point is what a click there is on. Two things go beyon
 
 The scene watches how long frames take. If they take longer than 24 milliseconds on average over two seconds, it gives something up, in this order: sharpness beyond the screen's plain resolution, the glow around lights, shadows. It does not take it back while the page is open, so the picture does not flicker between levels.
 
-Nothing is drawn while the page is hidden.
+Nothing is drawn while the page is hidden or the board shows the flat floor in the scene's place. When the scene is shown again, its first picture is of that moment, and the camera stands where the viewer left it, or where a choice made meanwhile takes it.
 
-If the browser cannot draw in 3D, or loses the ability while the page is open, the scene says so once and draws nothing. The board then takes the whole page.
+If the browser cannot draw in 3D, or loses the ability while the page is open, the scene says so once and draws nothing. The board then shows the flat floor in its place.
 
 When the viewer's system asks for less motion, the camera goes to its places at once, lamps glow without pulsing, a raised hand is held still, a thumbs up is there and gone without rising, and there are no shows.
 
@@ -126,6 +126,7 @@ When the viewer's system asks for less motion, the camera goes to its places at 
 - Which run is chosen, and that a crate's click chooses one (`board` § Choosing a run). Pinned in `e2e/floor.spec.ts`.
 - Where the board's hint lies over the picture (`board` § The page, BOARD-086). Pinned in `e2e/floor.spec.ts`.
 - Which step is chosen, how much of the screen the board covers, and on which screens the list of steps makes way (`board` § Choosing a step, § The page, BOARD-001, BOARD-061, BOARD-064, BOARD-067). Pinned in `e2e/floor.spec.ts`.
+- When the flat floor is shown in the scene's place (`board` § The page, BOARD-087). Pinned in `e2e/flat.spec.ts`.
 
 ## References
 

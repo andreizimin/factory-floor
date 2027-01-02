@@ -3,7 +3,7 @@ import type { Run } from '../feed/format';
 import { PLACES, staysOf, type Approval, type Place } from './stays';
 import type { Piece } from './travel';
 
-/** One of the ten stops, and what happened to the run at its place. */
+/** One of the ten stops, and what happened to the run at its place. The flat floor reads the second part. */
 export interface WalkStop {
   place: Place;
   /** Its position among the stops, from 1. */
@@ -28,7 +28,7 @@ const isBarrier = (p: Place) => p === 'intent-barrier' || p === 'behavior-barrie
 const isSpecial = (p: Place) => isBarrier(p) || p === 'deploy-prod';
 
 // @spec PLAY-061, PLAY-065
-function stopsOf(run: Run): WalkStop[] {
+export function stopsOf(run: Run): WalkStop[] {
   const stays = staysOf(run);
   const order = (p: Place) => PLACES.indexOf(p);
   let clock = 0;

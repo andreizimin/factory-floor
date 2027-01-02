@@ -69,5 +69,5 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 
 - [x] **SCENE-040**: When frames have taken more than 24 milliseconds on average over two seconds, the scene shall give up the next of these that it still has, in this order: resolution above one pixel per CSS pixel, the glow around lights, shadows.
 - [x] **SCENE-041**: The scene shall not take back anything it gave up under SCENE-040 while the page is open.
-- [x] **SCENE-042**: While the page is hidden, the scene shall draw no frame.
+- [x] **SCENE-042**: While the page is hidden or the flat view is shown (BOARD-087), the scene shall draw no frame, and shall show none of its names; when the scene is shown again, its first frame shall show the floor of that moment, with the camera where the viewer left it or where SCENE-030 or SCENE-037 would have it by then.
 - [x] **SCENE-043**: If the browser cannot draw in 3D when the page opens, or loses the ability later, then the scene shall report that it cannot draw and shall leave the board working.

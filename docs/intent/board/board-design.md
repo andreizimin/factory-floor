@@ -23,9 +23,13 @@ The header and the footer cover the upper and the lower edge of the picture. A p
 
 Under the sentence for visitors stands an invitation to the guided walk, and beside "Steps" the button "Guided walk". Both are there only when a run has shipped.
 
-A screen that is at least as high as it is wide shows only a part of the line, and nothing in the picture says that it can be moved. So "Drag to look around" stands there just above the footer until the visitor has moved the picture, by turning it or by coming closer or going away. Then it goes, and comes back only when the page is loaded again, because the page remembers no one. It makes way while a panel, "How it works", the list of steps or the guided walk is open, and it is not there without 3D. It lies over the picture on a dark ground of its own, and a tap goes through it to what is beneath.
+Beside "Steps" stands also "Flat view", which puts the flat floor in the place of the scene and, pressed again, the scene back. What is chosen, the replay and its moment stay as they are. The page opens with the scene every time. In a browser without 3D the flat floor is there from the beginning, and the button is not.
 
-A phone, held upright or sideways, has little room between what stands above the scene and what stands below it. The page takes a screen for one when it is less than 30 rem high or less than 44 rem wide; a tablet, where the list of steps also makes way for a panel, has room for both the step and the tickets. While the list of steps is open or a step is chosen there, the sentence for visitors, the tickets and a replay's controls make way, and they come back afterwards. Without 3D they stay, because no picture needs the room.
+While the flat floor is shown, the page is one that scrolls: the line that says how things stand, the flat floor, and the tickets under it. The title, the buttons and an open panel stay where they are on the screen. On a wide screen the page leaves the panel's width free beside it. On an upright one the panel stands at the lower edge and takes at most half of the height, so that the box it is about can be seen above it. On a phone held sideways it lies over the page.
+
+A screen that is at least as high as it is wide shows only a part of the line, and nothing in the picture says that it can be moved. So "Drag to look around" stands there just above the footer until the visitor has moved the picture, by turning it or by coming closer or going away. Then it goes, and comes back only when the page is loaded again, because the page remembers no one. It makes way while a panel, "How it works", the list of steps or the guided walk is open, and it is not there while the flat floor is shown. It lies over the picture on a dark ground of its own, and a tap goes through it to what is beneath.
+
+A phone, held upright or sideways, has little room between what stands above the scene and what stands below it. The page takes a screen for one when it is less than 30 rem high or less than 44 rem wide; a tablet, where the list of steps also makes way for a panel, has room for both the step and the tickets. While the list of steps is open or a step is chosen there, the sentence for visitors, the tickets and a replay's controls make way, and they come back afterwards. While the flat floor is shown they stay, because the page scrolls.
 
 On every address other than production, a marker beside the title names the stage, such as "ZZF-110", so that several tickets open side by side can be told apart. There is also a switch to the made-up day there. While it is on, the page says that everything shown is made up.
 
@@ -100,15 +104,15 @@ A wide screen has room for the list, the picture and a panel side by side, so th
 
 The list can be longer than the room it has. While its last step is not whole in sight, a small arrow over a fading lower edge shows that more follows. The mark lies over the last row in sight without taking its clicks, and the list keeps the step with the keyboard's focus clear of it.
 
-With text at twice its usual size the header and the footer would fill an upright phone. There the header takes at most 45% of the height, the footer leaves room for the button "Steps" between them, and both scroll when they hold more. At the usual size neither does. Without 3D the footer is the page itself and scrolls as a whole. On a sideways or a wide screen nothing keeps the button in reach with text that large.
+With text at twice its usual size the header and the footer would fill an upright phone. There the header takes at most 45% of the height, the footer leaves room for the button "Steps" between them, and both scroll when they hold more. At the usual size neither does. While the flat floor is shown the page scrolls as a whole. On a sideways or a wide screen nothing keeps the button in reach with text that large.
 
 Escape closes one thing at a time, from the top: "How it works", a list that lies over a panel, the chosen step or run, the list.
 
 The keyboard's focus never stays on something that is hidden. When the list makes way for a step, the focus goes to the step's panel; from a panel that closes, it goes back to the step in the list, or to the button "Steps" while the list is hidden.
 
-Without 3D there is no machine to look at, so the step's panel has a small flat drawing of it beside the sentence. When the step is chosen, the drawing goes once through the same action as the machine in the scene's table of shows, for between two and three seconds, and then stands as it did before. It keeps to the rules of the scene's shows: it moves only when the place is free, goes back to rest at once when the place no longer is, and does not move again until the step is chosen again. It shows no sign that says something about a run: no lowered barrier, no lit lamp, no raised hand, no crate, no launch or flame, no amber and no red, and it does not flash. While the viewer's system asks for less motion it stands still. When 3D is lost while a step is chosen, the drawing appears at rest. Screen readers pass over it, because the sentence says the same.
+While the flat floor is shown there is no machine to look at, so the step's panel has a small flat drawing of it beside the sentence. When the step is chosen, the drawing goes once through the same action as the machine in the scene's table of shows, for between two and three seconds, and then stands as it did before. It keeps to the rules of the scene's shows: it moves only when the place is free, goes back to rest at once when the place no longer is, and does not move again until the step is chosen again. It shows no sign that says something about a run: no lowered barrier, no lit lamp, no raised hand, no crate, no launch or flame, no amber and no red, and it does not flash. While the viewer's system asks for less motion it stands still. When the flat floor appears while a step is chosen, the drawing appears at rest. Screen readers pass over it, because the sentence says the same.
 
-Otherwise the list and the panel work without 3D as they do with it, and only the camera is missing. The tickets then move aside for the button and, on a wide screen, for the open list. The list of tickets fills the page, so there is no place above the footer for a panel: every panel, a ticket's, a step's, the walk's and "How it works", stands at the lower edge of the screen and covers the tickets behind it until it is closed.
+Otherwise the lists and the panels work beside the flat floor as they do beside the scene, and only the camera is missing. The page moves aside for the buttons and, on a wide screen, for the open list and the open panel. Every panel, a ticket's, a step's, the walk's and "How it works", stands at the lower edge of the screen.
 
 ## The guided walk
 
@@ -169,7 +173,7 @@ One line always says how current the page is:
 | A file could not be understood | "The factory sent something this page does not understand. This is how things stood at" and the time |
 | The first answer has not come | "Asking the factory" |
 | No file has ever been sent, or it has no runs | "No runs yet." |
-| 3D is not available | "This browser cannot draw the floor. The list has the same information." |
+| 3D is not available | "This browser cannot draw the floor. Here it is flat, with the same information." |
 
 Times are in the viewer's own time zone. A time that is not today comes with its date.
 
@@ -195,7 +199,9 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 | Choosing the chosen step again | Show it anew | Let it go, as with a run | On a phone the list closes after a choice, and someone who has turned the camera away picks the step to get back to it. |
 | That the list of steps goes on | A mark over its lower edge | A list cut in the middle of a row; a scroll bar that always shows | Where a row is cut depends on the height of the screen, and many systems hide scroll bars until something moves. |
 | A header that is too high with very large text | It scrolls | Leave parts of it out | What is left out is missing for the people who need large text, while what scrolls can still be reached. |
-| The drawing in a step's panel | Only without 3D | Always | With 3D the machine itself is in view beside the panel, and a second one would draw the eye from it and from the sentence. |
+| The drawing in a step's panel | Only beside the flat floor | Always | In the scene the machine itself is in view beside the panel, and a second one would draw the eye from it and from the sentence. |
+| Where the switch to the flat floor stands | Beside "Steps" and "Guided walk" | In the header, beside Live and Replay | The header is already as high as a phone can bear, and Live and Replay choose what is shown, not how. |
+| Which picture the page opens with | The scene, each time | The one the viewer chose last | To know that, the page would have to store something in the browser. |
 | A held back title | Say that it is not public yet | Leave it empty | An empty place looks like a fault. |
 | Nothing to replay | An unavailable button with its reason always in sight | Hide the button; a message after it is pressed; a hint under the mouse | A hidden button leaves a visitor not knowing that there are replays. A message comes only after a press that seemed to fail, and a phone has no mouse to show a hint. |
 | An approval after which the step did not pass | "Did not go on" | "Sent back" | Andrei may have approved it and something else failed. The public file does not say which it was. |
@@ -229,6 +235,7 @@ The page counts visits with Umami. It records nothing else about a viewer and st
 - That a click on a place's name, its machine or its barrier chooses the step, and that the camera goes to a chosen step (`scene` § The camera, SCENE-035, SCENE-037, SCENE-056). Pinned in `e2e/floor.spec.ts`.
 - When the viewer has moved the camera (`scene` § The camera, SCENE-058). Pinned in `e2e/floor.spec.ts`.
 - What the show of each step is and which signs it leaves out (`scene` § Shows, SCENE-050, SCENE-053), and the colors that are signals (`scene` § Crates, SCENE-013). The signal colors are pinned in `src/board/board.test.ts`; what the drawings show is unpinned.
+- That the flat floor gives the ticket or step that is chosen in it, and brings what is chosen into sight (`flat` § Choosing, FLAT-009, FLAT-012). Pinned in `e2e/flat.spec.ts`.
 - When a place is free for a show (`playback` § Places, PLAY-053). Pinned in `src/board/board.test.ts`.
 - Each project's color, that a crate can be clicked, and that the scene says when it cannot draw (`scene` § Crates, § The camera, § Staying smooth). Pinned in `e2e/floor.spec.ts`.
 

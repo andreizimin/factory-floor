@@ -1,4 +1,4 @@
-// The flat drawings in a step's panel, for browsers that cannot draw the floor. Each shows the machine and the action
+// The flat drawings of the machines, for a step's panel and the boxes of the flat floor. Each shows the machine and the action
 // of the scene's table of shows. How the parts move, by their class, is in the styles.
 import type { Place } from '../playback/stays';
 
