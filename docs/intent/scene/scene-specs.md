@@ -25,7 +25,7 @@ Prefix `SCENE`. Design: [scene-design.md](scene-design.md).
 
 - [x] **SCENE-010**: Each crate shall show its ticket's identifier on its top and its front.
 - [x] **SCENE-011**: Each crate shall have its project's color, which shall be the same for all crates of the project and shall not change while the page is open.
-- [x] **SCENE-012**: While the page has runs of eight projects or fewer, no two projects shall have the same color.
+- [x] **SCENE-012**: While the page has runs of eight projects or fewer, no two projects shall have the same color, also after the demo (BOARD-005) was on.
 - [x] **SCENE-013**: No project's color shall be the amber or the red the scene uses as signals.
 - [x] **SCENE-014**: While a crate's state is `waiting` or `asking`, it shall glow amber, and while its state is `stopped` or `failed`, or it is going back after a failed attempt, it shall glow red.
 - [x] **SCENE-015**: A crate of a must-stop run shall carry two red bands and a flag, wherever it is shown.

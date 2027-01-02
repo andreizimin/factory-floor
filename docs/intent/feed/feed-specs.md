@@ -34,9 +34,10 @@ Prefix `FEED`. Design: [feed-design.md](feed-design.md).
 
 ## The made-up day
 
-- [x] **FEED-030**: Where the page is built for a stage other than `production`, the feed shall be able to take its files from the made-up day instead of from the address of the run data.
+- [x] **FEED-030**: On every stage, the feed shall take its files from the made-up day while the demo is on (BOARD-005), and from the address of the run data at any other time.
 - [x] **FEED-031**: The files of the made-up day shall pass through the same checks as files from the address (FEED-010 to FEED-014).
 - [x] **FEED-032**: The made-up day shall contain, at least once each, a run at every place on the line, a gate that fails and then passes, a stopped run, a question to Andrei, a must-stop run, a title held back, two runs at the same place, a passed production deploy, an approval given after a review, one given without a review, one of which this is unknown, a review under way with none, with some and with all of its reviewers done, a run with tokens, an ended run without them, and a run ended with each outcome; and its files shall name `change-order` and `preview` as the steps with an approval (FEED-015).
-- [x] **FEED-033**: The build for `production` shall contain neither the made-up day's data nor any way to choose it.
-- [x] **FEED-034**: When the made-up day's last file has been shown for ten seconds, the made-up day shall start again from its first file.
-- [x] **FEED-035**: When the made-up day is switched on or off, the page shall drop all runs it has and go on as if it had just been opened.
+- [x] **FEED-034**: The made-up day shall go on for as long as the demo is on, with new runs that have identifiers of their own; every run that has been in one of its files shall be in every later one until at least ten minutes after it has ended.
+- [x] **FEED-035**: When the demo is switched on, the page shall show the made-up day from its beginning, live, as if the page had just been opened with it. While the demo is on, the page shall count as hidden for the run data and its runs, and when the demo is switched off, as becoming visible again after that time, for FEED-003, FEED-004, PLAY-024, PLAY-028 and PLAY-036. When it is switched off, the page shall drop the made-up day's runs and show the real ones with the feed's state, the times and the choice of live or replay (PLAY-046) they had when the demo was switched on, or that an answer to a request then under way has brought since; a choice made in the demo shall not hold for them.
+- [x] **FEED-036**: Every ticket of the made-up day shall have an identifier that begins with "DEMO-", and each of its projects shall be one of these invented ones: `paper-boats`, `frog-race`, `night-sky`, `pancake-timer` and `word-garden`.
+- [x] **FEED-037**: Every file of the made-up day shall have at least three and at most seven runs that have not ended.

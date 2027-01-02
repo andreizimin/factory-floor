@@ -79,12 +79,12 @@ test('a chosen run or step, the flat view, the explanation and the made-up day s
   await page.locator('button[data-step="gate"]').press('Enter');
   await expect(page.locator('aside.step')).toBeVisible();
   await button(page, 'Close the step').press('Enter');
-  await button(page, 'Busy day').press('Enter');
+  await button(page, 'Demo').press('Enter');
   await expect(run(page)).toHaveCount(0);
   await page.locator('button[data-run]').first().press('Enter');
   await expect(page.locator('aside:visible')).toHaveCount(1);
   await page.keyboard.press('Escape');
-  await button(page, 'Busy day').press('Enter');
+  await button(page, 'Demo').press('Enter');
   await expect(run(page)).toBeVisible();
   await expectNothingSaved(page);
 });

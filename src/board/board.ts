@@ -118,6 +118,7 @@ export class Board {
   private walkApproved = false;
   private readonly spoken = el('p', { class: 'spoken', 'aria-live': 'polite' });
   private readonly footer = el('footer');
+  private readonly badge = el('span', { class: 'demo', text: 'Demo', hidden: true });
   /** From step to step along the line. An end of the line stays in the keyboard's reach. */
   private readonly back = el('button', { class: 'plain', 'aria-label': 'Back one step', click: () => this.go(-1) }, el('span', { class: 'sign', 'aria-hidden': 'true', text: '‹' }), el('span', { class: 'word', text: 'Back' }));
   private readonly forward = el('button', { class: 'plain', 'aria-label': 'Forward one step', click: () => this.go(1) }, el('span', { class: 'word', text: 'Forward' }), el('span', { class: 'sign', 'aria-hidden': 'true', text: '›' }));
@@ -127,30 +128,26 @@ export class Board {
   /** What a screen reader was last told of a chosen step; gone when the step is let go, so that it is heard again when it is chosen again. */
   private toldStep = '';
 
-  constructor(private readonly root: HTMLElement, private readonly o: { actions: Actions; madeUpDay: boolean; stage: string | null; small: () => boolean; color: (project: string) => string; flat: HTMLElement; laidFlat: (on: boolean) => void }) {
+  constructor(private readonly root: HTMLElement, private readonly o: { actions: Actions; stage: string | null; small: () => boolean; color: (project: string) => string; flat: HTMLElement; laidFlat: (on: boolean) => void }) {
     this.actions = o.actions;
     this.bar.addEventListener('input', () => this.actions.seek(Number(this.bar.value)));
     const buttons = el('div', { class: 'buttons' }, this.howButton);
     this.footer.append(el('p', { class: 'standing' }, this.standing, this.toLive), this.noPicture);
-    if (import.meta.env.VITE_STAGE !== 'production' && o.madeUpDay) {
-      const notice = el('p', { class: 'made-up', hidden: true });
-      const day = el('button', { class: 'plain', text: 'Busy day', 'aria-pressed': 'false', click: () => {
-        this.madeUp = !this.madeUp;
-        press(day, this.madeUp);
-        notice.hidden = !this.madeUp;
-        notice.textContent = this.madeUp ? 'Everything shown is made up.' : '';
-        this.forget();
-        this.actions.madeUpDay(this.madeUp);
-      } });
-      buttons.append(day);
-      this.footer.append(notice);
-    }
+    const demo = el('button', { class: 'plain', text: 'Demo', 'aria-pressed': 'false', click: () => {
+      this.madeUp = !this.madeUp;
+      press(demo, this.madeUp);
+      this.badge.hidden = !this.madeUp;
+      this.standing.parentElement!.classList.toggle('made-up', this.madeUp);
+      this.forget();
+      this.actions.madeUpDay(this.madeUp);
+    } });
+    buttons.append(demo);
     this.offerReplay([], 'waiting');
     this.reshaped();
     this.steps.addEventListener('scroll', () => this.measured());
     buttons.append(el('div', {}, el('div', { class: 'choice', role: 'group', 'aria-label': 'What the floor shows' }, this.live, this.replay), this.noReplay));
     this.footer.append(o.flat, this.list, this.controls);
-    const name = el('div', { class: 'name' }, el('h1', { text: 'Factory floor' }));
+    const name = el('div', { class: 'name' }, el('h1', { text: 'Factory floor' }), this.badge);
     if (o.stage) name.append(el('span', { text: o.stage, 'data-stage': '' }));
     root.append(
       el('header', {}, el('div', { class: 'title' }, name, this.sentence, this.invitation), buttons),
@@ -207,7 +204,7 @@ export class Board {
     press(this.live, floor.mode === 'live');
     press(this.replay, floor.mode === 'replay');
     this.offerReplay(feed.runs, feed.state);
-    const stands = standing(feed, floor, now);
+    const stands = standing(feed, floor, now, { madeUp: this.madeUp });
     say(this.standing, stands.text);
     this.toLive.hidden = !stands.toLive;
     this.controls.hidden = !replay;

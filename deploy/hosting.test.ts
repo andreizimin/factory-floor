@@ -126,14 +126,11 @@ describe('the build', () => {
   }, 120_000);
   afterAll(() => rmSync(out, { recursive: true, force: true }));
 
-  // @spec FEED-030, FEED-033
-  it('has the made-up day everywhere but in production', () => {
+  // @spec FEED-030
+  it('has the demo on every stage', () => {
     const titles = [...new Set(moments().flatMap((m) => fileAt(0, m).runs.map((r) => r.title)))].filter((t) => t !== null);
     expect(titles.length).toBeGreaterThan(2);
-    for (const words of [...titles, 'verything shown is made up']) {
-      expect(text('dev')).toContain(words);
-      expect(text('production')).not.toContain(words);
-    }
+    for (const stage of ['dev', 'production']) for (const words of titles) expect(text(stage)).toContain(words);
     expect(text('production')).not.toContain('floorView');
   });
   // @spec HOST-016

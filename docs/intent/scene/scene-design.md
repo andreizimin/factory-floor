@@ -67,7 +67,7 @@ It is part of the picture: a viewer whose camera is elsewhere does not see it, t
 
 ## Crates
 
-A crate shows its ticket's identifier on its top and front. Its color stands for its project. A project keeps its color as long as it is on the floor, and two projects have different colors while there are no more than eight.
+A crate shows its ticket's identifier on its top and front. Its color stands for its project. A project keeps its color as long as it is on the floor, and two projects have different colors while there are no more than eight. The demo's projects are counted apart, so that they use up none of the real projects' colors.
 
 Two colors are signals and belong to no project: amber means that a person is needed, and red that something failed or stopped. A crate that waits or asks glows amber, one that stopped or failed glows red. A must-stop crate has red bands and a small flag. No state is shown by color alone: a barrier is down, a stopped crate shakes, a crate that asks has a question mark above it, a flag stands up.
 

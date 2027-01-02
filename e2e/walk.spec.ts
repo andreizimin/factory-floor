@@ -164,8 +164,6 @@ for (const [kind, sizes] of [['upright', [[360, 640], [390, 664], [820, 1180]]],
       await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
       await open(page);
       await start(page);
-      // The notice of the made-up day takes room as well.
-      await page.locator('.made-up').evaluate((e: HTMLElement) => ((e.hidden = false), (e.textContent = 'Everything shown is made up.')));
       for (const place of [...PLACES, 'the end'] as const) {
         for (const [width, height] of sizes) {
           await page.setViewportSize({ width, height });

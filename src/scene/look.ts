@@ -190,7 +190,11 @@ const PALETTE = ['#f58a3c', '#4cc3ff', '#f58bd0', '#7ddc7a', '#b98cff', '#4fe0c0
 /** Gives each project a color and never changes one it gave. */
 // @spec SCENE-011, SCENE-012, SCENE-013
 export class Colors {
-  private readonly given = new Map<string, string>();
+  private given = new Map<string, string>();
+  /** Gives colors by another list, which has all of them to itself, until the next call. */
+  use(given: Map<string, string>): void {
+    this.given = given;
+  }
   of(project: string): string {
     const color = this.given.get(project) ?? PALETTE[this.given.size % PALETTE.length]!;
     this.given.set(project, color);

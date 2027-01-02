@@ -26,7 +26,7 @@ export default $config({
         },
       },
     });
-    // The stage is baked into the build; it decides about the page's name, the made-up day and the counting of visits.
+    // The stage is baked into the build; it decides about the page's name and the counting of visits.
     new sst.aws.StaticSite('Page', {
       build: { command: 'npm run build', output: 'dist' },
       environment: { VITE_STAGE: $app.stage },

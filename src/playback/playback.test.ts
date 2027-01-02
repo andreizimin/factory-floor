@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { accept, type Outcome, type Run, type Step } from '../feed/format';
-import { fileAt, LENGTH } from '../feed/made-up-day';
 import sample from '../feed/sample.json';
 import { at, attempt, feed, looked, ms, reached, run, shipped, wait } from '../testing/runs';
 import { crateLook } from '../scene/look';
@@ -322,21 +321,6 @@ describe('a thumbs up', () => {
     p.update(feed([], now, { state: 'empty', sentAt: null }), now);
     p.update(feed([shipped('a', 0)], now + 5 * S), now + 5 * S);
     expect(p.floor(now + 5 * S)).toMatchObject({ mode: 'replay' });
-  });
-  // Pins feed § The made-up day.
-  // @spec PLAY-037
-  it('does not come for what was over before the made-up day starts again', () => {
-    const p = player({ madeUp: true });
-    const start = ms(0);
-    const day = (since: number) => {
-      const file = accept(JSON.parse(JSON.stringify(fileAt(start + Math.floor(since / LENGTH) * LENGTH, since % LENGTH))))!;
-      p.update(feed(file.runs, start + since, { sentAt: file.sentAt }), start + since);
-      return file.runs;
-    };
-    day(LENGTH - 5 * S);
-    const over = day(LENGTH).filter((r) => r.status === 'ended').map((r) => r.id);
-    expect(over.length).toBeGreaterThan(0);
-    expect(p.floor(start + LENGTH).thumbs.filter((t) => over.includes(t.run))).toEqual([]);
   });
   // @spec PLAY-041
   it('comes for each approval of a replay, on the time of the replay', () => {

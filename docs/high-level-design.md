@@ -35,9 +35,11 @@ Only people look like people on the floor; everything else is plainly a machine.
 
 Most of the time no run is open. The floor then replays recent runs from the same file, with long waits shortened, and says that it is a replay. When a run opens, the floor goes back to showing what is happening now.
 
+A viewer who wants to see more than that can switch on a demo, in which invented tickets go through every step. Everything in it is made up, and the page says so for as long as it is on (§ A demo shows every situation).
+
 ### A show for a picked step
 
-When a viewer picks a step, its machine shows for a moment what the step does: the arms weld, the rocket trembles in its steam, a stamp comes down for an approval. This is the one thing on the floor that did not happen in the factory, so it must not be taken for work on a ticket. A white spotlight marks it, it is over in under three seconds, and it plays only at a place that no crate is at or passes. It shows none of the signs that say something about a run: no lowered barrier, no lit lamp, no raised hand, no launch.
+When a viewer picks a step, its machine shows for a moment what the step does: the arms weld, the rocket trembles in its steam, a stamp comes down for an approval. Outside the demo, this is the one thing on the floor that did not happen in the factory, so it must not be taken for work on a ticket. A white spotlight marks it, it is over in under three seconds, and it plays only at a place that no crate is at or passes. It shows none of the signs that say something about a run: no lowered barrier, no lit lamp, no raised hand, no launch.
 
 While the floor is shown flat, the step's panel has a small drawing of the machine instead, which moves once by the same rules.
 
@@ -51,7 +53,7 @@ It is the same floor at the same moment, live, in a replay and in the guided wal
 
 A visitor can take a guided walk of a little over a minute. It follows the real ticket that shipped last from one end of the line to the other. At each of the ten places the camera stops, and a panel says in a line what happens there and why, where a person decides, and what happened to this ticket there.
 
-The walk is a shortened telling. It passes each place once and says in words where the ticket was sent back. It claims nothing about the ticket that the record does not hold.
+The walk is a shortened telling. It passes each place once and says in words where the ticket was sent back. It claims nothing about the ticket that the record does not hold. While the demo is on, it follows the invented ticket that shipped last, and says that it is made up.
 
 The page offers the walk each time it opens, because it remembers no one. The visitor can pause it, leave it at any point and start it again.
 
@@ -82,7 +84,7 @@ A second list names the steps of the line in their order. Choosing one shows its
 
 ## Tenets
 
-- **True over lively.** When the picture could be livelier by showing something that did not happen, it stays still. The one exception is a show that the viewer asked for by picking a step, if it is marked as a show, is over in under three seconds, plays only where no crate is and uses none of the signs that say something about a run.
+- **True over lively.** When the picture could be livelier by showing something that did not happen, it stays still. There are two exceptions, and the viewer asks for both. One is a show after picking a step, if it is marked as a show, is over in under three seconds, plays only where no crate is and uses none of the signs that say something about a run. The other is the demo, if the viewer switched it on and the page says the whole time that everything in it is made up.
 - **Understood at a glance over complete.** When a detail makes the floor harder to read, it moves to the ticket's own panel or is left out.
 - **Smooth over rich.** When an effect costs smoothness on a phone, the effect goes.
 
@@ -140,9 +142,15 @@ Alternatives considered:
 - **Models made in a 3D program.** They could be richer, but each machine is a file to download and to keep, and a change to one needs a tool that the factory's agents do not have.
 - **A flat drawing as the only picture.** It is lighter and simpler, but the floor is meant to be looked at with pleasure, from any side. It stands beside the 3D picture for those who want the plain overview.
 
-### Every page but production can show every situation
+### A demo shows every situation
 
-A preview is worth little if the factory happens to be idle. Every address other than production, such as the temporary site a ticket is tried on, shows the factory's real public file and can be switched to a made-up busy day that contains every situation in the table above. The production page has no such switch, because it shows no run and no event that did not happen.
+Most of the time little or nothing moves in the factory, and then neither a visitor nor a preview of a change gets to see what the floor can show. So on every address, production included, a viewer can switch the floor to a made-up busy day that contains every situation in the table above.
+
+The demo is never on by itself: the page opens with what is real. It is marked in three places that do not depend on each other. "Demo" stands beside the title, the line that says how things stand says that every ticket shown is made up, and every ticket is called DEMO and belongs to an invented project. Switched off, the page shows the real tickets again.
+
+Alternatives considered:
+
+- **Real finished tickets, replayed at speed.** They would need no mark, but the replay shows them already, and they hold neither every situation nor many tickets at once.
 
 ## Relies on
 
@@ -157,7 +165,7 @@ A preview is worth little if the factory happens to be idle. Every address other
 - Andrei opens the floor to see where things are, instead of asking.
 - Someone who has never seen it can explain, after a minute, what the factory does.
 
-The floor is judged broken if it shows a run in a place where the factory's record says it is not, without saying that its information is old.
+The floor is judged broken if it shows a run in a place where the factory's record says it is not, without saying that its information is old, while the demo is off. It is also judged broken if it shows the demo without saying so.
 
 ## References
 
